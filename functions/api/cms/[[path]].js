@@ -621,7 +621,7 @@ async function readResearchPage(rawUrl) {
   let current;
   try{current=new URL(rawUrl);}catch{return {read:false,reason:'invalid_url'};}
   if(current.protocol!=='https:'||current.username||current.password||!allowedResearchHost(current.hostname))return {read:false,reason:'domain_not_allowlisted'};
-  for(let hop=0;hop<3;hop++){
+  for(let hop=0;hop<2;hop++){
     if(!allowedResearchHost(current.hostname)||current.protocol!=='https:')return {read:false,reason:'redirect_domain_not_allowlisted'};
     let response;
     try{response=await fetch(current.href,{redirect:'manual',signal:AbortSignal.timeout(7000),headers:{'accept':'text/html,application/xhtml+xml','accept-language':'id-ID,id;q=0.9,en;q=0.8','user-agent':'Mozilla/5.0 (compatible; VANNDIKResearch/1.0; +https://vanndik.pages.dev/)'}});}
@@ -668,7 +668,7 @@ async function searchPublicWeb(query) {
         matches.push({id:'S'+(matches.length+1),title,url:parsed.href,snippet:excerpt,read:false});
       }catch{}
     }
-    const sources=await Promise.all(matches.slice(0,3).map(async item=>{
+    const sources=await Promise.all(matches.slice(0,2).map(async item=>{
       const page=await readResearchPage(item.url);
       return {...item,read:!!page.read,page_title:page.title||'',page_excerpt:page.excerpt||'',read_status:page.read?'page_read':page.reason||'not_read'};
     }));
@@ -722,7 +722,7 @@ async function fetchFootballPublisherResearch() {
         if(Number.isFinite(timestamp)&&Date.now()-timestamp>72*60*60*1000)return null;
         return {id:'F-'+feed.name,title:xmlTag(item,'title'),url:parsed.href,published_at:published,source:feed.name,read:false};
       }).filter(Boolean);
-      const sources=await Promise.all(candidates.slice(0,3).map(async item=>{
+      const sources=await Promise.all(candidates.slice(0,1).map(async item=>{
         const page=await readResearchPage(item.url);
         return {...item,read:!!page.read,page_title:page.title||'',page_excerpt:page.excerpt||'',read_status:page.read?'page_read':page.reason||'not_read'};
       }));
@@ -748,7 +748,7 @@ async function fetchGoogleNewsResearch(query, scope='id') {
       if(parsed.protocol!=='https:'||!allowedResearchHost(parsed.hostname))return null;
       return {id:'G'+(index+1),title:xmlTag(item,'title'),url:parsed.href,published_at:xmlTag(item,'pubDate'),source:xmlTag(item,'source'),read:false};
     }).filter(item=>item&&item.title);
-    const sources=await Promise.all(candidates.slice(0,4).map(async item=>{
+    const sources=await Promise.all(candidates.slice(0,2).map(async item=>{
       const page=await readResearchPage(item.url);
       return {...item,read:!!page.read,page_title:page.title||'',page_excerpt:page.excerpt||'',read_status:page.read?'page_read':page.reason||'not_read'};
     }));
