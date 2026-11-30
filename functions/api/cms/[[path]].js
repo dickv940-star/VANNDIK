@@ -1458,12 +1458,12 @@ async function callPublishingEnhancer(env, item) {
       if(enhanced.body.length<Math.min(100,item.body.length*0.55))throw new Error('hasil terlalu pendek dibanding naskah asli; perubahan ditolak');
       const originalText=[item.title,item.excerpt,item.body].join(' ');
       const enhancedText=[enhanced.title,enhanced.excerpt,enhanced.body].join(' ');
-      const originalUrls=[...new Set(originalText.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[])];
-      const enhancedUrls=[...new Set(enhancedText.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[])];
+      const originalUrls=[...new Set(originalText.match(/https?:\/\/[^\s"'<>]+/gi)||[])];
+      const enhancedUrls=[...new Set(enhancedText.match(/https?:\/\/[^\s"'<>]+/gi)||[])];
       if(originalUrls.some(url=>!enhancedUrls.includes(url)))throw new Error('tautan sumber asli hilang dari hasil; draft tidak diubah');
       if(enhancedUrls.some(url=>!originalUrls.includes(url)))throw new Error('AI menambahkan tautan yang tidak ada pada materi sumber; draft tidak diubah');
-      const originalNumbers=originalText.match(/\\b\\d[\\d.,/%-]*\\b/g)||[];
-      const enhancedNumbers=enhancedText.match(/\\b\\d[\\d.,/%-]*\\b/g)||[];
+      const originalNumbers=originalText.match(/\b\d[\d.,/%-]*\b/g)||[];
+      const enhancedNumbers=enhancedText.match(/\b\d[\d.,/%-]*\b/g)||[];
       if(originalNumbers.some(value=>!enhancedNumbers.includes(value)))throw new Error('angka atau tanggal dari naskah asli berubah/hilang; draft tidak diubah');
       return {...enhanced,model:result.model,provider:result.provider,attempts};
     }catch(error){
