@@ -2343,7 +2343,7 @@ export async function onRequest({ request, env }) {
     }
     if (path.startsWith('content/') && method === 'PUT') {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw), seo=makeSeo({...item,...raw});
-      const existingContent=await env.CMS_DB.prepare('SELECT status FROM cms_content WHERE id=?').bind(id).first();
+      const existingContent=await env.CMS_DB.prepare('SELECT status,type,affiliate_url,target_url FROM cms_content WHERE id=?').bind(id).first();
       if(!existingContent)return json({error:'Konten tidak ditemukan.'},404);
       if(existingContent.status!==item.status&&['published','scheduled'].includes(item.status))return json({error:'Perubahan status menjadi Published atau Scheduled wajib melalui alur persetujuan eksplisit di workspace CMS.'},409);
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
@@ -2352,6 +2352,11 @@ export async function onRequest({ request, env }) {
       let digitalMeta=null;
       try{if(['game','app'].includes(item.type)){digitalMeta=cleanDigitalMeta(raw,item);await assertDigitalRepositoryAvailable(env,id,digitalMeta);}}
       catch(error){return json({error:error.message||'Metadata katalog digital tidak valid.'},409);}
+      if(existingContent.status==='published'&&['game','app'].includes(item.type)){
+        const currentMeta=await env.CMS_DB.prepare('SELECT source_mode,repository_url,deployment_url,permission_status FROM cms_digital_catalog_meta WHERE content_id=?').bind(id).first();
+        const sourceChanged=!currentMeta||currentMeta.source_mode!==digitalMeta.source_mode||currentMeta.repository_url!==digitalMeta.repository_url||currentMeta.deployment_url!==digitalMeta.deployment_url||currentMeta.permission_status!==digitalMeta.permission_status||existingContent.affiliate_url!==item.affiliate_url||existingContent.target_url!==item.target_url;
+        if(sourceChanged)return json({error:'Tautan atau sumber produk yang sudah tayang tidak dapat diganti langsung. Jadikan Draft terlebih dahulu, lalu ubah tautan dan publikasikan ulang.'},409);
+      }
       try { const result=await env.CMS_DB.prepare('UPDATE cms_content SET type=?,title=?,slug=?,excerpt=?,body=?,image_url=?,category=?,tags=?,status=?,affiliate_url=?,target_url=?,price=?,featured=?,sort_order=?,published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at,id).run(); if(!result.meta.changes)return json({error:'Konten tidak ditemukan.'},404); }
       catch { return json({error:'Slug sudah digunakan atau data tidak valid.'},409); }
       if(digitalMeta)await saveDigitalMeta(env,id,digitalMeta);
