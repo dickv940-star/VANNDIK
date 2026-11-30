@@ -1199,7 +1199,7 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
   const attempts=[];
   const providers=[
     {id:'gemini',ready:!!env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true',run:()=>callGemini(env,system,input,modelForProvider(env,'gemini',task,requestedAgentId))},
-    {id:'cloudflare_ai',ready:!!env.AI&&typeof env.AI.run==='function'&&String(env.CF_AI_FREE_ONLY||'').toLowerCase()==='true',run:async()=>{
+    {id:'cloudflare_ai',ready:!!env.AI&&typeof env.AI.run==='function'&&modelForProvider(env,'cloudflare_ai',task,requestedAgentId)==='@cf/google/gemma-4-26b-a4b-it',run:async()=>{
       const model=modelForProvider(env,'cloudflare_ai',task,requestedAgentId);
       // Keep the final-answer channel enabled for both chat and work.
       // Gemma 4 can spend the entire completion budget on reasoning_content
