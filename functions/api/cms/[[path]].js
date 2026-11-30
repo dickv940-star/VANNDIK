@@ -2092,6 +2092,24 @@ export async function onRequest({ request, env }) {
       await saveSeo(env,id,seo);
       await audit(env,admin,'content.created',item.type,id,{title:item.title,status:item.status,seoScore:seo.seo_score}); return json({ok:true,id,seo},201);
     }
+    if (path.startsWith('content/') && path.endsWith('/approve') && method === 'POST') {
+      const id=path.split('/')[1];
+      if(!id||id==='approve')return json({error:'ID konten tidak valid.'},400);
+      const item=await env.CMS_DB.prepare('SELECT * FROM cms_content WHERE id=?').bind(id).first();
+      if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
+      if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
+      const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+      if(!item.title||plainBody.length<100)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal 100 karakter.'},409);
+      if(item.type==='product'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum persetujuan.'},409);
+      const publishedAt=new Date().toISOString();
+      const result=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,id).run();
+      if(!Number(result.meta?.changes||0))return json({error:'Draft berubah sebelum persetujuan. Muat ulang daftar konten.'},409);
+      const verified=await env.CMS_DB.prepare('SELECT id,type,title,slug,status,published_at FROM cms_content WHERE id=?').bind(id).first();
+      if(!verified||verified.status!=='published')throw new Error('Status publikasi belum dapat diverifikasi.');
+      await audit(env,admin,'content.approved_and_published',item.type,id,{title:item.title,slug:item.slug,approval:'explicit_admin_action'});
+      return json({ok:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug)});
+    }
     if (path.startsWith('content/') && method === 'PUT') {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw), seo=makeSeo({...item,...raw});
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
