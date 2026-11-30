@@ -702,10 +702,11 @@ async function fetchGoogleTrendsIndonesia() {
     return {provider:'Google Trends official public RSS',url,checked_at:new Date().toISOString(),country:'ID',count:trends.length,trends,error:trends.length?'':'feed_empty_or_unrecognized'};
   } catch(error) { return {provider:'Google Trends RSS',url,checked_at:new Date().toISOString(),trends:[],error:String(error?.message||'trends_fetch_failed').slice(0,180)}; }
 }
-async function fetchGoogleNewsResearch(query) {
+async function fetchGoogleNewsResearch(query, scope='id') {
   const q=String(query||'').trim().slice(0,180);
   if(q.length<3)return {provider:'Google News RSS',sources:[],error:'query_too_short'};
-  const url='https://news.google.com/rss/search?q='+encodeURIComponent(q)+'&hl=id&gl=ID&ceid=ID:id';
+  const locale=scope==='global'?'hl=en&gl=US&ceid=US:en':'hl=id&gl=ID&ceid=ID:id';
+  const url='https://news.google.com/rss/search?q='+encodeURIComponent(q)+'&'+locale;
   try {
     const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{'accept':'application/rss+xml,application/xml,text/xml','accept-language':'id-ID,id;q=0.9,en;q=0.8','user-agent':'Mozilla/5.0 (compatible; VANNDIKNewsResearch/1.0; +https://vanndik.pages.dev/)'}});
     if(!response.ok)return {provider:'Google News RSS',url,sources:[],error:'news_rss_http_'+response.status};
@@ -1245,7 +1246,7 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
     const footballDaily=/\b(?:football|soccer|sepak bola)\b/i.test(latestUserMessage);
     const genericDaily=/target harian|prioritas editorial|tinjau data|audit peluang/i.test(latestUserMessage);
     const researchQuery=footballDaily?'latest global football soccer news today official club league federation transfer results international competitions':genericDaily?(trends.trends||[]).slice(0,3).map(item=>item.title).filter(Boolean).join(' OR ')||latestUserMessage:latestUserMessage;
-    const [webResearch,newsRss]=await Promise.all([searchPublicWeb(researchQuery),fetchGoogleNewsResearch(researchQuery)]);
+    const [webResearch,newsRss]=await Promise.all([searchPublicWeb(researchQuery),fetchGoogleNewsResearch(researchQuery,footballDaily?'global':'id')]);
     const trendMatches=(trends.trends||[]).filter(item=>{
       const terms=aiResearchTerms(latestUserMessage);
       return !footballDaily&&(genericDaily||terms.some(term=>item.title.toLocaleLowerCase('id-ID').includes(term)));
