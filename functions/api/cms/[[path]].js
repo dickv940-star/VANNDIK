@@ -1239,7 +1239,7 @@ function parseAiRoomReply(raw, requestedAgentId) {
       const depends_on=Array.isArray(item?.depends_on)?item.depends_on.map(normalizeAgent).filter(id=>allowed.has(id)&&id!==agentId):[];
       tasks.push({agent_id:agentId,message,depends_on});
     }
-    if(tasks.length)action={type:'delegate_tasks',tasks};
+    if(explicitDelegation)action={type:'delegate_tasks',tasks};
   }
 
   // Structured CMS objects contain useful editorial fields (title/body), not
