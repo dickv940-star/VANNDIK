@@ -1014,9 +1014,9 @@ const AI_ROOM_AGENTS = {
 };
 
 const AI_ROOM_DAILY_TARGETS = {
-  team: 'TARGET HARIAN — Master Director: rangkum kondisi CMS yang tersedia, identifikasi tiga prioritas lintas divisi, dependensi, risiko, dan tugas yang perlu persetujuan Direktur. Jangan mengarang metrik atau mengklaim tindakan telah dilakukan.',
+  team: 'TARGET HARIAN — Master Director: koordinasikan produksi editorial sepak bola global. Setiap hari siapkan satu draft BERITA sepak bola internasional dan satu draft ARTIKEL analisis yang memberi nilai tambah. Jalankan Researcher, SEO, Media, Writer dan Editor melalui alur delegasi; gunakan sumber global yang benar-benar dapat dibaca; hindari topik duplikat; pastikan kedua draft tersimpan di CMS sebagai draft dan lolos QA. Jika tidak ada topik/fakta yang cukup, jangan memaksakan produksi dan laporkan blocker. Tidak boleh menerbitkan.',
   sysadmin: 'TARGET HARIAN — Arka: audit indikator sistem yang tersedia di konteks CMS, status integrasi, kesalahan pembacaan data, dan risiko operasional. Bedakan status yang benar-benar terbaca dari hal yang belum dapat diperiksa; jangan mengklaim health check server jika tidak ada telemetri.',
-  researcher: 'TARGET HARIAN — Ethan: ambil Google Trends Indonesia terbaru, identifikasi 10 kueri yang sedang naik, catat waktu feed dan perkiraan traffic bila tersedia, pilih 3 peluang berita/artikel yang relevan, lalu cari dan baca sumber primer serta minimal dua media independen untuk topik prioritas. Tandai topik yang tidak memiliki bukti cukup. Jangan membuat draft atau mengklaim volume pasti.',
+  researcher: 'TARGET HARIAN — Ethan: pantau perkembangan sepak bola global terbaru lintas kompetisi, tim nasional, transfer dan sepak bola wanita. Cari sinyal aktual dari berita terkini dan sumber resmi liga/klub/federasi, bandingkan minimal dua sumber independen, baca halaman sumber langsung, catat tanggal kejadian/publikasi dan URL. Google Trends Indonesia hanya sinyal tambahan untuk audiens Indonesia, bukan ukuran tren global. Pilih peluang yang masih berkembang; jangan membuat draft atau mengklaim volume pasti.',
   writer: 'TARGET HARIAN — Sophia: telaah tren Google Trends Indonesia dan sumber berita terbaru yang tersedia pada konteks riset. Usulkan angle terpisah untuk BERITA (peristiwa faktual yang baru terjadi) dan ARTIKEL (penjelasan/analisis yang memberi nilai tambah), sertakan alasan aktualitas dan sumber yang dibaca. Jangan membuat draft otomatis dalam tugas audit ini.',
   seo: 'TARGET HARIAN — Daniel: audit peluang SEO dari data konten yang tersedia, identifikasi kekurangan metadata/indexing yang dapat dibuktikan, dan susun tindakan prioritas. Jangan mengklaim data Search Console atau ranking jika tidak tersedia.',
   analyst: 'TARGET HARIAN — Isabella: analisis angka klik affiliate, statistik konten, dan data sosial yang benar-benar tersedia. Hitung hanya metrik dengan sumber dan periode jelas; tandai data komisi/konversi yang belum terhubung.',
@@ -1239,12 +1239,13 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
   const wantsResearch=chatMode!=='casual'&&task.tier==='work'&&(/\b(riset|research|cari sumber|pencarian|berita terbaru|tren|kompetitor|competitor|market research|fact.?check|verifikasi fakta)\b/i.test(latestUserMessage)||['researcher','writer','seo','editor'].includes(requestedAgentId));
   if(wantsResearch){
     const trends=await fetchGoogleTrendsIndonesia();
+    const footballDaily=/\b(?:football|soccer|sepak bola)\b/i.test(latestUserMessage);
     const genericDaily=/target harian|prioritas editorial|tinjau data|audit peluang/i.test(latestUserMessage);
-    const researchQuery=genericDaily?(trends.trends||[]).slice(0,3).map(item=>item.title).filter(Boolean).join(' OR ')||latestUserMessage:latestUserMessage;
+    const researchQuery=footballDaily?'latest global football soccer news today official club league federation transfer results international competitions':genericDaily?(trends.trends||[]).slice(0,3).map(item=>item.title).filter(Boolean).join(' OR ')||latestUserMessage:latestUserMessage;
     const [webResearch,newsRss]=await Promise.all([searchPublicWeb(researchQuery),fetchGoogleNewsResearch(researchQuery)]);
     const trendMatches=(trends.trends||[]).filter(item=>{
       const terms=aiResearchTerms(latestUserMessage);
-      return genericDaily||terms.some(term=>item.title.toLocaleLowerCase('id-ID').includes(term));
+      return !footballDaily&&(genericDaily||terms.some(term=>item.title.toLocaleLowerCase('id-ID').includes(term)));
     });
     enrichedContext={...enrichedContext,web_research:{...webResearch,google_trends:trends,google_news:newsRss,trend_topic_matches:trendMatches,research_query_used:researchQuery,trend_feed_note:'Google Trends RSS menampilkan kueri trending Indonesia; approx_traffic adalah bucket perkiraan, bukan volume pasti atau persentase pertumbuhan.'}};
   }
@@ -1416,12 +1417,20 @@ export async function onRequest({ request, env }) {
         for(const target of (targets.results||[])){
           const agentId=target.agent_id;
           if(!AI_ROOM_AGENTS[agentId])continue;
-          const id='daily-'+dayKey+'-'+admin.id+'-'+agentId;
-          const task='[TARGET HARIAN '+dayKey+' WIB] '+target.task;
-          const result=await env.CMS_DB.prepare("INSERT OR IGNORE INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress) VALUES(?,?,?,?,'queued',0,CURRENT_TIMESTAMP,?,0)").bind(id,admin.id,agentId,task,'Menunggu target harian · '+AI_ROOM_AGENTS[agentId].name).run();
-          if(Number(result.meta?.changes||0)>0){
-            await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,id,agentId,'daily_target_created','Target harian masuk antrean','queued','Target harian otomatis '+dayKey+' WIB dibuat untuk '+AI_ROOM_AGENTS[agentId].name+'.').run();
-            created.push({id,admin_id:admin.id,agent_id:agentId});
+          // The Master Director owns two real editorial production pipelines per Jakarta day.
+          // Each parent delegates to Researcher, SEO, Media, Writer and Editor; all outputs remain drafts.
+          const dailyTasks=agentId==='team'?[
+            {suffix:'football-news',message:'Buatkan berita sepak bola internasional terbaru untuk workspace Berita VANNDIK. Pilih satu perkembangan global yang benar-benar aktual dan masih relevan saat riset; cakup berbagai liga, klub, tim nasional, transfer atau sepak bola wanita. Utamakan fakta primer dan dua sumber independen yang berhasil dibaca. Siapkan draft lengkap, SEO, visual berlisensi bila tersedia, dan QA. Jangan memaksakan topik jika bukti tidak cukup.'},
+            {suffix:'football-analysis',message:'Buatkan artikel analisis sepak bola internasional untuk workspace Artikel VANNDIK. Pilih satu isu yang sedang berkembang dan punya nilai penjelasan/analisis bagi pembaca global; bukan mengulang berita atau membuat fakta lama seolah baru. Gunakan sumber primer dan minimal dua sumber independen yang berhasil dibaca, sertakan konteks, analisis yang dibedakan dari fakta, SEO, visual berlisensi bila tersedia, dan QA. Jangan memaksakan topik jika bukti tidak cukup.'}
+          ]:[{suffix:agentId,message:target.task}];
+          for(const dailyTask of dailyTasks){
+            const id='daily-'+dayKey+'-'+admin.id+'-'+dailyTask.suffix;
+            const task='[TARGET HARIAN '+dayKey+' WIB] '+dailyTask.message;
+            const result=await env.CMS_DB.prepare("INSERT OR IGNORE INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress) VALUES(?,?,?,?,'queued',0,CURRENT_TIMESTAMP,?,0)").bind(id,admin.id,agentId,task,'Menunggu target harian · '+AI_ROOM_AGENTS[agentId].name).run();
+            if(Number(result.meta?.changes||0)>0){
+              await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,id,agentId,'daily_target_created','Target harian masuk antrean','queued',dailyTask.suffix+' · Target harian otomatis '+dayKey+' WIB dibuat untuk '+AI_ROOM_AGENTS[agentId].name+'.').run();
+              created.push({id,admin_id:admin.id,agent_id:agentId,task:dailyTask.suffix});
+            }
           }
         }
       }
