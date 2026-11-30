@@ -1510,6 +1510,8 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/daily-targets/process' && method === 'POST') {
       if (!env.AI_JOBS_CRON_TOKEN || request.headers.get('authorization') !== 'Bearer '+env.AI_JOBS_CRON_TOKEN) return json({error:'Unauthorized scheduler.'},401);
+      // Legacy autonomous content production is disabled: all source material must come from the Director.
+      return json({ok:true,disabled:true,created:0,message:'Target produksi AI otomatis dinonaktifkan. AI hanya memproses materi yang dimasukkan Direktur melalui CMS.'});
       await ensureAiRoomTables(env);
       const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
       const day=Object.fromEntries(parts.map(part=>[part.type,part.value]));
@@ -1552,6 +1554,8 @@ export async function onRequest({ request, env }) {
       }
       await env.CMS_DB.prepare("INSERT INTO cms_ai_scheduler_runs(id,endpoint,status,detail) VALUES(?,'jobs/process','started',?)").bind(schedulerRunId,JSON.stringify({cron:true})).run();
       await ensureAiRoomTables(env);
+      // Pause pending jobs from the retired autonomous daily-production workflow.
+      await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='paused',stage='Dihentikan: workflow lama dinonaktifkan',progress=0,updated_at=CURRENT_TIMESTAMP WHERE status='queued' AND (id LIKE 'daily-%' OR message LIKE '[TARGET HARIAN %')").run();
       await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='schema_ready',detail=? WHERE id=?").bind(JSON.stringify({stage:'ensureAiRoomTables complete'}),schedulerRunId).run();
       const dueContent=await env.CMS_DB.prepare("SELECT id,type,title,slug FROM cms_content WHERE status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=datetime('now') ORDER BY published_at LIMIT 50").all();
       const scheduledPublished=[];
@@ -1842,14 +1846,16 @@ export async function onRequest({ request, env }) {
         // A direct publish instruction from the authenticated Director is the approval.
         // Execute deterministically against D1 instead of asking the language model to mutate CMS state.
         const moveResult=chatMode==='work'?await moveAiRoomContentType(env,admin,message):null;
-        const publishResult=chatMode==='work'?(moveResult&&!moveResult.moved?null:moveResult&&moveResult.item?.status==='published'?null:await publishAiRoomDraft(env,admin,message)):null;
-        if(moveResult||publishResult) {
+        const publishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\\s+(?:ke\\s+)?tayang)/i.test(message);
+        // Publishing Assistant never publishes from chat; approval must happen in the CMS review UI.
+        const publishResult=null;
+        if(moveResult||publishRequested) {
           const outcomes=[];
           if(moveResult) outcomes.push(moveResult.message);
-          if(publishResult) outcomes.push(publishResult.published?'Publikasi berhasil dan sudah diverifikasi di database CMS. "'+publishResult.item.title+'" sekarang berstatus published. URL: '+publishResult.url:publishResult.message+(publishResult.drafts?'\n'+publishResult.drafts.map((item,index)=>(index+1)+'. '+item.title+' ['+item.type+', ID '+item.id+']').join('\n'):''));
-          answer=outcomes.join('\n\n');
-          deterministicSuccess=(!moveResult||moveResult.moved)&&(!publishResult||publishResult.published);
-          model='cms-deterministic-publisher';used='VANNDIK CMS';speakerId='editor';resultTaskTier='work';executingAgentId='editor';
+          if(publishRequested) outcomes.push('Publikasi tidak dilakukan dari ruang AI. Konten tetap aman sebagai draft. Buka workspace Berita, Artikel, atau Produk Affiliate, periksa preview, lalu gunakan tombol persetujuan dan publikasi di CMS.');
+          answer=outcomes.join('\\n\\n');
+          deterministicSuccess=(!moveResult||moveResult.moved);
+          model='cms-approval-guard';used='VANNDIK CMS';speakerId='team';resultTaskTier='work';executingAgentId='team';
           if(deterministicSuccess) await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)")
             .bind(uid(),admin.id,jobId,'editor','milestone','Memverifikasi perubahan CMS','completed',answer.slice(0,500)).run();
         } else {
