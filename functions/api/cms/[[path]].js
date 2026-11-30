@@ -558,8 +558,8 @@ async function ensureAiRoomDailyTargets(env, adminId) {
     await env.CMS_DB.prepare("INSERT OR IGNORE INTO cms_ai_room_daily_targets(admin_id,agent_id,task,enabled) VALUES(?,?,?,1)").bind(adminId,agentId,task).run();
   }
   // Migrate only untouched legacy defaults; preserve any Director-customized target.
-  await env.CMS_DB.prepare("UPDATE cms_ai_room_daily_targets SET task=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND agent_id='team' AND task LIKE 'TARGET HARIAN — Master Director: rangkum kondisi CMS%'").bind(AI_ROOM_DAILY_TARGETS.team,adminId).run();
-  await env.CMS_DB.prepare("UPDATE cms_ai_room_daily_targets SET task=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND agent_id='researcher' AND task LIKE 'TARGET HARIAN — Ethan: ambil Google Trends Indonesia terbaru%'").bind(AI_ROOM_DAILY_TARGETS.researcher,adminId).run();
+  await env.CMS_DB.prepare("UPDATE cms_ai_room_daily_targets SET task=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND agent_id='team' AND instr(task,'rangkum kondisi CMS')>0").bind(AI_ROOM_DAILY_TARGETS.team,adminId).run();
+  await env.CMS_DB.prepare("UPDATE cms_ai_room_daily_targets SET task=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND agent_id='researcher' AND instr(task,'ambil Google Trends Indonesia terbaru')>0").bind(AI_ROOM_DAILY_TARGETS.researcher,adminId).run();
 }
 
 async function enqueueAiRoomDelegations(env, adminId, parentJobId, tasks, parentMessage='') {
