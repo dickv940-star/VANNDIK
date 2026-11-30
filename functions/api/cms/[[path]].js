@@ -880,7 +880,7 @@ async function reconcileAiRoomWaitingParents(env) {
       const draft=draftId?await env.CMS_DB.prepare('SELECT c.id,c.type,c.title,c.status,c.image_url,c.body,s.seo_description FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(draftId).first():null;
       const researcher=jobs.find(item=>item.agent_id==='researcher');
       const researcherSummary=parseAiRoomJobSummary(researcher?.result_data);
-      const readSources=(researcherSummary.research?.sources||[]).filter(source=>source.read&&/^https:\/\//i.test(String(source.url||'')));
+      const readSources=[...(researcherSummary.research?.sources||[]),...(researcherSummary.research?.google_news?.sources||[])].filter(source=>source.read&&/^https:\/\//i.test(String(source.url||'')));
       const readHosts=[...new Set(readSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
       const sourceIncluded=!!draft&&readSources.some(source=>String(draft.body||'').includes(source.url));
       const footballContent=/\b(?:football|soccer|sepak bola)\b/i.test(parent.message);
