@@ -1456,6 +1456,15 @@ async function callPublishingEnhancer(env, item) {
       };
       if(!enhanced.title||enhanced.body.replace(/<[^>]*>/g,' ').trim().length<100)throw new Error('hasil enhancement tidak lengkap');
       if(enhanced.body.length<Math.min(100,item.body.length*0.55))throw new Error('hasil terlalu pendek dibanding naskah asli; perubahan ditolak');
+      const originalText=[item.title,item.excerpt,item.body].join(' ');
+      const enhancedText=[enhanced.title,enhanced.excerpt,enhanced.body].join(' ');
+      const originalUrls=[...new Set(originalText.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[])];
+      const enhancedUrls=[...new Set(enhancedText.match(/https?:\\/\\/[^\\s"'<>]+/gi)||[])];
+      if(originalUrls.some(url=>!enhancedUrls.includes(url)))throw new Error('tautan sumber asli hilang dari hasil; draft tidak diubah');
+      if(enhancedUrls.some(url=>!originalUrls.includes(url)))throw new Error('AI menambahkan tautan yang tidak ada pada materi sumber; draft tidak diubah');
+      const originalNumbers=originalText.match(/\\b\\d[\\d.,/%-]*\\b/g)||[];
+      const enhancedNumbers=enhancedText.match(/\\b\\d[\\d.,/%-]*\\b/g)||[];
+      if(originalNumbers.some(value=>!enhancedNumbers.includes(value)))throw new Error('angka atau tanggal dari naskah asli berubah/hilang; draft tidak diubah');
       return {...enhanced,model:result.model,provider:result.provider,attempts};
     }catch(error){
       const detail=String(error?.message||error).slice(0,180);
@@ -2171,7 +2180,7 @@ export async function onRequest({ request, env }) {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw), seo=makeSeo({...item,...raw});
       const existingContent=await env.CMS_DB.prepare('SELECT status FROM cms_content WHERE id=?').bind(id).first();
       if(!existingContent)return json({error:'Konten tidak ditemukan.'},404);
-      if(existingContent.status==='draft'&&['published','scheduled'].includes(item.status))return json({error:'Draft hanya dapat diterbitkan melalui tindakan persetujuan eksplisit di workspace CMS.'},409);
+      if(existingContent.status!==item.status&&['published','scheduled'].includes(item.status))return json({error:'Perubahan status menjadi Published atau Scheduled wajib melalui alur persetujuan eksplisit di workspace CMS.'},409);
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Produk tidak dapat dipublikasikan.'},409);
