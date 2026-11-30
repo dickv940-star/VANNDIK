@@ -1900,14 +1900,14 @@ export async function onRequest({ request, env }) {
         // A direct publish instruction from the authenticated Director is the approval.
         // Execute deterministically against D1 instead of asking the language model to mutate CMS state.
         const moveResult=chatMode==='work'?await moveAiRoomContentType(env,admin,message):null;
-        const publishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\\s+(?:ke\\s+)?tayang)/i.test(message);
+        const publishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\s+(?:ke\s+)?tayang)/i.test(message);
         // Publishing Assistant never publishes from chat; approval must happen in the CMS review UI.
         const publishResult=null;
         if(moveResult||publishRequested) {
           const outcomes=[];
           if(moveResult) outcomes.push(moveResult.message);
           if(publishRequested) outcomes.push('Publikasi tidak dilakukan dari ruang AI. Konten tetap aman sebagai draft. Buka workspace Berita, Artikel, atau Produk Affiliate, periksa preview, lalu gunakan tombol persetujuan dan publikasi di CMS.');
-          answer=outcomes.join('\\n\\n');
+          answer=outcomes.join('\n\n');
           deterministicSuccess=(!moveResult||moveResult.moved);
           model='cms-approval-guard';used='VANNDIK CMS';speakerId='team';resultTaskTier='work';executingAgentId='team';
           if(deterministicSuccess) await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)")
