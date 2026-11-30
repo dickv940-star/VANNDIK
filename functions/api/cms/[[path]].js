@@ -1674,7 +1674,7 @@ export async function onRequest({ request, env }) {
         }catch(error){
           const attempts=Number(job.attempts||0)+1;
           const errorText=String(error?.message||'Provider unavailable').slice(0,1000);
-          const temporaryModelOverload=/Gemini[^|]*(?:HTTP |\s)(?:429|500|502|503|504)|currently experiencing high demand|temporarily unavailable/i.test(errorText);
+          const temporaryModelOverload=['Gemini HTTP 429','Gemini 429','Gemini HTTP 500','Gemini 500','Gemini HTTP 502','Gemini 502','Gemini HTTP 503','Gemini 503','Gemini HTTP 504','Gemini 504','currently experiencing high demand','temporarily unavailable'].some(marker=>errorText.includes(marker));
           const quotaExhausted=/4006|daily free allocation|10,000 neurons|kuota harian Cloudflare AI habis/i.test(errorText)&&!temporaryModelOverload;
           const status=!quotaExhausted&&!temporaryModelOverload&&attempts>=8?'paused':'queued';
           const delay=quotaExhausted?1440:temporaryModelOverload?15:Math.min(360,5*Math.pow(2,Math.min(attempts-1,6)));
