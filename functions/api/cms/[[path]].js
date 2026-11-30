@@ -1212,9 +1212,15 @@ function parseAiRoomReply(raw, requestedAgentId) {
   const parsedActionType=typeof parsed.action==='string'
     ? parsed.action.trim().toLowerCase()
     : String(parsed.action?.type||parsed.type||'').trim().toLowerCase();
-  const explicitDelegation=(parsedActionType==='delegate_tasks' || (Array.isArray(parsed.tasks)&&['delegate_tasks','delegate','delegate_task'].includes(parsedActionType)))
-    ? {...(typeof parsed.action==='object'&&parsed.action?parsed.action:{}),type:'delegate_tasks',tasks:Array.isArray(parsed.tasks)?parsed.tasks:(parsed.action?.tasks||[])}
-    : (parsed.type==='delegate_tasks' ? parsed : null);
+  // Models may emit the delegation envelope as {action, tasks}, with an
+  // action label that varies by model, or nest tasks under action.
+  const candidateTasks=Array.isArray(parsed.tasks)?parsed.tasks:
+    (Array.isArray(parsed.action?.tasks)?parsed.action.tasks:null);
+  const explicitDelegation=(candidateTasks && candidateTasks.length)
+    ? {...(typeof parsed.action==='object'&&parsed.action?parsed.action:{}),type:'delegate_tasks',tasks:candidateTasks}
+    : (parsedActionType==='delegate_tasks' || ['delegate','delegate_task'].includes(parsedActionType))
+      ? {...(typeof parsed.action==='object'&&parsed.action?parsed.action:{}),type:'delegate_tasks',tasks:candidateTasks||[]}
+      : (parsed.type==='delegate_tasks' ? parsed : null);
   const draft=findAiRoomDraft(explicitAction?.content || explicitAction || parsed);
   let action=explicitAction
     ? {type:'create_content',content:findAiRoomDraft(explicitAction.content)||explicitAction.content}
@@ -1226,19 +1232,21 @@ function parseAiRoomReply(raw, requestedAgentId) {
     const normalizeAgent=id=>aliases[String(id||'').trim().toLowerCase()]||String(id||'').trim().toLowerCase();
     const tasks=[],seen=new Set();
     for(const item of rawTasks.slice(0,5)){
-      const agentId=normalizeAgent(item?.agent_id),message=String(item?.message||'').trim();
+      const agentId=normalizeAgent(item?.agent_id||item?.agent||item?.specialist||item?.assignee);
+      const message=String(item?.message||item?.task||item?.instruction||item?.description||'').trim();
       if(!allowed.has(agentId)||seen.has(agentId)||message.length<20||message.length>2000)continue;
       seen.add(agentId);
       const depends_on=Array.isArray(item?.depends_on)?item.depends_on.map(normalizeAgent).filter(id=>allowed.has(id)&&id!==agentId):[];
       tasks.push({agent_id:agentId,message,depends_on});
     }
-    if(tasks.length)action={type:'delegate_tasks',tasks};
+    if(explicitDelegation)action={type:'delegate_tasks',tasks};
   }
 
   // Structured CMS objects contain useful editorial fields (title/body), not
   // chat-text keys. Never stringify them as [object Object] or reject them.
   const answer=extractAiRoomText(parsed) ||
-    (action?.type==='delegate_tasks' ? 'Master Director menerima rencana delegasi dan sedang mengoordinasikan '+action.tasks.length+' spesialis.' : '') ||
+    (action?.type==='delegate_tasks' && action.tasks.length ? 'Master Director menerima rencana delegasi dan sedang mengoordinasikan '+action.tasks.length+' spesialis.' : '') ||
+    (action?.type==='delegate_tasks' ? 'Master Director menerima respons delegasi, tetapi format tugas spesialis belum valid. Tidak ada tugas yang dimasukkan ke antrean.' : '') ||
     (action ? 'Draft '+String(action.content.title||'konten')+' terdeteksi dan siap disimpan ke workspace CMS.' : '');
   if(!answer) {
     const keys=Object.keys(parsed).slice(0,12).join(',');
