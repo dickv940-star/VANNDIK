@@ -85,11 +85,12 @@ function cleanDigitalMeta(data, item) {
   }
   const deploymentUrl=String(data.deployment_url||'').trim().slice(0,2000);
   const permissionUrl=String(data.permission_url||'').trim().slice(0,2000);
-  if(deploymentUrl&&!safeUrl(deploymentUrl))throw new Error('Live Deployment URL harus menggunakan HTTP atau HTTPS.');
+  if(deploymentUrl&&(!safeUrl(deploymentUrl)||new URL(deploymentUrl).protocol!=='https:'))throw new Error('Live Deployment URL harus menggunakan HTTPS.');
   if(permissionUrl&&!safeUrl(permissionUrl))throw new Error('URL izin tidak valid.');
   if(sourceMode==='own'&&!repositoryUrl)throw new Error('Repository GitHub wajib diisi untuk produk milik VANNDIK.');
   if(sourceMode==='own'&&!deploymentUrl)throw new Error('Live Deployment URL atau GitHub Releases URL wajib diisi agar pengunjung dapat membuka atau mengunduh produk.');
   if(sourceMode==='affiliate'&&(!item.affiliate_url||!item.target_url))throw new Error('Affiliate Tracking URL dan Link tujuan asli wajib diisi.');
+  for(const value of [item.affiliate_url,item.target_url])if(value&&new URL(value).protocol!=='https:')throw new Error('Link tujuan Game/Aplikasi harus menggunakan HTTPS.');
   if(sourceMode==='external'&&!item.target_url)throw new Error('URL game atau aplikasi eksternal wajib diisi.');
   const permissionStatus=['owned','affiliate_program','approved','pending','not_required'].includes(data.permission_status)?data.permission_status:(sourceMode==='own'?'owned':sourceMode==='affiliate'?'affiliate_program':'not_required');
   const commissionModel=['none','cpi','cpa','cps','cpc','engagement'].includes(data.commission_model)?data.commission_model:'none';
@@ -162,7 +163,7 @@ async function createCloudflarePagesProject(env,{repository,type,slug,buildComma
   const existing=(listPayload.result||[]).find(x=>String(x.source?.config?.repo_id||'')===repo.repository_id);
   if(existing){
     const deploymentUrl=existing.subdomain?'https://'+existing.subdomain:'https://'+existing.name+'.pages.dev';
-    return {project_name:existing.name,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,build_config:existing.build_config||build,source_connected:true,already_connected:true};
+    return {project_name:existing.name,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,repository_url:repo.html_url,build_config:existing.build_config||build,source_connected:true,already_connected:true};
   }
   const response=await fetch(endpoint,{method:'POST',headers:{'authorization':'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({name:projectName,production_branch:repo.default_branch,build_config:build,source:{type:'github',config}})});
   const payload=await response.json().catch(()=>({}));
@@ -174,7 +175,7 @@ async function createCloudflarePagesProject(env,{repository,type,slug,buildComma
   }
   const project=payload.result||{};
   const deploymentUrl=project.subdomain?'https://'+project.subdomain:'https://'+projectName+'.pages.dev';
-  return {project_name:project.name||projectName,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,build_config:build,source_connected:true};
+  return {project_name:project.name||projectName,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,repository_url:repo.html_url,build_config:build,source_connected:true};
 }
 
 async function saveDigitalMeta(env, contentId, meta) {
@@ -2257,7 +2258,7 @@ export async function onRequest({ request, env }) {
         if(contentId){
           const item=await env.CMS_DB.prepare("SELECT id,type FROM cms_content WHERE id=?").bind(contentId).first();
           if(item&&item.type===type){
-            await env.CMS_DB.prepare("UPDATE cms_digital_catalog_meta SET deployment_url=?,updated_at=CURRENT_TIMESTAMP WHERE content_id=? AND repository_url=?").bind(result.deployment_url,contentId,repositoryUrl.replace(/\.git$/i,'')).run();
+            await env.CMS_DB.prepare("UPDATE cms_digital_catalog_meta SET deployment_url=?,updated_at=CURRENT_TIMESTAMP WHERE content_id=? AND repository_url=?").bind(result.deployment_url,contentId,result.repository_url).run();
             await env.CMS_DB.prepare("UPDATE cms_content SET target_url=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(result.deployment_url,contentId).run();
           }
         }
