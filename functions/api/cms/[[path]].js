@@ -1207,8 +1207,14 @@ function parseAiRoomReply(raw, requestedAgentId) {
     else throw new Error('Provider mengembalikan respons kosong.');
   }
 
-  const explicitAction=parsed.action && typeof parsed.action==='object' && parsed.action.type==='create_content'
-    ? parsed.action : (parsed.type==='create_content' ? parsed : null);
+  const actionObject=parsed.action && typeof parsed.action==='object' ? parsed.action : null;
+  const explicitAction=actionObject && actionObject.type==='create_content'
+    ? {...actionObject,content:actionObject.content||actionObject.draft||(actionObject.title&&actionObject.body?actionObject:null)}
+    : (typeof parsed.action==='string' && parsed.action.trim().toLowerCase()==='create_content' && (parsed.content||parsed.draft)
+      ? {type:'create_content',content:parsed.content||parsed.draft}
+      : parsed.type==='create_content'
+        ? {...parsed,content:parsed.content||parsed.draft||(parsed.title&&parsed.body?parsed:null)}
+        : null);
   const parsedActionType=typeof parsed.action==='string'
     ? parsed.action.trim().toLowerCase()
     : String(parsed.action?.type||parsed.type||'').trim().toLowerCase();
