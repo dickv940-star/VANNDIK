@@ -1461,7 +1461,7 @@ async function callPublishingEnhancer(env, item) {
         result={raw,model,provider};
       }else{
         const key=provider==='groq'?env.GROQ_API_KEY:provider==='gemma_hosted'?env.GEMMA_API_KEY:env.OPENROUTER_API_KEY;
-        const ready=!!key&&String(env[provider==='groq'?'GROQ_FREE_ONLY':provider==='gemma_hosted'?'GEMMA_FREE_ONLY':'OPENROUTER_FREE_ONLY']||'').toLowerCase()==='true'&&!!model;
+        const ready=!!key&&(provider!=='gemma_hosted'||!!env.GEMMA_API_URL)&&String(env[provider==='groq'?'GROQ_FREE_ONLY':provider==='gemma_hosted'?'GEMMA_FREE_ONLY':'OPENROUTER_FREE_ONLY']||'').toLowerCase()==='true'&&!!model;
         if(!ready)throw new Error('belum dikonfigurasi gratis');
         const baseUrl=provider==='groq'?'https://api.groq.com/openai/v1':provider==='gemma_hosted'?String(env.GEMMA_API_URL||''):'https://openrouter.ai/api/v1';
         result=await callOpenAiCompatible(env,{provider,baseUrl,key,model,system,input});
