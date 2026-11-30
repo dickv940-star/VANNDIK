@@ -88,6 +88,7 @@ function cleanDigitalMeta(data, item) {
   if(deploymentUrl&&!safeUrl(deploymentUrl))throw new Error('Live Deployment URL harus menggunakan HTTP atau HTTPS.');
   if(permissionUrl&&!safeUrl(permissionUrl))throw new Error('URL izin tidak valid.');
   if(sourceMode==='own'&&!repositoryUrl)throw new Error('Repository GitHub wajib diisi untuk produk milik VANNDIK.');
+  if(sourceMode==='own'&&!deploymentUrl)throw new Error('Live Deployment URL atau GitHub Releases URL wajib diisi agar pengunjung dapat membuka atau mengunduh produk.');
   if(sourceMode==='affiliate'&&(!item.affiliate_url||!item.target_url))throw new Error('Affiliate Tracking URL dan Link tujuan asli wajib diisi.');
   if(sourceMode==='external'&&!item.target_url)throw new Error('URL game atau aplikasi eksternal wajib diisi.');
   const permissionStatus=['owned','affiliate_program','approved','pending','not_required'].includes(data.permission_status)?data.permission_status:(sourceMode==='own'?'owned':sourceMode==='affiliate'?'affiliate_program':'not_required');
@@ -106,6 +107,41 @@ async function assertDigitalRepositoryAvailable(env, contentId, meta) {
   const duplicate=await env.CMS_DB.prepare('SELECT content_id FROM cms_digital_catalog_meta WHERE repository_url=? AND content_id<>? LIMIT 1').bind(meta.repository_url,contentId).first();
   if(duplicate)throw new Error('Repository GitHub ini sudah ditautkan ke produk lain. Satu repository hanya boleh digunakan oleh satu game atau aplikasi.');
 }
+
+async function verifyDigitalGitHubRepository(repositoryUrl,type) {
+  let parsed;try{parsed=new URL(repositoryUrl);}catch{throw new Error('URL repository GitHub tidak valid.');}
+  const parts=parsed.pathname.split('/').filter(Boolean);
+  if(parsed.protocol!=='https:'||parsed.hostname!=='github.com'||parts.length!==2)throw new Error('Gunakan URL https://github.com/owner/repository.');
+  const owner=parts[0],repo=parts[1].replace(/\.git$/i,'');
+  const headers={'accept':'application/vnd.github+json','user-agent':'VANNDIK-CMS-DigitalCatalog','x-github-api-version':'2022-11-28'};
+  const response=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo),{headers});
+  if(response.status===404)throw new Error('Repository tidak ditemukan atau bersifat private. Tahap ini hanya dapat memverifikasi repository publik tanpa token berbayar.');
+  if(response.status===403)throw new Error('GitHub membatasi permintaan verifikasi sementara. Coba lagi beberapa menit kemudian.');
+  if(!response.ok)throw new Error('GitHub gagal memverifikasi repository (HTTP '+response.status+').');
+  const info=await response.json();
+  if(info.archived)throw new Error('Repository ini diarsipkan dan tidak dapat dipublikasikan sebagai produk aktif.');
+  const result={repository:info.full_name,html_url:info.html_url,default_branch:info.default_branch,private:!!info.private,pushed_at:info.pushed_at,levels:[],level_structure_valid:true,warnings:[]};
+  if(type==='game'){
+    const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1',{headers});
+    if(treeResponse.status===403)throw new Error('GitHub membatasi pemeriksaan struktur repository. Coba lagi nanti.');
+    if(!treeResponse.ok)throw new Error('Struktur folder repository tidak dapat diperiksa (HTTP '+treeResponse.status+').');
+    const tree=await treeResponse.json();
+    const paths=(tree.tree||[]).filter(x=>x.type==='blob').map(x=>x.path);
+    const levelFiles=paths.filter(path=>path.startsWith('levels/'));
+    const rootFiles=levelFiles.filter(path=>!/^levels\/level-\d{2,}\/[^/]+/.test(path));
+    const folders=[...new Set(levelFiles.map(path=>{const m=path.match(/^(levels\/level-\d{2,})\//);return m?m[1]:''}).filter(Boolean))].sort();
+    const missingCore=folders.filter(folder=>!paths.some(path=>path.startsWith(folder+'/')&&/(^|\/)(index\.html|index\.(js|ts)|main\.(js|ts)|config\.json|manifest\.json)$/i.test(path)));
+    result.levels=folders.map(folder=>folder.split('/')[1]);
+    result.level_structure_valid=folders.length>0&&rootFiles.length===0&&missingCore.length===0&&!tree.truncated;
+    if(!folders.length)result.warnings.push('Folder levels/level-01/ belum ditemukan.');
+    if(rootFiles.length)result.warnings.push('Ada file langsung di dalam levels/. Pindahkan setiap level ke folder masing-masing.');
+    if(missingCore.length)result.warnings.push('Level berikut belum memiliki index.html, index.js, main.js, config.json, atau manifest.json: '+missingCore.map(x=>x.split('/')[1]).join(', '));
+    if(tree.truncated)result.warnings.push('GitHub memotong daftar file; struktur belum dapat diverifikasi penuh.');
+    if(!result.level_structure_valid)throw new Error('Struktur level belum sesuai aturan VANNDIK. '+result.warnings.join(' '));
+  }
+  return result;
+}
+
 async function saveDigitalMeta(env, contentId, meta) {
   if(!meta)return;
   await env.CMS_DB.prepare("INSERT INTO cms_digital_catalog_meta(content_id,source_mode,repository_url,deployment_url,developer_name,permission_status,permission_url,commission_model,display_mode,cta_label,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(content_id) DO UPDATE SET source_mode=excluded.source_mode,repository_url=excluded.repository_url,deployment_url=excluded.deployment_url,developer_name=excluded.developer_name,permission_status=excluded.permission_status,permission_url=excluded.permission_url,commission_model=excluded.commission_model,display_mode=excluded.display_mode,cta_label=excluded.cta_label,updated_at=CURRENT_TIMESTAMP")
@@ -2162,6 +2198,19 @@ export async function onRequest({ request, env }) {
       });
       return json(backup, 200, { 'content-disposition': 'attachment; filename="vanndik-cms-backup.json"' });
     }
+    if(path==='digital-repo/verify'&&method==='POST'){
+      const data=await body(request),repositoryUrl=String(data.github_repo_url||'').trim();
+      const type=data.type==='game'?'game':data.type==='app'?'app':'';
+      if(!type||!repositoryUrl)return json({error:'Jenis produk dan URL repository wajib diisi.'},400);
+      try{
+        const parsed=new URL(repositoryUrl),parts=parsed.pathname.split('/').filter(Boolean),canonical='https://github.com/'+parts[0]+'/'+(parts[1]||'').replace(/\.git$/i,'');
+        const duplicate=await env.CMS_DB.prepare("SELECT c.title FROM cms_digital_catalog_meta dm JOIN cms_content c ON c.id=dm.content_id WHERE dm.repository_url=? AND c.type IN ('game','app') LIMIT 1").bind(canonical).first();
+        if(duplicate)return json({error:'Repository sudah digunakan oleh produk "'+duplicate.title+'". Aturan VANNDIK: satu game/aplikasi untuk satu repository.'},409);
+        const result=await verifyDigitalGitHubRepository(canonical,type);
+        await audit(env,admin,'digital.repository_verified',type,canonical,{repository:result.repository,defaultBranch:result.default_branch,levels:result.levels});
+        return json({ok:true,repository:result});
+      }catch(error){return json({error:error.message||'Repository gagal diverifikasi.'},400);}
+    }
     if (path === 'stats' && method === 'GET') {
       const rows = await env.CMS_DB.prepare('SELECT type,status,COUNT(*) total FROM cms_content GROUP BY type,status').all();
       const activity = await env.CMS_DB.prepare('SELECT action,created_at FROM cms_audit_logs ORDER BY created_at DESC LIMIT 8').all();
@@ -2213,8 +2262,15 @@ export async function onRequest({ request, env }) {
       const item=await env.CMS_DB.prepare('SELECT * FROM cms_content WHERE id=?').bind(id).first();
       if(!item)return json({error:'Konten tidak ditemukan.'},404);
       if(['game','app'].includes(item.type)){
-        const digitalMeta=await env.CMS_DB.prepare('SELECT source_mode,permission_status FROM cms_digital_catalog_meta WHERE content_id=?').bind(id).first();
-        if(digitalMeta?.permission_status==='pending')return json({error:'Produk belum dapat dipublikasikan karena izin atau persetujuan program masih menunggu.'},409);
+        const digitalMeta=await env.CMS_DB.prepare('SELECT source_mode,repository_url,deployment_url,permission_status FROM cms_digital_catalog_meta WHERE content_id=?').bind(id).first();
+        if(!digitalMeta)return json({error:'Lengkapi sumber produk dan tautannya sebelum publikasi.'},409);
+        if(digitalMeta.permission_status==='pending')return json({error:'Produk belum dapat dipublikasikan karena izin atau persetujuan program masih menunggu.'},409);
+        if(digitalMeta.source_mode==='own'){
+          if(!digitalMeta.repository_url||!digitalMeta.deployment_url)return json({error:'Repository GitHub dan Live Deployment / Releases URL wajib tersedia.'},409);
+          try{await verifyDigitalGitHubRepository(digitalMeta.repository_url,item.type);}catch(error){return json({error:'Verifikasi GitHub gagal: '+error.message},409);}
+        }
+        if(digitalMeta.source_mode==='affiliate'&&(!item.affiliate_url||!item.target_url))return json({error:'Affiliate Tracking URL dan link tujuan asli wajib tersedia.'},409);
+        if(digitalMeta.source_mode==='external'&&!item.target_url)return json({error:'URL game/aplikasi eksternal wajib tersedia.'},409);
       }
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
