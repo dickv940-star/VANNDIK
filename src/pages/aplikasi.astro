@@ -57,7 +57,7 @@ const apps = [
     </div>
 
     <div class="category-strip" id="appCategories" role="group" aria-label="Filter kategori aplikasi">
-      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span>{index === 0 ? <span id="appAllCount">10</span> : ''}</span></button>)}
+      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '10' : ''}</span></button>)}
     </div>
 
     <div class="apps-grid" id="appsGrid">
