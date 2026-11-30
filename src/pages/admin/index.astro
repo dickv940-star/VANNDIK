@@ -1204,7 +1204,7 @@ const pageTitle = 'VANNDIK CMS';
       verifyButton.addEventListener('click',async()=>{
         const repository=String($('input[name=github_repo_url]',form).value||'').trim(),resultBox=$('#digitalRepoResult',form);
         if(!repository){resultBox.textContent='Masukkan URL repository terlebih dahulu.';return;}
-        verifyButton.disabled=true;verifyButton.textContent='Memeriksa GitHub…';resultBox.textContent='Memeriksa repository publik dan struktur folder…';
+        verifyButton.disabled=true;verifyButton.textContent='Memeriksa GitHub…';resultBox.classList.remove('error');resultBox.textContent='Memeriksa repository publik dan struktur folder…';
         try{
           const result=await api('digital-repo/verify',{method:'POST',body:JSON.stringify({type,github_repo_url:repository,content_id:item.id||''})});
           const data=result.repository||{};
@@ -1216,7 +1216,7 @@ const pageTitle = 'VANNDIK CMS';
       connectButton.addEventListener('click',async()=>{
         const repository=String($('input[name=github_repo_url]',form).value||'').trim(),resultBox=$('#digitalPagesResult',form);
         if(!repository){resultBox.textContent='Masukkan URL repository GitHub terlebih dahulu.';return;}
-        connectButton.disabled=true;connectButton.textContent='Menghubungkan Cloudflare…';resultBox.textContent='Memverifikasi repository dan membuat Pages project…';
+        connectButton.disabled=true;connectButton.textContent='Menghubungkan Cloudflare…';resultBox.classList.remove('error');resultBox.textContent='Memverifikasi repository dan membuat Pages project…';
         try{
           const result=await api('digital-repo/connect-pages',{method:'POST',body:JSON.stringify({type,slug:String($('input[name=slug]',form).value||''),github_repo_url:repository,content_id:item.id||'',build_command:String($('input[name=build_command]',form).value||''),output_directory:String($('input[name=output_directory]',form).value||'dist')})});
           $('input[name=deployment_url]',form).value=result.deployment_url||'';
