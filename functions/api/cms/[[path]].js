@@ -865,7 +865,8 @@ async function reconcileAiRoomWaitingParents(env) {
   const parents=await env.CMS_DB.prepare("SELECT id,admin_id,message FROM cms_ai_room_jobs WHERE status='waiting' ORDER BY updated_at LIMIT 30").all();
   const outcomes=[];
   for(const parent of parents.results||[]){
-    const children=await env.CMS_DB.prepare('SELECT id,agent_id,status,result_summary,result_data,last_error FROM cms_ai_room_jobs WHERE admin_id=? AND id LIKE ? ORDER BY created_at').bind(parent.admin_id,'delegate-'+parent.id+'-%').all();
+    const childPrefix='delegate-'+parent.id+'-';
+    const children=await env.CMS_DB.prepare('SELECT id,agent_id,status,result_summary,result_data,last_error FROM cms_ai_room_jobs WHERE admin_id=? AND substr(id,1,?)=? ORDER BY created_at').bind(parent.admin_id,childPrefix.length,childPrefix).all();
     const jobs=children.results||[];
     if(!jobs.length||jobs.some(item=>['queued','processing','waiting'].includes(item.status)))continue;
     const failed=jobs.find(item=>['failed','paused'].includes(item.status));
@@ -1421,7 +1422,7 @@ export async function onRequest({ request, env }) {
         for(const target of (targets.results||[])){
           const agentId=target.agent_id;
           if(!AI_ROOM_AGENTS[agentId])continue;
-          // The Master Director owns two real editorial production pipelines per Jakarta day.
+          // The Master Director owns up to three real editorial production pipelines per Jakarta day.
           // Each parent delegates to Researcher, SEO, Media, Writer and Editor; all outputs remain drafts.
           const dailyTasks=agentId==='team'?[
             {suffix:'football-news',message:'Buatkan berita sepak bola internasional terbaru untuk workspace Berita VANNDIK. Pilih satu perkembangan global yang benar-benar aktual dan masih relevan saat riset; cakup berbagai liga, klub, tim nasional, transfer atau sepak bola wanita. Utamakan fakta primer dan dua sumber independen yang berhasil dibaca. Siapkan draft lengkap, SEO, visual berlisensi bila tersedia, dan QA. Jangan memaksakan topik jika bukti tidak cukup.'},
