@@ -1278,7 +1278,7 @@ function aiRoomConversation(messages) {
       : (m.agent_id === 'team' ? '[Direktur berbicara ke grup] ' : '[Direktur memanggil '+(AI_ROOM_AGENTS[m.agent_id]?.name || 'agen')+'] ')+m.content
   }));
 }
-async function callGemini(env, system, input, selectedModel) {
+async function callGemini(env, system, input, selectedModel, maxOutputTokens=1400) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') throw new Error('Gemini tidak dikonfigurasi sebagai provider gratis.');
   const configured=String(selectedModel || env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
   const fallbackModels=[
@@ -1291,7 +1291,7 @@ async function callGemini(env, system, input, selectedModel) {
   for(const model of models){
     const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(env.GEMINI_API_KEY),{
       method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.35,maxOutputTokens:1400,responseMimeType:'application/json'}})
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.35,maxOutputTokens,responseMimeType:'application/json'}})
     });
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
@@ -1307,10 +1307,10 @@ async function callGemini(env, system, input, selectedModel) {
   }
   throw new Error('Semua model Gemini gratis gagal: '+errors.join(' | ').slice(0,700));
 }
-async function callOpenAiCompatible(env, {provider,baseUrl,key,model,system,input}) {
+async function callOpenAiCompatible(env, {provider,baseUrl,key,model,system,input,maxTokens=1400}) {
   const response=await fetch(baseUrl.replace(/\/$/,'')+'/chat/completions',{
     method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},
-    body:JSON.stringify({model,messages:[{role:'system',content:system},...input],temperature:0.35,max_tokens:1400})
+    body:JSON.stringify({model,messages:[{role:'system',content:system},...input],temperature:0.35,max_tokens:maxTokens})
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(provider+' '+response.status+': '+String(data.error?.message||'provider tidak tersedia').slice(0,220));
@@ -1452,7 +1452,7 @@ async function callPublishingEnhancer(env, item) {
       let result;
       if(provider==='gemini'){
         if(!env.GEMINI_API_KEY||String(env.GEMINI_FREE_ONLY||'').toLowerCase()!=='true')throw new Error('belum dikonfigurasi gratis');
-        result=await callGemini(env,system,input,model);
+        result=await callGemini(env,system,input,model,4096);
       }else if(provider==='cloudflare_ai'){
         if(!env.AI||typeof env.AI.run!=='function'||model!=='@cf/google/gemma-4-26b-a4b-it')throw new Error('belum tersedia atau tidak dikonfigurasi');
         const output=await env.AI.run(model,{messages:[{role:'system',content:system},...input],max_tokens:3000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
@@ -1464,7 +1464,7 @@ async function callPublishingEnhancer(env, item) {
         const ready=!!key&&(provider!=='gemma_hosted'||!!env.GEMMA_API_URL)&&String(env[provider==='groq'?'GROQ_FREE_ONLY':provider==='gemma_hosted'?'GEMMA_FREE_ONLY':'OPENROUTER_FREE_ONLY']||'').toLowerCase()==='true'&&!!model;
         if(!ready)throw new Error('belum dikonfigurasi gratis');
         const baseUrl=provider==='groq'?'https://api.groq.com/openai/v1':provider==='gemma_hosted'?String(env.GEMMA_API_URL||''):'https://openrouter.ai/api/v1';
-        result=await callOpenAiCompatible(env,{provider,baseUrl,key,model,system,input});
+        result=await callOpenAiCompatible(env,{provider,baseUrl,key,model,system,input,maxTokens:4096});
       }
       const cleaned=String(result.raw||'').replace(/^\s*\x60{3}(?:json)?/i,'').replace(/\x60{3}\s*$/,'').trim();
       const match=cleaned.match(/\{[\s\S]*\}/);
