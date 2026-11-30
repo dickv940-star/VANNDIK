@@ -899,7 +899,17 @@ async function reconcileAiRoomWaitingParents(env) {
     const childPrefix='delegate-'+parent.id+'-';
     const children=await env.CMS_DB.prepare('SELECT id,agent_id,status,result_summary,result_data,last_error FROM cms_ai_room_jobs WHERE admin_id=? AND substr(id,1,?)=? ORDER BY created_at').bind(parent.admin_id,childPrefix.length,childPrefix).all();
     const jobs=children.results||[];
-    if(!jobs.length||jobs.some(item=>['queued','processing','waiting'].includes(item.status)))continue;
+    if(!jobs.length)continue;
+    const completedCount=jobs.filter(item=>item.status==='completed').length;
+    const processingCount=jobs.filter(item=>item.status==='processing').length;
+    const pendingJobs=jobs.filter(item=>['queued','processing','waiting'].includes(item.status));
+    if(pendingJobs.length){
+      const liveProgress=Math.min(94,35+Math.round(((completedCount+processingCount*0.35)/jobs.length)*60));
+      const liveStage=processingCount?'Spesialis aktif '+processingCount+' · selesai '+completedCount+'/'+jobs.length:'Menunggu antrean spesialis · selesai '+completedCount+'/'+jobs.length;
+      const statusLine='\n\nPROGRES TIM TERKINI: '+completedCount+'/'+jobs.length+' spesialis selesai; '+processingCount+' sedang bekerja; '+jobs.filter(item=>item.status==='queued').length+' menunggu antrean.';
+      await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET progress=?,stage=?,result_summary=substr(CASE WHEN instr(result_summary,'PROGRES TIM TERKINI:')>0 THEN substr(result_summary,1,instr(result_summary,'PROGRES TIM TERKINI:')-3) ELSE result_summary END || ?,0,3000),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='waiting'").bind(liveProgress,liveStage,statusLine,parent.id).run();
+      continue;
+    }
     const failed=jobs.find(item=>['failed','paused'].includes(item.status));
     let success=!failed,reason=failed?'Spesialis '+failed.agent_id+' gagal: '+String(failed.last_error||failed.result_summary||'tanpa hasil').slice(0,500):'Seluruh spesialis selesai.';
     if(success&&isAiRoomContentCreationRequest(parent.message)){
