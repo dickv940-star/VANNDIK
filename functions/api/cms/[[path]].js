@@ -73,6 +73,7 @@ async function ensureProductAiTable(env) {
 async function ensureDigitalCatalogTable(env) {
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_catalog_meta (content_id TEXT PRIMARY KEY, source_mode TEXT NOT NULL DEFAULT 'external', repository_url TEXT NOT NULL DEFAULT '', deployment_url TEXT NOT NULL DEFAULT '', developer_name TEXT NOT NULL DEFAULT '', permission_status TEXT NOT NULL DEFAULT 'not_required', permission_url TEXT NOT NULL DEFAULT '', commission_model TEXT NOT NULL DEFAULT 'none', display_mode TEXT NOT NULL DEFAULT 'external', cta_label TEXT NOT NULL DEFAULT 'Mainkan', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_cms_digital_catalog_repository ON cms_digital_catalog_meta(repository_url) WHERE repository_url <> ''").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_ai_analysis (content_id TEXT PRIMARY KEY, analysis_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 }
 function cleanDigitalMeta(data, item) {
   const sourceMode=['own','affiliate','external'].includes(data.source_mode)?data.source_mode:(item.affiliate_url?'affiliate':'external');
@@ -107,6 +108,83 @@ async function assertDigitalRepositoryAvailable(env, contentId, meta) {
   if(!meta?.repository_url)return;
   const duplicate=await env.CMS_DB.prepare('SELECT content_id FROM cms_digital_catalog_meta WHERE repository_url=? AND content_id<>? LIMIT 1').bind(meta.repository_url,contentId).first();
   if(duplicate)throw new Error('Repository GitHub ini sudah ditautkan ke produk lain. Satu repository hanya boleh digunakan oleh satu game atau aplikasi.');
+}
+
+
+async function collectDigitalRepositoryResearch(repositoryUrl,type) {
+  const parsed=new URL(repositoryUrl),parts=parsed.pathname.split('/').filter(Boolean);
+  const owner=parts[0],repo=parts[1].replace(/\.git$/i,'');
+  const headers={'accept':'application/vnd.github+json','user-agent':'VANNDIK-CMS-AI-Research','x-github-api-version':'2022-11-28'};
+  const response=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo),{headers});
+  if(!response.ok)throw new Error(response.status===404?'Repository tidak ditemukan atau private. Gunakan repository publik.':'GitHub gagal membaca repository (HTTP '+response.status+').');
+  const info=await response.json();
+  if(info.archived)throw new Error('Repository diarsipkan dan tidak dapat diimpor.');
+  const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1',{headers});
+  if(!treeResponse.ok)throw new Error('Struktur file repository tidak dapat dibaca (HTTP '+treeResponse.status+').');
+  const tree=await treeResponse.json();
+  const files=(tree.tree||[]).filter(x=>x.type==='blob').map(x=>x.path);
+  if(tree.truncated)throw new Error('Repository terlalu besar untuk dipetakan melalui GitHub API gratis.');
+  const priority=files.filter(path=>/^(README(?:\.[^/]*)?|readme(?:\.[^/]*)?|package\.json|index\.html|manifest\.json|public\/manifest\.json|src\/manifest\.json|vite\.config\.[^/]+|astro\.config\.[^/]+|next\.config\.[^/]+)$/i.test(path));
+  const useful=files.filter(path=>/\.(html|md|json|js|jsx|ts|tsx|css|toml|yml|yaml)$/i.test(path)&&!/(node_modules|vendor|dist|build|coverage|\.git)\//i.test(path));
+  const selected=[...new Set([...priority,...useful.slice(0,18)])].slice(0,22);
+  const snippets=await Promise.all(selected.map(async path=>{
+    try{
+      const rawUrl='https://raw.githubusercontent.com/'+info.full_name+'/'+encodeURIComponent(info.default_branch)+'/'+path.split('/').map(encodeURIComponent).join('/');
+      const r=await fetch(rawUrl,{headers:{'user-agent':'VANNDIK-CMS-AI-Research'},signal:AbortSignal.timeout(9000)});
+      if(!r.ok)return null;
+      return {path,content:(await r.text()).slice(0,6500)};
+    }catch{return null;}
+  }));
+  const imagePaths=files.filter(path=>/\.(png|jpe?g|webp|avif)$/i.test(path)&&/(cover|thumbnail|banner|logo|screenshot|preview|social|og)/i.test(path)).slice(0,5);
+  const verification=await verifyDigitalGitHubRepository(repositoryUrl,type);
+  return {info:{name:info.name,full_name:info.full_name,description:info.description||'',homepage:info.homepage||'',language:info.language||'',topics:info.topics||[],license:info.license?.spdx_id||'',stars:info.stargazers_count||0,forks:info.forks_count||0,created_at:info.created_at,pushed_at:info.pushed_at,default_branch:info.default_branch,html_url:info.html_url,owner:info.owner?.login||owner},files:files.slice(0,500),selected_files:snippets.filter(Boolean),image_paths:imagePaths,verification};
+}
+function parseDigitalAiJson(raw) {
+  const text=String(raw||'').trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
+  const start=text.indexOf('{'),end=text.lastIndexOf('}');
+  if(start<0||end<=start)throw new Error('AI tidak menghasilkan format analisis yang dapat dibaca.');
+  return JSON.parse(text.slice(start,end+1));
+}
+async function generateDigitalProductResearch(env,research,type) {
+  const prompt=[
+    'Anda tim Research, Product Strategy, SEO, dan Monetization VANNDIK. Analisis repository secara faktual. Jangan mengarang fitur, rating, keamanan, harga, pengguna, trafik, popularitas, pendapatan, atau bukti pasar.',
+    'Gunakan bahasa Indonesia profesional. Tentukan fitur hanya dari kode/file. Jangan mengubah jenis produk yang diminta.',
+    'Keluarkan JSON valid saja: title, slug, excerpt, body, category, tags (array), developer_name, seo_title, seo_description, seo_keywords (string), cta_label (Mainkan/Download/Install/Lihat detail), build_command, output_directory, framework, platform, features (array), evidence (array path+fakta), risks (array), seo_opportunities (array), monetization (array berisi channel,rationale,prerequisites,confidence), market_validation, image_path.',
+    'Body deskripsi publik 250-450 kata, HTML sederhana. Jangan masukkan catatan internal monetisasi ke body. SEO title ideal 45-60 karakter, meta description 120-160 karakter. Tags maksimal 12.',
+    'Build command dan output directory harus disimpulkan dari package.json/config/struktur file. Jika tidak jelas, build_command kosong. Monetisasi adalah peluang yang harus diverifikasi; jelaskan syarat iklan, affiliate resmi, sponsor/donasi/premium. Jangan buat link tracking atau menjanjikan komisi.',
+    'image_path hanya boleh dipilih dari image_paths. Data repository: '+JSON.stringify(research.info),
+    'Daftar file: '+JSON.stringify(research.files),
+    'Isi file terpilih: '+JSON.stringify(research.selected_files),
+    'Kandidat gambar: '+JSON.stringify(research.image_paths),
+    'Jenis katalog: '+type
+  ].join('\n\n');
+  let raw='',model='',provider='';
+  if(env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true'){
+    try{
+      const generated=await callGemini(env,'Keluarkan JSON valid saja. Tanpa markdown.',[{role:'user',content:prompt}],modelForProvider(env,'gemini',{tier:'work'},'seo'),2600);
+      raw=generated.raw;model=generated.model;provider=generated.provider;
+    }catch(error){raw='';}
+  }
+  if(!raw&&env.AI&&typeof env.AI.run==='function'){
+    const chosen=modelForProvider(env,'cloudflare_ai',{tier:'work'},'team')||'@cf/google/gemma-4-26b-a4b-it';
+    const generated=await env.AI.run(chosen,{messages:[{role:'system',content:'Keluarkan JSON valid saja. Tanpa markdown.'},{role:'user',content:prompt}],max_tokens:5000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
+    raw=String(generated.response||generated.output_text||(generated.choices&&generated.choices[0]&&generated.choices[0].message&&generated.choices[0].message.content)||'');
+    model=chosen;provider='cloudflare_ai';
+  }
+  if(!raw)throw new Error('Provider AI gratis belum tersedia. Periksa Gemini atau binding Workers AI.');
+  const data=parseDigitalAiJson(raw);
+  const title=String(data.title||research.info.name||'Produk digital').trim().slice(0,180);
+  const slug=String(data.slug||title).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
+  const tags=Array.isArray(data.tags)?data.tags.slice(0,12).map(x=>String(x).trim().slice(0,40)).filter(Boolean):[];
+  const bodyText=String(data.body||'').slice(0,30000);
+  if(title.length<2||String(data.excerpt||'').trim().length<30||bodyText.replace(/<[^>]*>/g,' ').trim().length<100)throw new Error('Hasil AI belum cukup lengkap untuk membuat draft. Coba ulangi analisis.');
+  const imagePath=research.image_paths.includes(String(data.image_path||''))?String(data.image_path):'';
+  const imageUrl=imagePath?'https://raw.githubusercontent.com/'+research.info.full_name+'/'+encodeURIComponent(research.info.default_branch)+'/'+imagePath.split('/').map(encodeURIComponent).join('/'):'';
+  return {
+    item:{title,slug,excerpt:String(data.excerpt).slice(0,600),body:bodyText,category:String(data.category||(type==='game'?'Game':'Aplikasi')).slice(0,80),tags,developer_name:String(data.developer_name||research.info.owner).slice(0,120),image_url:imageUrl,cta_label:['Mainkan','Download','Install','Lihat detail'].includes(data.cta_label)?data.cta_label:(type==='game'?'Mainkan':'Install')},
+    seo:{seo_title:String(data.seo_title||title).slice(0,70),seo_description:String(data.seo_description||data.excerpt).slice(0,160),seo_keywords:String(data.seo_keywords||tags.join(', ')).slice(0,500)},
+    report:{framework:String(data.framework||research.info.language||'Belum terdeteksi').slice(0,100),platform:String(data.platform||'Perlu verifikasi').slice(0,200),features:Array.isArray(data.features)?data.features.slice(0,12):[],evidence:Array.isArray(data.evidence)?data.evidence.slice(0,12):[],risks:Array.isArray(data.risks)?data.risks.slice(0,12):[],seo_opportunities:Array.isArray(data.seo_opportunities)?data.seo_opportunities.slice(0,12):[],monetization:Array.isArray(data.monetization)?data.monetization.slice(0,8):[],market_validation:String(data.market_validation||'Belum diverifikasi dengan data pasar eksternal').slice(0,400),build_command:String(data.build_command||'').slice(0,300),output_directory:String(data.output_directory||'dist').slice(0,200),image_path:imagePath,model,provider,repository_info:research.info}
+  };
 }
 
 async function verifyDigitalGitHubRepository(repositoryUrl,type) {
@@ -2234,6 +2312,41 @@ export async function onRequest({ request, env }) {
       });
       return json(backup, 200, { 'content-disposition': 'attachment; filename="vanndik-cms-backup.json"' });
     }
+
+    if(path==='digital-repo/analyze'&&method==='POST'){
+      const data=await body(request),repositoryUrl=String(data.github_repo_url||'').trim(),type=data.type==='game'?'game':data.type==='app'?'app':'';
+      if(!type||!repositoryUrl)return json({error:'Pilih jenis Game atau Aplikasi dan tempel URL GitHub.'},400);
+      try{
+        await ensureDigitalCatalogTable(env);await ensureSeoTable(env);
+        const parsed=new URL(repositoryUrl),parts=parsed.pathname.split('/').filter(Boolean);
+        if(parsed.protocol!=='https:'||parsed.hostname!=='github.com'||parts.length!==2)return json({error:'Gunakan link repository GitHub publik, misalnya https://github.com/pemilik/nama-repo.'},400);
+        const canonical='https://github.com/'+parts[0]+'/'+parts[1].replace(/\.git$/i,'');
+        const duplicate=await env.CMS_DB.prepare("SELECT c.id,c.title FROM cms_digital_catalog_meta dm JOIN cms_content c ON c.id=dm.content_id WHERE dm.repository_url=? AND c.type IN ('game','app') LIMIT 1").bind(canonical).first();
+        if(duplicate)return json({error:'Repository ini sudah ada di katalog sebagai "'+duplicate.title+'". Buka item tersebut untuk memperbarui.'},409);
+        const research=await collectDigitalRepositoryResearch(canonical,type);
+        const generated=await generateDigitalProductResearch(env,research,type);
+        let deployment={deployment_url:'',project_name:'',warning:'Cloudflare Pages belum terhubung otomatis.'};
+        if(env.CLOUDFLARE_API_TOKEN&&env.CLOUDFLARE_ACCOUNT_ID){
+          try{
+            const result=await createCloudflarePagesProject(env,{repository:canonical,type,slug:generated.item.slug,buildCommand:generated.report.build_command,outputDirectory:generated.report.output_directory});
+            deployment={...result,warning:''};
+          }catch(error){deployment.warning=String(error.message||'Cloudflare Pages belum dapat dibuat.').slice(0,300);}
+        }
+        const existingSlug=await env.CMS_DB.prepare('SELECT id FROM cms_content WHERE slug=? LIMIT 1').bind(generated.item.slug).first();
+        if(existingSlug)generated.item.slug=(generated.item.slug+'-'+research.info.full_name.split('/')[1].toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(-12)).slice(0,90);
+        const id=uid(),targetUrl=deployment.deployment_url||'';
+        const item={type,title:generated.item.title,slug:generated.item.slug,excerpt:generated.item.excerpt,body:generated.item.body,image_url:generated.item.image_url,category:generated.item.category,tags:JSON.stringify(generated.item.tags),status:'draft',affiliate_url:'',target_url:targetUrl,price:'',featured:0,sort_order:0,published_at:null};
+        const seo=makeSeo({...item,...generated.seo,canonical_url:'https://vanndik.pages.dev/'+(type==='game'?'game':'aplikasi')+'/'+encodeURIComponent(item.slug)+'/',og_image:item.image_url});
+        await env.CMS_DB.prepare('INSERT INTO cms_content(id,type,title,slug,excerpt,body,image_url,category,tags,status,affiliate_url,target_url,price,featured,sort_order,published_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at).run();
+        await saveDigitalMeta(env,id,{source_mode:'own',repository_url:canonical,deployment_url:targetUrl,developer_name:generated.item.developer_name,permission_status:'owned',permission_url:'',commission_model:'none',display_mode:'external',cta_label:generated.item.cta_label});
+        await saveSeo(env,id,seo);
+        await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_ai_analysis (content_id TEXT PRIMARY KEY, analysis_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+        await env.CMS_DB.prepare("INSERT INTO cms_digital_ai_analysis(content_id,analysis_json,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(content_id) DO UPDATE SET analysis_json=excluded.analysis_json,updated_at=CURRENT_TIMESTAMP").bind(id,JSON.stringify(generated.report)).run();
+        await audit(env,admin,'digital.ai_repository_analyzed',type,id,{title:item.title,repository:canonical,provider:generated.report.provider,model:generated.report.model,seoScore:seo.seo_score,pagesConnected:!!targetUrl});
+        return json({ok:true,id,title:item.title,slug:item.slug,seo_score:seo.seo_score,seo_title:seo.seo_title,seo_description:seo.seo_description,category:item.category,repository:research.info.full_name,project_name:deployment.project_name||'',deployment_url:targetUrl,cloudflare_warning:deployment.warning,report:generated.report,status:'draft'});
+      }catch(error){return json({error:String(error.message||'Analisis repository gagal.').slice(0,500)},400);}
+    }
+
     if(path==='digital-repo/verify'&&method==='POST'){
       const data=await body(request),repositoryUrl=String(data.github_repo_url||'').trim();
       const type=data.type==='game'?'game':data.type==='app'?'app':'';
@@ -2274,8 +2387,9 @@ export async function onRequest({ request, env }) {
       return json({stats,activity:activity.results||[]});
     }
     if (path === 'content' && method === 'GET') {
+      await ensureDigitalCatalogTable(env);
       const type=url.searchParams.get('type')||'', q='%'+(url.searchParams.get('q')||'')+'%';
-      const rows=await env.CMS_DB.prepare("SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image,s.seo_score,s.seo_checks,ai.status AS ai_status,ai.result_json AS ai_result_json,dm.source_mode,dm.repository_url AS github_repo_url,dm.deployment_url,dm.developer_name,dm.permission_status,dm.permission_url,dm.commission_model,dm.display_mode,dm.cta_label FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_product_ai_work ai ON ai.product_id=c.id LEFT JOIN cms_digital_catalog_meta dm ON dm.content_id=c.id WHERE (?='' OR c.type=?) AND (c.title LIKE ? OR c.category LIKE ?) ORDER BY c.featured DESC,c.sort_order ASC,c.updated_at DESC LIMIT 300").bind(type,type,q,q).all();
+      const rows=await env.CMS_DB.prepare("SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image,s.seo_score,s.seo_checks,ai.status AS ai_status,ai.result_json AS ai_result_json,dm.source_mode,dm.repository_url AS github_repo_url,dm.deployment_url,dm.developer_name,dm.permission_status,dm.permission_url,dm.commission_model,dm.display_mode,dm.cta_label,da.analysis_json AS ai_analysis_json FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_product_ai_work ai ON ai.product_id=c.id LEFT JOIN cms_digital_catalog_meta dm ON dm.content_id=c.id LEFT JOIN cms_digital_ai_analysis da ON da.content_id=c.id WHERE (?='' OR c.type=?) AND (c.title LIKE ? OR c.category LIKE ?) ORDER BY c.featured DESC,c.sort_order ASC,c.updated_at DESC LIMIT 300").bind(type,type,q,q).all();
       return json({items:rows.results||[]});
     }
     if (path === 'content' && method === 'POST') {
