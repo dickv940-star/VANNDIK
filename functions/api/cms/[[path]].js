@@ -69,6 +69,49 @@ async function ensureProductAiTable(env) {
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_product_ai_work (product_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', result_json TEXT NOT NULL DEFAULT '{}', model TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_daily_usage (day TEXT PRIMARY KEY, jobs INTEGER NOT NULL DEFAULT 0)").run();
 }
+
+async function ensureDigitalCatalogTable(env) {
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_catalog_meta (content_id TEXT PRIMARY KEY, source_mode TEXT NOT NULL DEFAULT 'external', repository_url TEXT NOT NULL DEFAULT '', deployment_url TEXT NOT NULL DEFAULT '', developer_name TEXT NOT NULL DEFAULT '', permission_status TEXT NOT NULL DEFAULT 'not_required', permission_url TEXT NOT NULL DEFAULT '', commission_model TEXT NOT NULL DEFAULT 'none', display_mode TEXT NOT NULL DEFAULT 'external', cta_label TEXT NOT NULL DEFAULT 'Mainkan', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.CMS_DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_cms_digital_catalog_repository ON cms_digital_catalog_meta(repository_url) WHERE repository_url <> ''").run();
+}
+function cleanDigitalMeta(data, item) {
+  const sourceMode=['own','affiliate','external'].includes(data.source_mode)?data.source_mode:(item.affiliate_url?'affiliate':'external');
+  let repositoryUrl=String(data.github_repo_url||'').trim().slice(0,500);
+  if(repositoryUrl){
+    let parsed;try{parsed=new URL(repositoryUrl);}catch{throw new Error('URL repository GitHub tidak valid.');}
+    const parts=parsed.pathname.split('/').filter(Boolean);
+    if(parsed.protocol!=='https:'||parsed.hostname!=='github.com'||parts.length!==2)throw new Error('Masukkan URL repository GitHub dalam format https://github.com/owner/repository.');
+    repositoryUrl='https://github.com/'+parts[0]+'/'+parts[1].replace(/\.git$/i,'');
+  }
+  const deploymentUrl=String(data.deployment_url||'').trim().slice(0,2000);
+  const permissionUrl=String(data.permission_url||'').trim().slice(0,2000);
+  if(deploymentUrl&&!safeUrl(deploymentUrl))throw new Error('Live Deployment URL harus menggunakan HTTP atau HTTPS.');
+  if(permissionUrl&&!safeUrl(permissionUrl))throw new Error('URL izin tidak valid.');
+  if(sourceMode==='own'&&!repositoryUrl)throw new Error('Repository GitHub wajib diisi untuk produk milik VANNDIK.');
+  if(sourceMode==='affiliate'&&(!item.affiliate_url||!item.target_url))throw new Error('Affiliate Tracking URL dan Link tujuan asli wajib diisi.');
+  if(sourceMode==='external'&&!item.target_url)throw new Error('URL game atau aplikasi eksternal wajib diisi.');
+  const permissionStatus=['owned','affiliate_program','approved','pending','not_required'].includes(data.permission_status)?data.permission_status:(sourceMode==='own'?'owned':sourceMode==='affiliate'?'affiliate_program':'not_required');
+  const commissionModel=['none','cpi','cpa','cps','cpc','engagement'].includes(data.commission_model)?data.commission_model:'none';
+  if(sourceMode==='affiliate'&&commissionModel==='none')throw new Error('Pilih model komisi affiliate.');
+  return {
+    source_mode:sourceMode,repository_url:repositoryUrl,deployment_url:deploymentUrl,
+    developer_name:String(data.developer_name||'').trim().slice(0,120),permission_status,
+    permission_url:permissionUrl,commission_model:sourceMode==='affiliate'?commissionModel:'none',
+    display_mode:data.display_mode==='embed'?'embed':'external',
+    cta_label:['Mainkan','Download','Install','Lihat detail'].includes(data.cta_label)?data.cta_label:'Mainkan'
+  };
+}
+async function assertDigitalRepositoryAvailable(env, contentId, meta) {
+  if(!meta?.repository_url)return;
+  const duplicate=await env.CMS_DB.prepare('SELECT content_id FROM cms_digital_catalog_meta WHERE repository_url=? AND content_id<>? LIMIT 1').bind(meta.repository_url,contentId).first();
+  if(duplicate)throw new Error('Repository GitHub ini sudah ditautkan ke produk lain. Satu repository hanya boleh digunakan oleh satu game atau aplikasi.');
+}
+async function saveDigitalMeta(env, contentId, meta) {
+  if(!meta)return;
+  await env.CMS_DB.prepare("INSERT INTO cms_digital_catalog_meta(content_id,source_mode,repository_url,deployment_url,developer_name,permission_status,permission_url,commission_model,display_mode,cta_label,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(content_id) DO UPDATE SET source_mode=excluded.source_mode,repository_url=excluded.repository_url,deployment_url=excluded.deployment_url,developer_name=excluded.developer_name,permission_status=excluded.permission_status,permission_url=excluded.permission_url,commission_model=excluded.commission_model,display_mode=excluded.display_mode,cta_label=excluded.cta_label,updated_at=CURRENT_TIMESTAMP")
+    .bind(contentId,meta.source_mode,meta.repository_url,meta.deployment_url,meta.developer_name,meta.permission_status,meta.permission_url,meta.commission_model,meta.display_mode,meta.cta_label).run();
+}
+
 async function saveSeo(env, id, seo) { await env.CMS_DB.prepare("INSERT INTO cms_content_seo(content_id,seo_title,seo_description,seo_keywords,canonical_url,og_image,seo_score,seo_checks,updated_at) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(content_id) DO UPDATE SET seo_title=excluded.seo_title,seo_description=excluded.seo_description,seo_keywords=excluded.seo_keywords,canonical_url=excluded.canonical_url,og_image=excluded.og_image,seo_score=excluded.seo_score,seo_checks=excluded.seo_checks,updated_at=CURRENT_TIMESTAMP").bind(id,seo.seo_title,seo.seo_description,seo.seo_keywords,seo.canonical_url,seo.og_image,seo.seo_score,seo.seo_checks).run(); }
 
 const MARKETPLACE_HOSTS=['shopee.co.id','shopee.com','shope.ee','shp.ee','tiktok.com','vt.tiktok.com','vm.tiktok.com','tokopedia.com','tokopedia.link','lazada.co.id','lazada.com','blibli.com','amazon.com','amazon.co.uk','amazon.co.jp','amazon.de','amzn.to','aliexpress.com','aliexpress.us','temu.com','ebay.com','ebay.to','walmart.com','jd.com','taobao.com','tmall.com','zalora.co.id','zalora.com','bit.ly','tinyurl.com'];
@@ -1487,6 +1530,7 @@ export async function onRequest({ request, env }) {
     if (method !== 'GET') originCheck(request);
     await ensureSeoTable(env);
     await ensureProductAiTable(env);
+    await ensureDigitalCatalogTable(env);
 
     if (path === 'setup' && method === 'GET') {
       const row = await env.CMS_DB.prepare('SELECT COUNT(*) total FROM cms_admins').first();
@@ -2094,18 +2138,20 @@ export async function onRequest({ request, env }) {
       return json({items});
     }
     if (path === 'backup/export' && method === 'GET') {
-      const [content, settings, activity] = await Promise.all([
+      const [content, settings, activity, digitalCatalog] = await Promise.all([
         env.CMS_DB.prepare('SELECT * FROM cms_content ORDER BY created_at').all(),
         env.CMS_DB.prepare('SELECT key,value,updated_at FROM cms_site_settings ORDER BY key').all(),
-        env.CMS_DB.prepare('SELECT action,target_type,target_id,details,created_at FROM cms_audit_logs ORDER BY created_at DESC LIMIT 5000').all()
+        env.CMS_DB.prepare('SELECT action,target_type,target_id,details,created_at FROM cms_audit_logs ORDER BY created_at DESC LIMIT 5000').all(),
+        env.CMS_DB.prepare('SELECT * FROM cms_digital_catalog_meta ORDER BY content_id').all()
       ]);
       const backup = {
         product: 'VANNDIK CMS Backup',
         formatVersion: 1,
         exportedAt: new Date().toISOString(),
-        note: 'Konten, pengaturan situs, dan log aktivitas. Kredensial admin, sesi, passkey, serta token Google Drive sengaja tidak disertakan.',
+        note: 'Konten, metadata Game & Aplikasi, pengaturan situs, dan log aktivitas. Kredensial admin, sesi, passkey, serta token Google Drive sengaja tidak disertakan.',
         data: {
           content: content.results || [],
+          digitalCatalog: digitalCatalog.results || [],
           settings: settings.results || [],
           activity: activity.results || []
         }
@@ -2125,7 +2171,7 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'content' && method === 'GET') {
       const type=url.searchParams.get('type')||'', q='%'+(url.searchParams.get('q')||'')+'%';
-      const rows=await env.CMS_DB.prepare("SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image,s.seo_score,s.seo_checks,ai.status AS ai_status,ai.result_json AS ai_result_json FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_product_ai_work ai ON ai.product_id=c.id WHERE (?='' OR c.type=?) AND (c.title LIKE ? OR c.category LIKE ?) ORDER BY c.featured DESC,c.sort_order ASC,c.updated_at DESC LIMIT 300").bind(type,type,q,q).all();
+      const rows=await env.CMS_DB.prepare("SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image,s.seo_score,s.seo_checks,ai.status AS ai_status,ai.result_json AS ai_result_json,dm.source_mode,dm.repository_url AS github_repo_url,dm.deployment_url,dm.developer_name,dm.permission_status,dm.permission_url,dm.commission_model,dm.display_mode,dm.cta_label FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_product_ai_work ai ON ai.product_id=c.id LEFT JOIN cms_digital_catalog_meta dm ON dm.content_id=c.id WHERE (?='' OR c.type=?) AND (c.title LIKE ? OR c.category LIKE ?) ORDER BY c.featured DESC,c.sort_order ASC,c.updated_at DESC LIMIT 300").bind(type,type,q,q).all();
       return json({items:rows.results||[]});
     }
     if (path === 'content' && method === 'POST') {
@@ -2134,9 +2180,13 @@ export async function onRequest({ request, env }) {
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum publikasi.'},409);
+      let digitalMeta=null;
+      try{if(['game','app'].includes(item.type)){digitalMeta=cleanDigitalMeta(raw,item);await assertDigitalRepositoryAvailable(env,'__new__',digitalMeta);}}
+      catch(error){return json({error:error.message||'Metadata katalog digital tidak valid.'},409);}
       const id=uid(), seo=makeSeo({...item,...raw});
       try { await env.CMS_DB.prepare('INSERT INTO cms_content(id,type,title,slug,excerpt,body,image_url,category,tags,status,affiliate_url,target_url,price,featured,sort_order,published_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at).run(); }
       catch { return json({error:'Slug sudah digunakan atau data tidak valid.'},409); }
+      if(digitalMeta)await saveDigitalMeta(env,id,digitalMeta);
       await saveSeo(env,id,seo);
       await audit(env,admin,'content.created',item.type,id,{title:item.title,status:item.status,seoScore:seo.seo_score}); return json({ok:true,id,seo},201);
     }
@@ -2162,6 +2212,10 @@ export async function onRequest({ request, env }) {
       if(!id||id==='approve')return json({error:'ID konten tidak valid.'},400);
       const item=await env.CMS_DB.prepare('SELECT * FROM cms_content WHERE id=?').bind(id).first();
       if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(['game','app'].includes(item.type)){
+        const digitalMeta=await env.CMS_DB.prepare('SELECT source_mode,permission_status FROM cms_digital_catalog_meta WHERE content_id=?').bind(id).first();
+        if(digitalMeta?.permission_status==='pending')return json({error:'Produk belum dapat dipublikasikan karena izin atau persetujuan program masih menunggu.'},409);
+      }
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
       const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
@@ -2184,13 +2238,17 @@ export async function onRequest({ request, env }) {
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Produk tidak dapat dipublikasikan.'},409);
+      let digitalMeta=null;
+      try{if(['game','app'].includes(item.type)){digitalMeta=cleanDigitalMeta(raw,item);await assertDigitalRepositoryAvailable(env,id,digitalMeta);}}
+      catch(error){return json({error:error.message||'Metadata katalog digital tidak valid.'},409);}
       try { const result=await env.CMS_DB.prepare('UPDATE cms_content SET type=?,title=?,slug=?,excerpt=?,body=?,image_url=?,category=?,tags=?,status=?,affiliate_url=?,target_url=?,price=?,featured=?,sort_order=?,published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at,id).run(); if(!result.meta.changes)return json({error:'Konten tidak ditemukan.'},404); }
       catch { return json({error:'Slug sudah digunakan atau data tidak valid.'},409); }
+      if(digitalMeta)await saveDigitalMeta(env,id,digitalMeta);
       await saveSeo(env,id,seo);
       await audit(env,admin,'content.updated',item.type,id,{title:item.title,status:item.status,seoScore:seo.seo_score}); return json({ok:true,seo});
     }
     if (path.startsWith('content/') && method === 'DELETE') {
-      const id=path.split('/')[1]; await env.CMS_DB.batch([env.CMS_DB.prepare('DELETE FROM cms_content WHERE id=?').bind(id),env.CMS_DB.prepare('DELETE FROM cms_content_seo WHERE content_id=?').bind(id)]); await audit(env,admin,'content.deleted','content',id); return json({ok:true});
+      const id=path.split('/')[1]; await env.CMS_DB.batch([env.CMS_DB.prepare('DELETE FROM cms_content WHERE id=?').bind(id),env.CMS_DB.prepare('DELETE FROM cms_content_seo WHERE content_id=?').bind(id),env.CMS_DB.prepare('DELETE FROM cms_digital_catalog_meta WHERE content_id=?').bind(id)]); await audit(env,admin,'content.deleted','content',id); return json({ok:true});
     }
     if (path === 'settings' && method === 'GET') {
       const rows=await env.CMS_DB.prepare('SELECT key,value FROM cms_site_settings ORDER BY key').all();
