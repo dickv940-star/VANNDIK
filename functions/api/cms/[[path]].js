@@ -881,9 +881,9 @@ async function reconcileAiRoomWaitingParents(env) {
       const researcher=jobs.find(item=>item.agent_id==='researcher');
       const researcherSummary=parseAiRoomJobSummary(researcher?.result_data);
       const readSources=(researcherSummary.research?.sources||[]).filter(source=>source.read&&/^https:\/\//i.test(String(source.url||'')));
-      const readHosts=[...new Set(readSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\\./,'');}catch{return '';}}).filter(Boolean))];
+      const readHosts=[...new Set(readSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
       const sourceIncluded=!!draft&&readSources.some(source=>String(draft.body||'').includes(source.url));
-      const footballContent=/\\b(?:football|soccer|sepak bola)\\b/i.test(parent.message);
+      const footballContent=/\b(?:football|soccer|sepak bola)\b/i.test(parent.message);
       const bilingualDraft=!!draft&&/EDISI INDONESIA/i.test(String(draft.body||''))&&/ENGLISH EDITION/i.test(String(draft.body||''));
       const explicitType=explicitAiRoomContentType(parent.message);
       const writerType=String(writerSummary?.draft?.type||'').toLowerCase();
@@ -1516,7 +1516,7 @@ export async function onRequest({ request, env }) {
             if(job.agent_id==='researcher'){
               const sourcePool=[...(result.research?.sources||[]),...(result.research?.google_news?.sources||[])];
               const verifiedSources=sourcePool.filter(source=>source?.read===true&&/^https:\/\//i.test(String(source.url||'')));
-              const uniqueHosts=[...new Set(verifiedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\\./,'');}catch{return '';}}).filter(Boolean))];
+              const uniqueHosts=[...new Set(verifiedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
               if(uniqueHosts.length<2) throw new Error('Riset ditahan: kurang dari dua sumber eksternal independen yang benar-benar berhasil dibaca. Tidak boleh membuat klaim trending atau draft; sistem akan mencoba kembali.');
             }
           }
