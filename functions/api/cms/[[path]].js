@@ -676,10 +676,10 @@ async function searchPublicWeb(query) {
 
 function xmlTag(block, tag) {
   const match=String(block||'').match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'>','i'));
-  return match?cleanResearchHtml(match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g,''),1200):'';
+  return match?cleanResearchHtml(match[1].replace(/^<!\[CDATA\[|\]\]>$/g,''),1200):'';
 }
 function rssItems(xml) {
-  return [...String(xml||'').matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/item>/gi)].map(match=>match[1]);
+  return [...String(xml||'').matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(match=>match[1]);
 }
 async function fetchGoogleTrendsIndonesia() {
   const url='https://trends.google.com/trending/rss?geo=ID';
@@ -689,7 +689,7 @@ async function fetchGoogleTrendsIndonesia() {
     const xml=(await response.text()).slice(0,350000);
     const trends=rssItems(xml).slice(0,10).map((item,index)=>{
       const title=xmlTag(item,'title'),pubDate=xmlTag(item,'pubDate'),traffic=xmlTag(item,'ht:approx_traffic')||xmlTag(item,'approx_traffic');
-      const news=[...item.matchAll(/<ht:news_item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/ht:news_item>/gi)].slice(0,3).map(match=>{
+      const news=[...item.matchAll(/<ht:news_item(?:\s[^>]*)?>([\s\S]*?)<\/ht:news_item>/gi)].slice(0,3).map(match=>{
         const block=match[1],rawUrl=xmlTag(block,'ht:news_item_url')||xmlTag(block,'news_item_url');
         let safeUrl='';try{const parsed=new URL(rawUrl);if(parsed.protocol==='https:'&&allowedResearchHost(parsed.hostname))safeUrl=parsed.href;}catch{}
         return {title:xmlTag(block,'ht:news_item_title')||xmlTag(block,'news_item_title'),source:xmlTag(block,'ht:news_item_source')||xmlTag(block,'news_item_source'),url:safeUrl};
@@ -723,10 +723,10 @@ async function fetchGoogleNewsResearch(query) {
 
 async function findLicensedEditorialImage(query) {');
   const match=String(block||'').match(new RegExp('<'+escaped+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+escaped+'>','i'));
-  return match?cleanResearchHtml(match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g,''),1200):'';
+  return match?cleanResearchHtml(match[1].replace(/^<!\[CDATA\[|\]\]>$/g,''),1200):'';
 }
 function rssItems(xml) {
-  return [...String(xml||'').matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/item>/gi)].map(match=>match[1]);
+  return [...String(xml||'').matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(match=>match[1]);
 }
 async function fetchGoogleTrendsIndonesia() {
   const url='https://trends.google.com/trending/rss?geo=ID';
@@ -738,7 +738,7 @@ async function fetchGoogleTrendsIndonesia() {
       const title=xmlTag(item,'title');
       const pubDate=xmlTag(item,'pubDate');
       const traffic=xmlTag(item,'ht:approx_traffic')||xmlTag(item,'approx_traffic');
-      const news=[...item.matchAll(/<ht:news_item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/ht:news_item>/gi)].slice(0,3).map(match=>{
+      const news=[...item.matchAll(/<ht:news_item(?:\s[^>]*)?>([\s\S]*?)<\/ht:news_item>/gi)].slice(0,3).map(match=>{
         const block=match[1],rawUrl=xmlTag(block,'ht:news_item_url')||xmlTag(block,'news_item_url');
         let safeUrl='';try{const parsed=new URL(rawUrl);if(parsed.protocol==='https:'&&allowedResearchHost(parsed.hostname))safeUrl=parsed.href;}catch{}
         return {title:xmlTag(block,'ht:news_item_title')||xmlTag(block,'news_item_title'),source:xmlTag(block,'ht:news_item_source')||xmlTag(block,'news_item_source'),url:safeUrl};
