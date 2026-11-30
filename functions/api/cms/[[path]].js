@@ -1442,7 +1442,14 @@ export async function onRequest({ request, env }) {
       return json({ok:true,date:dayKey,agents:Object.keys(AI_ROOM_DAILY_TARGETS).length,admins:(admins.results||[]).length,created:created.length,jobs:created});
     }
     if (path === 'ai-room/jobs/process' && method === 'POST') {
-      if (!env.AI_JOBS_CRON_TOKEN || request.headers.get('authorization') !== 'Bearer '+env.AI_JOBS_CRON_TOKEN) return json({error:'Unauthorized scheduler.'},401);
+      await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_scheduler_runs (id TEXT PRIMARY KEY, endpoint TEXT NOT NULL, status TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const schedulerRunId=uid();
+      const schedulerAuthorization=request.headers.get('authorization')||'';
+      if (!env.AI_JOBS_CRON_TOKEN || schedulerAuthorization !== 'Bearer '+env.AI_JOBS_CRON_TOKEN) {
+        await env.CMS_DB.prepare("INSERT INTO cms_ai_scheduler_runs(id,endpoint,status,detail) VALUES(?,'jobs/process','unauthorized',?)").bind(schedulerRunId,JSON.stringify({tokenConfigured:!!env.AI_JOBS_CRON_TOKEN,authorizationPresent:!!schedulerAuthorization})).run();
+        return json({error:'Unauthorized scheduler.'},401);
+      }
+      await env.CMS_DB.prepare("INSERT INTO cms_ai_scheduler_runs(id,endpoint,status,detail) VALUES(?,'jobs/process','started',?)").bind(schedulerRunId,JSON.stringify({cron:true})).run();
       await ensureAiRoomTables(env);
       const dueContent=await env.CMS_DB.prepare("SELECT id,type,title,slug FROM cms_content WHERE status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=datetime('now') ORDER BY published_at LIMIT 50").all();
       const scheduledPublished=[];
@@ -1551,7 +1558,9 @@ export async function onRequest({ request, env }) {
           results.push({id:job.id,status,attempts,retry_minutes:delay});
         }
       }
-      return json({ok:true,processed:results.length,results,scheduled_published:scheduledPublished.length,scheduled_items:scheduledPublished});
+      const schedulerDetail={due_count:(due.results||[]).length,processed:results.length,results,reconciled_parents:reconciledParents.length,scheduled_published:scheduledPublished.length};
+      await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='completed',detail=? WHERE id=?").bind(JSON.stringify(schedulerDetail).slice(0,12000),schedulerRunId).run();
+      return json({ok:true,...schedulerDetail,scheduled_items:scheduledPublished});
     }
     const admin = await currentAdmin(request,env);
     if (path === 'me' && method === 'GET') return admin ? json({authenticated:true,admin}) : json({authenticated:false},401);
