@@ -1099,7 +1099,7 @@ function modelForProvider(env, providerId, task, agentId='team') {
   const agentSpecific=prefix+'_'+agent+'_'+tier+'_MODEL';
   const tierSpecific=prefix+'_'+tier+'_MODEL';
   const common=prefix+'_MODEL';
-  const defaults={gemini:'gemini-2.5-flash',cloudflare_ai:'@cf/google/gemma-4-26b-a4b-it',gemma_hosted:'google/gemma-3-27b-it',groq:'llama-3.3-70b-versatile',openrouter_free:''};
+  const defaults={gemini:'gemini-3.8-flash',cloudflare_ai:'@cf/google/gemma-4-26b-a4b-it',gemma_hosted:'google/gemma-3-27b-it',groq:'llama-3.3-70b-versatile',openrouter_free:''};
   const selected=String(env[agentSpecific]||env[tierSpecific]||env[common]||defaults[providerId]).trim();
   if(providerId==='openrouter_free'&&!selected.endsWith(':free'))return '';
   return selected;
@@ -1280,16 +1280,28 @@ function aiRoomConversation(messages) {
 }
 async function callGemini(env, system, input, selectedModel) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') throw new Error('Gemini tidak dikonfigurasi sebagai provider gratis.');
-  const model=String(selectedModel || env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(env.GEMINI_API_KEY),{
-    method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.35,maxOutputTokens:1400,responseMimeType:'application/json'}})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error('Gemini '+response.status+': '+String(data.error?.message||'provider tidak tersedia').slice(0,220));
-  const raw=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-  if(!raw) throw new Error('Gemini tidak mengembalikan jawaban.');
-  return {raw,model,provider:'gemini'};
+  const configured=String(selectedModel || env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
+  const fallback=String(env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash').trim();
+  const models=[configured,...(configured!==fallback?[fallback]:[])];
+  let lastError=null;
+  for(const model of models){
+    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(env.GEMINI_API_KEY),{
+      method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.35,maxOutputTokens:1400,responseMimeType:'application/json'}})
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+      const detail=String(data.error?.message||'provider tidak tersedia');
+      lastError=new Error('Gemini '+response.status+' ('+model+'): '+detail.slice(0,220));
+      // An unavailable legacy model should not block a request when the fallback model is configured.
+      if(response.status===404 && model!==fallback) continue;
+      throw lastError;
+    }
+    const raw=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+    if(!raw) throw new Error('Gemini tidak mengembalikan jawaban ('+model+').');
+    return {raw,model,provider:'gemini'};
+  }
+  throw lastError||new Error('Tidak ada model Gemini yang tersedia.');
 }
 async function callOpenAiCompatible(env, {provider,baseUrl,key,model,system,input}) {
   const response=await fetch(baseUrl.replace(/\/$/,'')+'/chat/completions',{
@@ -1397,8 +1409,8 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
   ];
   const providerMap=new Map(providers.map(provider=>[provider.id,provider]));
   const order=task.tier==='work'
-    ? ['gemini','gemma_hosted','groq','openrouter_free','cloudflare_ai']
-    : ['cloudflare_ai','gemini','groq','gemma_hosted','openrouter_free'];
+    ? ['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free']
+    : ['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];
   for(const providerId of order){
     const provider=providerMap.get(providerId);
     if(!provider.ready){attempts.push({provider:provider.id,status:'skipped',reason:provider.id==='cloudflare_ai'&&cloudflareCooldownUntil?'kuota harian Cloudflare AI habis; coba lagi setelah '+cloudflareCooldownUntil:'belum dikonfigurasi sebagai provider gratis'});continue;}
@@ -1688,7 +1700,7 @@ export async function onRequest({ request, env }) {
         groq:!!env.GROQ_API_KEY&&String(env.GROQ_FREE_ONLY||'').toLowerCase()==='true',
         openrouter_free:!!env.OPENROUTER_API_KEY&&String(env.OPENROUTER_FREE_ONLY||'').toLowerCase()==='true'&&!!(modelForProvider(env,'openrouter_free',{tier:'work'},'team')||modelForProvider(env,'openrouter_free',{tier:'chat'},'team'))
       };
-      const routing={strategy:'task-and-agent-aware-free-only',chat_priority:['cloudflare_ai','gemini','groq','gemma_hosted','openrouter_free'],work_priority:['gemini','gemma_hosted','groq','openrouter_free','cloudflare_ai'],models:Object.fromEntries(['gemini','cloudflare_ai','gemma_hosted','groq','openrouter_free'].map(id=>[id,{chat:modelForProvider(env,id,{tier:'chat'}),work:modelForProvider(env,id,{tier:'work'})}])),agent_models:Object.fromEntries(Object.keys(AI_ROOM_AGENTS).map(agentId=>{const choose=tier=>{const order=tier==='work'?['gemini','gemma_hosted','groq','openrouter_free','cloudflare_ai']:['cloudflare_ai','gemini','groq','gemma_hosted','openrouter_free'];const provider=order.find(id=>providers[id]&&modelForProvider(env,id,{tier},agentId));return provider?{provider,model:modelForProvider(env,provider,{tier},agentId)}:{provider:'none',model:'Tidak tersedia'};};return [agentId,{chat:choose('chat'),work:choose('work')}];}))};
+      const routing={strategy:'task-and-agent-aware-free-only',chat_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],work_priority:['gemini','gemma_hosted','groq','openrouter_free','cloudflare_ai'],models:Object.fromEntries(['gemini','cloudflare_ai','gemma_hosted','groq','openrouter_free'].map(id=>[id,{chat:modelForProvider(env,id,{tier:'chat'}),work:modelForProvider(env,id,{tier:'work'})}])),agent_models:Object.fromEntries(Object.keys(AI_ROOM_AGENTS).map(agentId=>{const choose=tier=>{const order=tier==='work'?['gemini','gemma_hosted','groq','openrouter_free','cloudflare_ai']:['cloudflare_ai','gemini','groq','gemma_hosted','openrouter_free'];const provider=order.find(id=>providers[id]&&modelForProvider(env,id,{tier},agentId));return provider?{provider,model:modelForProvider(env,provider,{tier},agentId)}:{provider:'none',model:'Tidak tersedia'};};return [agentId,{chat:choose('chat'),work:choose('work')}];}))};
       return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:routing.chat_priority,routing});
     }
     if (path === 'ai-room/daily-targets' && method === 'GET') {
