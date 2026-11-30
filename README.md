@@ -37,6 +37,10 @@ VANNDIK/
 3. Gunakan `status: 'available'` hanya jika game sudah dibuat dan diuji.
 4. Game yang belum siap memakai `status: 'soon'`.
 
+## Game & App Catalog
+
+Panduan struktur satu repository per produk, struktur folder level, koneksi GitHub ke Cloudflare Pages, dan alur affiliate tersedia di [docs/digital-catalog.md](docs/digital-catalog.md).
+
 ## Tech stack & perintah
 - [Astro](https://astro.build/), HTML, CSS, JavaScript
 - Cloudflare Pages untuk hosting static
