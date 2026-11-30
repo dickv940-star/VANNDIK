@@ -1871,14 +1871,14 @@ export async function onRequest({ request, env }) {
             ]);
           }
           let delegationResult=null;
-          if(chatMode!=='casual'&&agentId==='team'&&isAiRoomContentCreationRequest(message)){
+          if(false&&chatMode!=='casual'&&agentId==='team'&&isAiRoomContentCreationRequest(message)){
             delegationResult=await enqueueAiRoomDelegations(env,admin.id,jobId,result.action?.tasks||[],message);
             waitingForDelegation=delegationResult.created.length>0;
             if(!waitingForDelegation){
               deterministicSuccess=false;
               answer+='\n\n[PERLU TINDAKAN] Tidak ada job spesialis yang berhasil dikonfirmasi di antrean. Master Director tidak akan menandai tugas selesai.';
             }
-          } else if(chatMode!=='casual'&&result.action?.type==='delegate_tasks'&&agentId==='team'&&!message.startsWith('[TARGET HARIAN ')){
+          } else if(false&&chatMode!=='casual'&&result.action?.type==='delegate_tasks'&&agentId==='team'&&!message.startsWith('[TARGET HARIAN ')){
             delegationResult=await enqueueAiRoomDelegations(env,admin.id,jobId,result.action.tasks,message);
             if(delegationResult.created.length){
               const names=delegationResult.created.map(item=>item.name).join(', ');
@@ -1891,7 +1891,7 @@ export async function onRequest({ request, env }) {
           if(waitingForDelegation&&delegationResult?.created?.length){
             answer+='\n\nPekerjaan telah benar-benar dimasukkan ke antrean cloud: '+delegationResult.created.map(item=>item.name).join(', ')+'. Status job induk: MENUNGGU HASIL SPESIALIS; belum selesai sampai draft dan QA diverifikasi.';
           }
-          if(chatMode!=='casual'&&result.action?.type==='create_content'&&!(agentId==='team'&&isAiRoomContentCreationRequest(message))) {
+          if(false&&chatMode!=='casual'&&result.action?.type==='create_content'&&!(agentId==='team'&&isAiRoomContentCreationRequest(message))) {
             await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET stage='Menyimpan draft ke CMS',progress=80,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId).run();
             await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,executingAgentId,'milestone','Menyimpan draft ke CMS','processing','Model mengembalikan aksi create_content; proses penyimpanan draft dimulai.').run();
             const actionResult=await createAiRoomDraft(env,admin,result.action.content,message);
@@ -2083,6 +2083,7 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'content' && method === 'POST') {
       const raw=await body(request), item=clean(raw);
+      item.status='draft'; item.published_at=null; // New submissions always enter review; publication requires the explicit approval endpoint.
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum publikasi.'},409);
@@ -2112,6 +2113,9 @@ export async function onRequest({ request, env }) {
     }
     if (path.startsWith('content/') && method === 'PUT') {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw), seo=makeSeo({...item,...raw});
+      const existingContent=await env.CMS_DB.prepare('SELECT status FROM cms_content WHERE id=?').bind(id).first();
+      if(!existingContent)return json({error:'Konten tidak ditemukan.'},404);
+      if(existingContent.status==='draft'&&['published','scheduled'].includes(item.status))return json({error:'Draft hanya dapat diterbitkan melalui tindakan persetujuan eksplisit di workspace CMS.'},409);
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Produk tidak dapat dipublikasikan.'},409);
