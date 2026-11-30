@@ -1411,6 +1411,12 @@ async function callPublishingEnhancer(env, item) {
   const input=[{role:'user',content:'Sempurnakan konten berikut. Jenis: '+item.type+'. Materi asli (jadikan satu-satunya sumber fakta):\n'+JSON.stringify({title:item.title,excerpt:item.excerpt,body:item.body,category:item.category,tags:item.tags,seo_title:item.seo_title||'',seo_description:item.seo_description||''})}];
   const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];
   const attempts=[];
+  let cloudflareCooldownUntil='';
+  try{
+    const row=await env.CMS_DB.prepare('SELECT memory_value FROM cms_ai_memory WHERE memory_key=?').bind('provider_cooldown:cloudflare_ai').first();
+    const state=JSON.parse(row?.memory_value||'{}');
+    if(state.until&&Date.parse(state.until)>Date.now())cloudflareCooldownUntil=state.until;
+  }catch{}
   for(const provider of order){
     const model=modelForProvider(env,provider,task,'writer');
     try{
@@ -1419,6 +1425,7 @@ async function callPublishingEnhancer(env, item) {
         if(!env.GEMINI_API_KEY||String(env.GEMINI_FREE_ONLY||'').toLowerCase()!=='true')throw new Error('belum dikonfigurasi gratis');
         result=await callGemini(env,system,input,model,4096);
       }else if(provider==='cloudflare_ai'){
+        if(cloudflareCooldownUntil)throw new Error('kuota harian Cloudflare AI habis; coba lagi setelah '+cloudflareCooldownUntil);
         if(!env.AI||typeof env.AI.run!=='function'||model!=='@cf/google/gemma-4-26b-a4b-it')throw new Error('belum tersedia atau tidak dikonfigurasi');
         const output=await env.AI.run(model,{messages:[{role:'system',content:system},...input],max_tokens:3000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
         const raw=String(output?.response||output?.choices?.[0]?.message?.content||output?.result?.response||'').trim();
@@ -1449,7 +1456,14 @@ async function callPublishingEnhancer(env, item) {
       if(!enhanced.title||enhanced.body.replace(/<[^>]*>/g,' ').trim().length<100)throw new Error('hasil enhancement tidak lengkap');
       if(enhanced.body.length<Math.min(100,item.body.length*0.55))throw new Error('hasil terlalu pendek dibanding naskah asli; perubahan ditolak');
       return {...enhanced,model:result.model,provider:result.provider,attempts};
-    }catch(error){attempts.push({provider,reason:String(error?.message||error).slice(0,180)});}
+    }catch(error){
+      const detail=String(error?.message||error).slice(0,180);
+      if(provider==='cloudflare_ai'&&/4006|daily free allocation|10,000 neurons|free allocation/i.test(detail)){
+        cloudflareCooldownUntil=new Date(Date.now()+24*60*60*1000).toISOString();
+        try{await env.CMS_DB.prepare("INSERT INTO cms_ai_memory(memory_key,memory_value,updated_by,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(memory_key) DO UPDATE SET memory_value=excluded.memory_value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind('provider_cooldown:cloudflare_ai',JSON.stringify({until:cloudflareCooldownUntil,reason:'daily_free_allocation_exhausted'}),'system').run();}catch{}
+      }
+      attempts.push({provider,reason:detail});
+    }
   }
   throw new Error('Tidak ada provider AI gratis yang berhasil menyempurnakan konten. '+attempts.map(x=>x.provider+': '+x.reason).join(' | '));
 }
