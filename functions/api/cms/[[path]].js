@@ -675,7 +675,53 @@ async function searchPublicWeb(query) {
 
 
 function xmlTag(block, tag) {
-  const escaped=tag.replace(/[.*+?^${}()|[\]\\]/g,'\\async function findLicensedEditorialImage(query) {');
+  const match=String(block||'').match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'>','i'));
+  return match?cleanResearchHtml(match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g,''),1200):'';
+}
+function rssItems(xml) {
+  return [...String(xml||'').matchAll(/<item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/item>/gi)].map(match=>match[1]);
+}
+async function fetchGoogleTrendsIndonesia() {
+  const url='https://trends.google.com/trending/rss?geo=ID';
+  try {
+    const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{'accept':'application/rss+xml,application/xml,text/xml','accept-language':'id-ID,id;q=0.9,en;q=0.8','user-agent':'Mozilla/5.0 (compatible; VANNDIKTrendResearch/1.0; +https://vanndik.pages.dev/)'}});
+    if(!response.ok)return {provider:'Google Trends RSS',url,checked_at:new Date().toISOString(),status:response.status,trends:[],error:'trends_http_'+response.status};
+    const xml=(await response.text()).slice(0,350000);
+    const trends=rssItems(xml).slice(0,10).map((item,index)=>{
+      const title=xmlTag(item,'title'),pubDate=xmlTag(item,'pubDate'),traffic=xmlTag(item,'ht:approx_traffic')||xmlTag(item,'approx_traffic');
+      const news=[...item.matchAll(/<ht:news_item(?:\\s[^>]*)?>([\\s\\S]*?)<\\/ht:news_item>/gi)].slice(0,3).map(match=>{
+        const block=match[1],rawUrl=xmlTag(block,'ht:news_item_url')||xmlTag(block,'news_item_url');
+        let safeUrl='';try{const parsed=new URL(rawUrl);if(parsed.protocol==='https:'&&allowedResearchHost(parsed.hostname))safeUrl=parsed.href;}catch{}
+        return {title:xmlTag(block,'ht:news_item_title')||xmlTag(block,'news_item_title'),source:xmlTag(block,'ht:news_item_source')||xmlTag(block,'news_item_source'),url:safeUrl};
+      }).filter(item=>item.title&&item.url);
+      return {rank:index+1,title,published_at:pubDate,approx_traffic:traffic,news};
+    }).filter(item=>item.title);
+    return {provider:'Google Trends official public RSS',url,checked_at:new Date().toISOString(),country:'ID',count:trends.length,trends,error:trends.length?'':'feed_empty_or_unrecognized'};
+  } catch(error) { return {provider:'Google Trends RSS',url,checked_at:new Date().toISOString(),trends:[],error:String(error?.message||'trends_fetch_failed').slice(0,180)}; }
+}
+async function fetchGoogleNewsResearch(query) {
+  const q=String(query||'').trim().slice(0,180);
+  if(q.length<3)return {provider:'Google News RSS',sources:[],error:'query_too_short'};
+  const url='https://news.google.com/rss/search?q='+encodeURIComponent(q)+'&hl=id&gl=ID&ceid=ID:id';
+  try {
+    const response=await fetch(url,{signal:AbortSignal.timeout(9000),headers:{'accept':'application/rss+xml,application/xml,text/xml','accept-language':'id-ID,id;q=0.9,en;q=0.8','user-agent':'Mozilla/5.0 (compatible; VANNDIKNewsResearch/1.0; +https://vanndik.pages.dev/)'}});
+    if(!response.ok)return {provider:'Google News RSS',url,sources:[],error:'news_rss_http_'+response.status};
+    const xml=(await response.text()).slice(0,350000),items=rssItems(xml).slice(0,8);
+    const candidates=items.map((item,index)=>{
+      const raw=xmlTag(item,'link');let parsed;
+      try{parsed=new URL(raw);}catch{return null;}
+      if(parsed.protocol!=='https:'||!allowedResearchHost(parsed.hostname))return null;
+      return {id:'G'+(index+1),title:xmlTag(item,'title'),url:parsed.href,published_at:xmlTag(item,'pubDate'),source:xmlTag(item,'source'),read:false};
+    }).filter(item=>item&&item.title);
+    const sources=await Promise.all(candidates.slice(0,4).map(async item=>{
+      const page=await readResearchPage(item.url);
+      return {...item,read:!!page.read,page_title:page.title||'',page_excerpt:page.excerpt||'',read_status:page.read?'page_read':page.reason||'not_read'};
+    }));
+    return {provider:'Google News RSS + allowlisted publisher pages',url,search_query:q,search_result_count:candidates.length,sources,error:sources.some(item=>item.read)?'':'no_allowlisted_pages_read'};
+  } catch(error) { return {provider:'Google News RSS',url,sources:[],error:String(error?.message||'news_fetch_failed').slice(0,180)}; }
+}
+
+async function findLicensedEditorialImage(query) {');
   const match=String(block||'').match(new RegExp('<'+escaped+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+escaped+'>','i'));
   return match?cleanResearchHtml(match[1].replace(/^<!\\[CDATA\\[|\\]\\]>$/g,''),1200):'';
 }
