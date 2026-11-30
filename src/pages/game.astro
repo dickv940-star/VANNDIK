@@ -130,7 +130,7 @@ const categories = ['Semua', 'Arcade', 'Puzzle', 'Brain Training', 'Word'];
       const description=document.createElement('p');description.textContent=item.excerpt||item.body||'Game pilihan di VANNDIK.';
       const footer=document.createElement('div');footer.className='game-card-footer';
       const badge=document.createElement('span');badge.className='status-pill';badge.textContent=item.source_mode==='affiliate'?'PARTNER GAME':'TERSEDIA';
-      const link=document.createElement('a');link.className='game-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.cta_label||'Mainkan';link.setAttribute('aria-label',(item.cta_label||'Mainkan')+' '+(item.title||'game'));
+      const link=document.createElement('a');link.className='game-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener';link.textContent=item.cta_label||'Mainkan';link.setAttribute('aria-label',(item.cta_label||'Mainkan')+' '+(item.title||'game'));
       footer.append(badge,link);card.append(art,info,description,footer);grid.append(card);
       const category=item.category||'Lainnya';
       if(![...filtersRoot.querySelectorAll('[data-category]')].some(x=>x.dataset.category===category)){
