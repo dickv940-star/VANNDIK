@@ -2311,6 +2311,17 @@ export async function onRequest({ request, env }) {
       await audit(env,admin,'content.ai_enhanced',item.type,id,{title:verified.title,provider:enhanced.provider,model:enhanced.model,status:'draft'});
       return json({ok:true,item:verified,provider:enhanced.provider,model:enhanced.model,attempts:enhanced.attempts});
     }
+    if(path.startsWith('content/')&&path.endsWith('/unpublish')&&method==='POST'){
+      const id=path.split('/')[1];
+      const item=await env.CMS_DB.prepare("SELECT id,type,title,status FROM cms_content WHERE id=?").bind(id).first();
+      if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(!['game','app'].includes(item.type))return json({error:'Aksi ini hanya untuk Game dan Aplikasi.'},409);
+      if(item.status!=='published')return json({error:'Produk ini tidak sedang tayang.'},409);
+      const result=await env.CMS_DB.prepare("UPDATE cms_content SET status='draft',published_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='published'").bind(id).run();
+      if(!Number(result.meta?.changes||0))return json({error:'Status produk berubah. Muat ulang daftar.'},409);
+      await audit(env,admin,'digital.unpublished',item.type,id,{title:item.title});
+      return json({ok:true,status:'draft'});
+    }
     if (path.startsWith('content/') && path.endsWith('/approve') && method === 'POST') {
       const id=path.split('/')[1];
       if(!id||id==='approve')return json({error:'ID konten tidak valid.'},400);
