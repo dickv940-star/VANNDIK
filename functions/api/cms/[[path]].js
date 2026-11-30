@@ -1435,6 +1435,60 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
   const summary=attempts.map(x=>x.provider+': '+x.reason).join(' | ');
   throw new Error('Tidak ada provider AI gratis yang berhasil. Pekerjaan perlu dicoba kembali. '+summary);
 }
+async function callPublishingEnhancer(env, item) {
+  const task={tier:'work',complexity:'editorial_enhancement',requested_agent:'writer',reason:'Direktur meminta penyempurnaan materi yang sudah ada.'};
+  const system=[
+    'Anda adalah AI Publishing Assistant VANNDIK. Tugas Anda hanya menyempurnakan materi yang diberikan pemilik website.',
+    'Kebijakan wajib: pertahankan seluruh fakta, maksud, nama, tanggal, angka, kutipan, URL, spesifikasi produk, harga, dan klaim sumber dari naskah asli. Jangan menambah fakta, statistik, kutipan, sumber, pengalaman, hasil riset, atau klaim yang tidak tersedia dalam naskah. Jangan menghapus fakta penting. Jangan mengubah foto atau URL gambar.',
+    'Perbaiki bahasa Indonesia, ejaan, alur, struktur heading, paragraf, keterbacaan, ringkasan, judul, slug, dan optimasi SEO secara natural. Hindari clickbait dan keyword stuffing. Untuk berita, pertahankan waktu dan konteks kejadian; jangan membuat berita tampak lebih baru dari materi sumber. Untuk artikel, perjelas manfaat pembaca tanpa mengarang.',
+    'Kembalikan JSON valid saja tanpa markdown dengan field: title, slug, excerpt, body, category, tags (array string), seo_title, seo_description, seo_keywords. Body harus lengkap dan tidak boleh dipersingkat menjadi outline. Jika materi asli tidak cukup untuk membuat klaim tertentu, jangan menambahkannya.'
+  ].join('\\n');
+  const input=[{role:'user',content:'Sempurnakan konten berikut. Jenis: '+item.type+'. Materi asli (jadikan satu-satunya sumber fakta):\\n'+JSON.stringify({title:item.title,excerpt:item.excerpt,body:item.body,category:item.category,tags:item.tags,seo_title:item.seo_title||'',seo_description:item.seo_description||''})}];
+  const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];
+  const attempts=[];
+  for(const provider of order){
+    const model=modelForProvider(env,provider,task,'writer');
+    try{
+      let result;
+      if(provider==='gemini'){
+        if(!env.GEMINI_API_KEY||String(env.GEMINI_FREE_ONLY||'').toLowerCase()!=='true')throw new Error('belum dikonfigurasi gratis');
+        result=await callGemini(env,system,input,model);
+      }else if(provider==='cloudflare_ai'){
+        if(!env.AI||typeof env.AI.run!=='function'||model!=='@cf/google/gemma-4-26b-a4b-it')throw new Error('belum tersedia atau tidak dikonfigurasi');
+        const output=await env.AI.run(model,{messages:[{role:'system',content:system},...input],max_tokens:3000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
+        const raw=String(output?.response||output?.choices?.[0]?.message?.content||output?.result?.response||'').trim();
+        if(!raw)throw new Error('respons kosong');
+        result={raw,model,provider};
+      }else{
+        const key=provider==='groq'?env.GROQ_API_KEY:provider==='gemma_hosted'?env.GEMMA_API_KEY:env.OPENROUTER_API_KEY;
+        const ready=!!key&&String(env[provider==='groq'?'GROQ_FREE_ONLY':provider==='gemma_hosted'?'GEMMA_FREE_ONLY':'OPENROUTER_FREE_ONLY']||'').toLowerCase()==='true'&&!!model;
+        if(!ready)throw new Error('belum dikonfigurasi gratis');
+        const baseUrl=provider==='groq'?'https://api.groq.com/openai/v1':provider==='gemma_hosted'?String(env.GEMMA_API_URL||''):'https://openrouter.ai/api/v1';
+        result=await callOpenAiCompatible(env,{provider,baseUrl,key,model,system,input});
+      }
+      const cleaned=String(result.raw||'').replace(/^\\s*```(?:json)?/i,'').replace(/```\\s*$/,'').trim();
+      const match=cleaned.match(/\\{[\\s\\S]*\\}/);
+      if(!match)throw new Error('hasil bukan JSON valid');
+      const parsed=JSON.parse(match[0]);
+      const enhanced={
+        title:String(parsed.title||'').trim().slice(0,180),
+        slug:String(parsed.slug||parsed.title||item.title).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90),
+        excerpt:String(parsed.excerpt||'').trim().slice(0,600),
+        body:String(parsed.body||'').trim().slice(0,100000),
+        category:String(parsed.category||item.category||'').slice(0,80),
+        tags:JSON.stringify(Array.isArray(parsed.tags)?parsed.tags.slice(0,20).map(x=>String(x).slice(0,40)):JSON.parse(item.tags||'[]')),
+        seo_title:String(parsed.seo_title||parsed.title||item.title).trim().slice(0,70),
+        seo_description:String(parsed.seo_description||parsed.excerpt||item.excerpt).trim().slice(0,160),
+        seo_keywords:Array.isArray(parsed.seo_keywords)?parsed.seo_keywords.slice(0,8).map(x=>String(x).slice(0,60)).join(', '):String(parsed.seo_keywords||'')
+      };
+      if(!enhanced.title||enhanced.body.replace(/<[^>]*>/g,' ').trim().length<100)throw new Error('hasil enhancement tidak lengkap');
+      if(enhanced.body.length<Math.min(100,item.body.length*0.55))throw new Error('hasil terlalu pendek dibanding naskah asli; perubahan ditolak');
+      return {...enhanced,model:result.model,provider:result.provider,attempts};
+    }catch(error){attempts.push({provider,reason:String(error?.message||error).slice(0,180)});}
+  }
+  throw new Error('Tidak ada provider AI gratis yang berhasil menyempurnakan konten. '+attempts.map(x=>x.provider+': '+x.reason).join(' | '));
+}
+
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/cms\/?/, '').replace(/\/$/, '');
@@ -2096,6 +2150,23 @@ export async function onRequest({ request, env }) {
       catch { return json({error:'Slug sudah digunakan atau data tidak valid.'},409); }
       await saveSeo(env,id,seo);
       await audit(env,admin,'content.created',item.type,id,{title:item.title,status:item.status,seoScore:seo.seo_score}); return json({ok:true,id,seo},201);
+    }
+    if (path.startsWith('content/') && path.endsWith('/enhance') && method === 'POST') {
+      const id=path.split('/')[1];
+      const item=await env.CMS_DB.prepare('SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(id).first();
+      if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(item.status!=='draft')return json({error:'AI hanya dapat menyempurnakan draft. Konten tayang harus melalui alur revisi terpisah.'},409);
+      if(!['news','article'].includes(item.type))return json({error:'Enhancement editorial saat ini hanya tersedia untuk Berita dan Artikel. Produk menggunakan AI katalog.'},409);
+      if(String(item.body||'').trim().length<100)return json({error:'Lengkapi naskah minimal 100 karakter sebelum meminta AI menyempurnakan.'},400);
+      const enhanced=await callPublishingEnhancer(env,item);
+      const seo=makeSeo({...item,...enhanced,canonical_url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(enhanced.slug),og_image:item.image_url});
+      const tags=enhanced.tags;
+      const update=await env.CMS_DB.prepare("UPDATE cms_content SET title=?,slug=?,excerpt=?,body=?,category=?,tags=?,status='draft',published_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(enhanced.title,enhanced.slug,enhanced.excerpt,enhanced.body,enhanced.category,tags,id).run();
+      if(!Number(update.meta?.changes||0))return json({error:'Draft berubah selama proses AI. Muat ulang sebelum mencoba lagi.'},409);
+      await saveSeo(env,id,{...seo,seo_title:enhanced.seo_title||seo.seo_title,seo_description:enhanced.seo_description||seo.seo_description,seo_keywords:enhanced.seo_keywords||seo.seo_keywords});
+      const verified=await env.CMS_DB.prepare('SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.seo_score FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(id).first();
+      await audit(env,admin,'content.ai_enhanced',item.type,id,{title:verified.title,provider:enhanced.provider,model:enhanced.model,status:'draft'});
+      return json({ok:true,item:verified,provider:enhanced.provider,model:enhanced.model,attempts:enhanced.attempts});
     }
     if (path.startsWith('content/') && path.endsWith('/approve') && method === 'POST') {
       const id=path.split('/')[1];
