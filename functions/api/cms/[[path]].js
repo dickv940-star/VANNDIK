@@ -1587,6 +1587,19 @@ export async function onRequest({ request, env }) {
       await ensureAiRoomTables(env);
       return json({context:await getAiRoomCmsContext(env)});
     }
+    if (path === 'ai-room/trends' && method === 'GET') {
+      const trends=await fetchGoogleTrendsIndonesia();
+      return json({
+        ok:!trends.error,
+        provider:trends.provider||'Google Trends RSS',
+        country:'ID',
+        checked_at:trends.checked_at||new Date().toISOString(),
+        count:Number(trends.count||0),
+        trends:Array.isArray(trends.trends)?trends.trends:[],
+        error:trends.error||'',
+        note:'Google Trends menunjukkan minat pencarian, bukan bukti kebenaran berita. approx_traffic adalah bucket perkiraan dari feed, bukan volume pasti.'
+      });
+    }
     if (path === 'ai-room/monitor' && method === 'GET') {
       await ensureAiRoomTables(env);
       const [jobs,activity]=await Promise.all([
