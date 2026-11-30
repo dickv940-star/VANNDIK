@@ -64,6 +64,9 @@
   }
 
   async function loadContent(){
+    // Artikel, berita, dan produk each have dedicated renderers and filters.
+    // Skip the generic injector here to avoid racing their own CMS fetch/render cycles.
+    if (['artikel','berita','produk'].includes(page)) return;
     const map={article:'#articleGrid',news:'.news-cards',product:'.product-grid',game:'#gameGrid',app:'#appsGrid'};
     const type=page==='home'?'article':(({artikel:'article',berita:'news',produk:'product',game:'game',aplikasi:'app'})[page]||page);
     const container=document.querySelector(page==='home'?'.story-layout':map[type]);if(!container)return;
