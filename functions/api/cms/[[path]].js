@@ -2138,18 +2138,20 @@ export async function onRequest({ request, env }) {
       return json({items});
     }
     if (path === 'backup/export' && method === 'GET') {
-      const [content, settings, activity] = await Promise.all([
+      const [content, settings, activity, digitalCatalog] = await Promise.all([
         env.CMS_DB.prepare('SELECT * FROM cms_content ORDER BY created_at').all(),
         env.CMS_DB.prepare('SELECT key,value,updated_at FROM cms_site_settings ORDER BY key').all(),
-        env.CMS_DB.prepare('SELECT action,target_type,target_id,details,created_at FROM cms_audit_logs ORDER BY created_at DESC LIMIT 5000').all()
+        env.CMS_DB.prepare('SELECT action,target_type,target_id,details,created_at FROM cms_audit_logs ORDER BY created_at DESC LIMIT 5000').all(),
+        env.CMS_DB.prepare('SELECT * FROM cms_digital_catalog_meta ORDER BY content_id').all()
       ]);
       const backup = {
         product: 'VANNDIK CMS Backup',
         formatVersion: 1,
         exportedAt: new Date().toISOString(),
-        note: 'Konten, pengaturan situs, dan log aktivitas. Kredensial admin, sesi, passkey, serta token Google Drive sengaja tidak disertakan.',
+        note: 'Konten, metadata Game & Aplikasi, pengaturan situs, dan log aktivitas. Kredensial admin, sesi, passkey, serta token Google Drive sengaja tidak disertakan.',
         data: {
           content: content.results || [],
+          digitalCatalog: digitalCatalog.results || [],
           settings: settings.results || [],
           activity: activity.results || []
         }
@@ -2210,6 +2212,10 @@ export async function onRequest({ request, env }) {
       if(!id||id==='approve')return json({error:'ID konten tidak valid.'},400);
       const item=await env.CMS_DB.prepare('SELECT * FROM cms_content WHERE id=?').bind(id).first();
       if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(['game','app'].includes(item.type)){
+        const digitalMeta=await env.CMS_DB.prepare('SELECT source_mode,permission_status FROM cms_digital_catalog_meta WHERE content_id=?').bind(id).first();
+        if(digitalMeta?.permission_status==='pending')return json({error:'Produk belum dapat dipublikasikan karena izin atau persetujuan program masih menunggu.'},409);
+      }
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
       const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
