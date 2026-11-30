@@ -66,7 +66,7 @@ async function ensureCommissionTable(env) {
 async function affiliateSummary(env) {
   await ensureCommissionTable(env);
   const [groups, clicks, digitalClicks] = await Promise.all([
-    env.CMS_DB.prepare("SELECT platform,currency,status,COUNT(*) AS orders,SUM(commission_amount) AS commission FROM affiliate_commissions GROUP BY platform,currency,status ORDER BY platform,currency,status").all(),
+    env.CMS_DB.prepare("SELECT platform,product_name,currency,status,COUNT(*) AS orders,SUM(commission_amount) AS commission FROM affiliate_commissions GROUP BY platform,product_name,currency,status ORDER BY platform,product_name,currency,status").all(),
     env.CMS_DB.prepare("SELECT marketplace,COUNT(*) AS clicks FROM affiliate_click_events WHERE event_type='affiliate_click' GROUP BY marketplace ORDER BY clicks DESC").all().catch(() => ({ results: [] })),
     env.CMS_DB.prepare("SELECT product_id,product_name,event_type,COUNT(*) AS clicks,MAX(created_at) AS last_click FROM affiliate_click_events WHERE event_type IN ('affiliate_click','game_open','app_open') GROUP BY product_id,product_name,event_type ORDER BY clicks DESC LIMIT 30").all().catch(() => ({ results: [] }))
   ]);
