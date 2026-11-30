@@ -1342,13 +1342,13 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
         message?.content ??
         choice?.text ??
         result?.result?.response ??
+        // Prefer the complete structured envelope over a generic content field:
+        // some adapters include both metadata/content and sibling action/tasks.
+        ((result && typeof result==='object' && (result.action!==undefined || Array.isArray(result.tasks))) ? result : '') ??
         result?.content ??
         result?.output ??
         result?.generated_text ??
-        // Some Workers AI model adapters return the action envelope directly
-        // (for example {action, tasks}) instead of an OpenAI-style text field.
-        // Preserve that structured response for the common action parser below.
-        ((result && typeof result==='object' && (result.action!==undefined || Array.isArray(result.tasks))) ? result : '');
+        '';
       const toModelText=(value)=>{
         if(typeof value==='string')return value;
         if(Array.isArray(value))return value.map(toModelText).filter(Boolean).join('');
