@@ -614,7 +614,7 @@ function cleanResearchHtml(value,max=6000) {
 function allowedResearchHost(host) {
   const value=String(host||'').toLowerCase().replace(/^www\./,'');
   if(!value||value==='localhost'||value.endsWith('.local')||/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)||value.includes(':'))return false;
-  const trusted=['wikipedia.org','britannica.com','news.google.com','reuters.com','apnews.com','bbc.com','bbc.co.uk','theguardian.com','techcrunch.com','cloudflare.com','developers.google.com','support.google.com','blog.google','about.fb.com','developers.facebook.com','newsroom.tiktok.com','tiktok.com','shopee.co.id','tokopedia.com','persib.co.id','detik.com','kompas.com','bola.com','cnnindonesia.com','antaranews.com','ligaindonesiabaru.com','the-afc.com','fifa.com','goal.com','uefa.com','premierleague.com','laliga.com','bundesliga.com','seriea.com','ligue1.com','mlssoccer.com','thefa.com','concacaf.com','conmebol.com','indonesia.go.id','kominfo.go.id'];
+  const trusted=['wikipedia.org','britannica.com','news.google.com','reuters.com','apnews.com','bbc.com','bbc.co.uk','bbci.co.uk','espn.com','theguardian.com','techcrunch.com','cloudflare.com','developers.google.com','support.google.com','blog.google','about.fb.com','developers.facebook.com','newsroom.tiktok.com','tiktok.com','shopee.co.id','tokopedia.com','persib.co.id','detik.com','kompas.com','bola.com','cnnindonesia.com','antaranews.com','ligaindonesiabaru.com','the-afc.com','fifa.com','goal.com','uefa.com','premierleague.com','laliga.com','bundesliga.com','seriea.com','ligue1.com','mlssoccer.com','thefa.com','concacaf.com','conmebol.com','indonesia.go.id','kominfo.go.id'];
   return trusted.some(domain=>value===domain||value.endsWith('.'+domain))||value.endsWith('.go.id')||value.endsWith('.ac.id')||value.endsWith('.edu');
 }
 async function readResearchPage(rawUrl) {
@@ -702,6 +702,37 @@ async function fetchGoogleTrendsIndonesia() {
     return {provider:'Google Trends official public RSS',url,checked_at:new Date().toISOString(),country:'ID',count:trends.length,trends,error:trends.length?'':'feed_empty_or_unrecognized'};
   } catch(error) { return {provider:'Google Trends RSS',url,checked_at:new Date().toISOString(),trends:[],error:String(error?.message||'trends_fetch_failed').slice(0,180)}; }
 }
+async function fetchFootballPublisherResearch() {
+  const feeds=[
+    {name:'ESPN',url:'https://www.espn.com/espn/rss/soccer/news'},
+    {name:'The Guardian',url:'https://www.theguardian.com/football/rss'},
+    {name:'BBC Sport',url:'https://feeds.bbci.co.uk/sport/football/rss.xml'}
+  ];
+  const batches=await Promise.all(feeds.map(async feed=>{
+    try{
+      const response=await fetch(feed.url,{signal:AbortSignal.timeout(6500),headers:{'accept':'application/rss+xml,application/xml,text/xml','user-agent':'Mozilla/5.0 (compatible; VANNDIKFootballResearch/1.0; +https://vanndik.pages.dev/)'}});
+      if(!response.ok)return {feed:feed.name,sources:[],error:'http_'+response.status};
+      const xml=(await response.text()).slice(0,260000);
+      const candidates=rssItems(xml).slice(0,6).map(item=>{
+        const rawUrl=xmlTag(item,'link');let parsed;
+        try{parsed=new URL(rawUrl);}catch{return null;}
+        if(parsed.protocol!=='https:'||!allowedResearchHost(parsed.hostname))return null;
+        const published=xmlTag(item,'pubDate');
+        const timestamp=Date.parse(published);
+        if(Number.isFinite(timestamp)&&Date.now()-timestamp>72*60*60*1000)return null;
+        return {id:'F-'+feed.name,title:xmlTag(item,'title'),url:parsed.href,published_at:published,source:feed.name,read:false};
+      }).filter(Boolean);
+      const sources=await Promise.all(candidates.slice(0,3).map(async item=>{
+        const page=await readResearchPage(item.url);
+        return {...item,read:!!page.read,page_title:page.title||'',page_excerpt:page.excerpt||'',read_status:page.read?'page_read':page.reason||'not_read'};
+      }));
+      return {feed:feed.name,sources,error:sources.some(item=>item.read)?'':'no_pages_read'};
+    }catch(error){return {feed:feed.name,sources:[],error:String(error?.message||'feed_failed').slice(0,180)};}
+  }));
+  const sources=batches.flatMap(batch=>batch.sources||[]);
+  return {provider:'ESPN + The Guardian + BBC Sport RSS',checked_at:new Date().toISOString(),feeds:batches.map(({feed,error})=>({feed,error})),sources};
+}
+
 async function fetchGoogleNewsResearch(query, scope='id') {
   const q=String(query||'').trim().slice(0,180);
   if(q.length<3)return {provider:'Google News RSS',sources:[],error:'query_too_short'};
@@ -880,7 +911,7 @@ async function reconcileAiRoomWaitingParents(env) {
       const draft=draftId?await env.CMS_DB.prepare('SELECT c.id,c.type,c.title,c.status,c.image_url,c.body,s.seo_description FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(draftId).first():null;
       const researcher=jobs.find(item=>item.agent_id==='researcher');
       const researcherSummary=parseAiRoomJobSummary(researcher?.result_data);
-      const readSources=[...(researcherSummary.research?.sources||[]),...(researcherSummary.research?.google_news?.sources||[])].filter(source=>source.read&&/^https:\/\//i.test(String(source.url||'')));
+      const readSources=[...(researcherSummary.research?.sources||[]),...(researcherSummary.research?.google_news?.sources||[]),...(researcherSummary.research?.football_publisher_feeds?.sources||[])].filter(source=>source.read&&/^https:\/\//i.test(String(source.url||'')));
       const readHosts=[...new Set(readSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
       const sourceIncluded=!!draft&&readSources.some(source=>String(draft.body||'').includes(source.url));
       const footballContent=/\b(?:football|soccer|sepak bola)\b/i.test(parent.message);
@@ -1250,12 +1281,14 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
     const footballDaily=/\b(?:football|soccer|sepak bola)\b/i.test(latestUserMessage);
     const genericDaily=/target harian|prioritas editorial|tinjau data|audit peluang/i.test(latestUserMessage);
     const researchQuery=footballDaily?'latest global football soccer news today official club league federation transfer results international competitions':genericDaily?(trends.trends||[]).slice(0,3).map(item=>item.title).filter(Boolean).join(' OR ')||latestUserMessage:latestUserMessage;
-    const [webResearch,newsRss]=await Promise.all([searchPublicWeb(researchQuery),fetchGoogleNewsResearch(researchQuery,footballDaily?'global':'id')]);
+    const [webResearch,newsRss,footballFeeds]=await Promise.all([searchPublicWeb(researchQuery),fetchGoogleNewsResearch(researchQuery,footballDaily?'global':'id'),footballDaily?fetchFootballPublisherResearch():Promise.resolve({sources:[]})]);
+    const combinedResearchSources=[...(webResearch.sources||[]),...(newsRss.sources||[]),...(footballFeeds.sources||[])];
+    webResearch.sources=combinedResearchSources.filter((source,index,array)=>array.findIndex(item=>item.url===source.url)===index);
     const trendMatches=(trends.trends||[]).filter(item=>{
       const terms=aiResearchTerms(latestUserMessage);
       return !footballDaily&&(genericDaily||terms.some(term=>item.title.toLocaleLowerCase('id-ID').includes(term)));
     });
-    enrichedContext={...enrichedContext,web_research:{...webResearch,google_trends:trends,google_news:newsRss,trend_topic_matches:trendMatches,research_query_used:researchQuery,trend_feed_note:'Google Trends RSS menampilkan kueri trending Indonesia; approx_traffic adalah bucket perkiraan, bukan volume pasti atau persentase pertumbuhan.'}};
+    enrichedContext={...enrichedContext,web_research:{...webResearch,google_trends:trends,google_news:newsRss,football_publisher_feeds:footballFeeds,trend_topic_matches:trendMatches,research_query_used:researchQuery,trend_feed_note:'Google Trends RSS menampilkan kueri trending Indonesia; approx_traffic adalah bucket perkiraan, bukan volume pasti atau persentase pertumbuhan. Feed penerbit global adalah sinyal berita terbaru, bukan bukti tren pencarian.'}};
   }
   const system=buildAiRoomSystem(requestedAgentId,memory,{...task,message:latestUserMessage},chatMode==='casual'?{}:enrichedContext,chatMode);
   const input=aiRoomConversation(messages);
@@ -1514,7 +1547,7 @@ export async function onRequest({ request, env }) {
             }
             result=await callAiRoomProvider(env,conversation,job.agent_id,memory,executionMessage,cmsContext);
             if(job.agent_id==='researcher'){
-              const sourcePool=[...(result.research?.sources||[]),...(result.research?.google_news?.sources||[])];
+              const sourcePool=[...(result.research?.sources||[]),...(result.research?.google_news?.sources||[]),...(result.research?.football_publisher_feeds?.sources||[])];
               const verifiedSources=sourcePool.filter(source=>source?.read===true&&/^https:\/\//i.test(String(source.url||'')));
               const uniqueHosts=[...new Set(verifiedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
               if(uniqueHosts.length<2) throw new Error('Riset ditahan: kurang dari dua sumber eksternal independen yang benar-benar berhasil dibaca. Tidak boleh membuat klaim trending atau draft; sistem akan mencoba kembali.');
