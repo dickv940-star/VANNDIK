@@ -105,7 +105,7 @@ const apps = [
       const desc=document.createElement('p');desc.textContent=item.excerpt||item.body||'Aplikasi pilihan di VANNDIK.';
       const bottom=document.createElement('div');bottom.className='tool-card-bottom';
       const badge=document.createElement('span');badge.className='coming-soon live-app-status';badge.textContent=item.source_mode==='affiliate'?'PARTNER APP':'TERSEDIA';
-      const link=document.createElement('a');link.className='app-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener noreferrer';link.textContent=item.cta_label||'Download';link.setAttribute('aria-label',(item.cta_label||'Download')+' '+(item.title||'aplikasi'));
+      const link=document.createElement('a');link.className='app-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener';link.textContent=item.cta_label||'Download';link.setAttribute('aria-label',(item.cta_label||'Download')+' '+(item.title||'aplikasi'));
       bottom.append(badge,link);card.append(top,tag,title,desc,bottom);grid.append(card);
       const category=item.category||'other';
       if(![...filterRoot.querySelectorAll('[data-filter]')].some(x=>x.dataset.filter===category)){
