@@ -2238,7 +2238,9 @@ export async function onRequest({ request, env }) {
       const type=data.type==='game'?'game':data.type==='app'?'app':'';
       if(!type||!repositoryUrl)return json({error:'Jenis produk dan URL repository wajib diisi.'},400);
       try{
-        const parsed=new URL(repositoryUrl),parts=parsed.pathname.split('/').filter(Boolean),canonical='https://github.com/'+parts[0]+'/'+(parts[1]||'').replace(/\.git$/i,'');
+        const parsed=new URL(repositoryUrl),parts=parsed.pathname.split('/').filter(Boolean);
+        if(parsed.protocol!=='https:'||parsed.hostname!=='github.com'||parts.length!==2)return json({error:'Masukkan URL repository GitHub dengan format https://github.com/owner/repository.'},400);
+        const canonical='https://github.com/'+parts[0]+'/'+parts[1].replace(/\.git$/i,'');
         const duplicate=await env.CMS_DB.prepare("SELECT c.title FROM cms_digital_catalog_meta dm JOIN cms_content c ON c.id=dm.content_id WHERE dm.repository_url=? AND c.id<>? AND c.type IN ('game','app') LIMIT 1").bind(canonical,String(data.content_id||'')).first();
         if(duplicate)return json({error:'Repository sudah digunakan oleh produk "'+duplicate.title+'". Aturan VANNDIK: satu game/aplikasi untuk satu repository.'},409);
         const result=await verifyDigitalGitHubRepository(canonical,type);
