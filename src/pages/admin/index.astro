@@ -1121,7 +1121,25 @@ const pageTitle = 'VANNDIK CMS';
       const coverFile=$('#coverFile',form),coverUrl=$('#coverUrl',form),coverPreview=$('#coverPreview',form),coverFeedback=$('#coverFeedback',form);
       coverFile.addEventListener('change',()=>{const file=coverFile.files?.[0];if(!file)return;if(file.size>8*1024*1024){coverFeedback.textContent='Ukuran file melebihi 8 MB.';coverFile.value='';return;}const localUrl=URL.createObjectURL(file);coverPreview.innerHTML='<img src="'+localUrl+'" alt="Preview gambar cover" />';coverFeedback.textContent=file.name+' siap diupload.';});
       $('#uploadCover',form).addEventListener('click',async()=>{const file=coverFile.files?.[0];if(!file){notify('Pilih gambar cover terlebih dahulu.',true);return;}const button=$('#uploadCover',form);button.disabled=true;coverFeedback.textContent='Mengupload '+file.name+'...';const payload=new FormData();payload.append('file',file,file.name);try{const uploaded=await api('drive/upload',{method:'POST',body:payload});const imageUrl=uploaded?.item?.imageUrl;if(!imageUrl)throw new Error('Upload belum mengembalikan URL gambar. Periksa koneksi Google Drive di Media Library.');coverUrl.value=imageUrl;coverPreview.innerHTML='<img src="'+escapeHTML(imageUrl)+'" alt="Preview gambar cover" />';coverFeedback.textContent='Berhasil disimpan di Google Drive.';coverFile.value='';notify('Gambar cover berhasil diupload.');}catch(error){coverFeedback.textContent=error.message;notify(error.message,true);}finally{button.disabled=false;}});
-      form.addEventListener('submit',async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(form));delete data.cover_file;data.type=type;data.featured=$('input[name=featured]',form).checked;data.sort_order=Number(data.sort_order||0);try{await api(editing?'content/'+item.id:'content',{method:editing?'PUT':'POST',body:JSON.stringify(data)});close();notify('Konten berhasil disimpan.');await renderContent(type);loadStats();}catch(error){notify(error.message,true);}});
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();const data=Object.fromEntries(new FormData(form));delete data.cover_file;data.type=type;data.featured=$('input[name=featured]',form).checked;data.sort_order=Number(data.sort_order||0);
+        const submitButton=$('button[type=submit]',form);submitButton.disabled=true;submitButton.textContent='Menyimpan draft…';
+        try{
+          const saved=await api(editing?'content/'+item.id:'content',{method:editing?'PUT':'POST',body:JSON.stringify(data)});
+          const contentId=editing?item.id:saved.id;
+          const shouldEnhance=editorial&&data.status==='draft'&&(!editing||data.body!==item.body||data.title!==item.title||data.excerpt!==item.excerpt);
+          let enhanced=false,enhanceError='';
+          if(shouldEnhance){
+            submitButton.textContent='Draft tersimpan · AI mengoptimalkan SEO…';
+            try{await api('content/'+contentId+'/enhance',{method:'POST',body:'{}'});enhanced=true;}
+            catch(error){enhanceError=error.message;}
+          }
+          close();
+          notify(enhanced?'Draft disimpan dan berhasil dioptimalkan AI. Periksa kembali sebelum persetujuan.':enhanceError?'Draft tetap tersimpan. Optimasi AI belum berhasil: '+enhanceError:'Konten berhasil disimpan.');
+          await renderContent(type);loadStats();
+        }catch(error){notify(error.message,true);}
+        finally{if(submitButton.isConnected){submitButton.disabled=false;submitButton.textContent=editing?'Simpan perubahan':'Simpan draft';}}
+      });
     }
 
     function parseSetting(key,fallback={}) { try{return JSON.parse(settingsCache[key]||'');}catch{return fallback;} }
