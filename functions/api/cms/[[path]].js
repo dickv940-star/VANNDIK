@@ -1619,8 +1619,8 @@ export async function onRequest({ request, env }) {
               const citedSources=verifiedSources.filter(source=>String(result.answer||'').includes(source.url));
               const citedHosts=[...new Set(citedSources.map(sourceHosts).filter(Boolean))];
               if(citedHosts.length<2){
-                const sourceList=uniqueByHost.slice(0,5).map((source,index)=>'[S'+(index+1)+'] '+String(source.page_title||source.title||source.source||'Sumber terverifikasi').slice(0,180)+' — '+source.url).join('\\n');
-                result.answer=String(result.answer||'')+'\\n\\nSUMBER YANG DIBACA DAN DIVERIFIKASI:\\n'+sourceList;
+                const sourceList=uniqueByHost.slice(0,5).map((source,index)=>'[S'+(index+1)+'] '+String(source.page_title||source.title||source.source||'Sumber terverifikasi').slice(0,180)+' — '+source.url).join('\n');
+                result.answer=String(result.answer||'')+'\n\nSUMBER YANG DIBACA DAN DIVERIFIKASI:\n'+sourceList;
               }
             }
             if(job.agent_id==='writer'&&isAiRoomContentCreationRequest(job.message)&&result.action?.type==='create_content'){
