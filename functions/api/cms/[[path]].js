@@ -109,7 +109,83 @@ async function assertDigitalRepositoryAvailable(env, contentId, meta) {
   if(duplicate)throw new Error('Repository GitHub ini sudah ditautkan ke produk lain. Satu repository hanya boleh digunakan oleh satu game atau aplikasi.');
 }
 
-async function verifyDigitalGitHubRepository(repositoryUrl,type) {
+
+async function collectDigitalRepositoryResearch(repositoryUrl,type) {
+  const parsed=new URL(repositoryUrl),parts=parsed.pathname.split('/').filter(Boolean);
+  const owner=parts[0],repo=parts[1].replace(/\.git$/i,'');
+  const headers={'accept':'application/vnd.github+json','user-agent':'VANNDIK-CMS-AI-Research','x-github-api-version':'2022-11-28'};
+  const response=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo),{headers});
+  if(!response.ok)throw new Error(response.status===404?'Repository tidak ditemukan atau private. Gunakan repository publik.':'GitHub gagal membaca repository (HTTP '+response.status+').');
+  const info=await response.json();
+  if(info.archived)throw new Error('Repository diarsipkan dan tidak dapat diimpor.');
+  const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1',{headers});
+  if(!treeResponse.ok)throw new Error('Struktur file repository tidak dapat dibaca (HTTP '+treeResponse.status+').');
+  const tree=await treeResponse.json();
+  const files=(tree.tree||[]).filter(x=>x.type==='blob').map(x=>x.path);
+  if(tree.truncated)throw new Error('Repository terlalu besar untuk dipetakan melalui GitHub API gratis.');
+  const priority=files.filter(path=>/^(README(?:\.[^/]*)?|readme(?:\.[^/]*)?|package\.json|index\.html|manifest\.json|public\/manifest\.json|src\/manifest\.json|vite\.config\.[^/]+|astro\.config\.[^/]+|next\.config\.[^/]+)$/i.test(path));
+  const useful=files.filter(path=>/\.(html|md|json|js|jsx|ts|tsx|css|toml|yml|yaml)$/i.test(path)&&!/(node_modules|vendor|dist|build|coverage|\.git)\//i.test(path));
+  const selected=[...new Set([...priority,...useful.slice(0,18)])].slice(0,22);
+  const snippets=await Promise.all(selected.map(async path=>{
+    try{
+      const rawUrl='https://raw.githubusercontent.com/'+info.full_name+'/'+encodeURIComponent(info.default_branch)+'/'+path.split('/').map(encodeURIComponent).join('/');
+      const r=await fetch(rawUrl,{headers:{'user-agent':'VANNDIK-CMS-AI-Research'},signal:AbortSignal.timeout(9000)});
+      if(!r.ok)return null;
+      return {path,content:(await r.text()).slice(0,6500)};
+    }catch{return null;}
+  }));
+  const imagePaths=files.filter(path=>/\.(png|jpe?g|webp|avif)$/i.test(path)&&/(cover|thumbnail|banner|logo|screenshot|preview|social|og)/i.test(path)).slice(0,5);
+  const verification=await verifyDigitalGitHubRepository(repositoryUrl,type);
+  return {info:{name:info.name,full_name:info.full_name,description:info.description||'',homepage:info.homepage||'',language:info.language||'',topics:info.topics||[],license:info.license?.spdx_id||'',stars:info.stargazers_count||0,forks:info.forks_count||0,created_at:info.created_at,pushed_at:info.pushed_at,default_branch:info.default_branch,html_url:info.html_url,owner:info.owner?.login||owner},files:files.slice(0,500),selected_files:snippets.filter(Boolean),image_paths:imagePaths,verification};
+}
+function parseDigitalAiJson(raw) {
+  const text=String(raw||'').trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
+  const start=text.indexOf('{'),end=text.lastIndexOf('}');
+  if(start<0||end<=start)throw new Error('AI tidak menghasilkan format analisis yang dapat dibaca.');
+  return JSON.parse(text.slice(start,end+1));
+}
+async function generateDigitalProductResearch(env,research,type) {
+  const prompt=[
+    'Anda tim Research, Product Strategy, SEO, dan Monetization VANNDIK. Analisis repository secara faktual. Jangan mengarang fitur, rating, keamanan, harga, pengguna, trafik, popularitas, pendapatan, atau bukti pasar.',
+    'Gunakan bahasa Indonesia profesional. Tentukan fitur hanya dari kode/file. Jangan mengubah jenis produk yang diminta.',
+    'Keluarkan JSON valid saja: title, slug, excerpt, body, category, tags (array), developer_name, seo_title, seo_description, seo_keywords (string), cta_label (Mainkan/Download/Install/Lihat detail), build_command, output_directory, framework, platform, features (array), evidence (array path+fakta), risks (array), seo_opportunities (array), monetization (array berisi channel,rationale,prerequisites,confidence), market_validation, image_path.',
+    'Body deskripsi publik 250-450 kata, HTML sederhana. Jangan masukkan catatan internal monetisasi ke body. SEO title ideal 45-60 karakter, meta description 120-160 karakter. Tags maksimal 12.',
+    'Build command dan output directory harus disimpulkan dari package.json/config/struktur file. Jika tidak jelas, build_command kosong. Monetisasi adalah peluang yang harus diverifikasi; jelaskan syarat iklan, affiliate resmi, sponsor/donasi/premium. Jangan buat link tracking atau menjanjikan komisi.',
+    'image_path hanya boleh dipilih dari image_paths. Data repository: '+JSON.stringify(research.info),
+    'Daftar file: '+JSON.stringify(research.files),
+    'Isi file terpilih: '+JSON.stringify(research.selected_files),
+    'Kandidat gambar: '+JSON.stringify(research.image_paths),
+    'Jenis katalog: '+type
+  ].join('\n\n');
+  let raw='',model='',provider='';
+  if(env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true'){
+    try{
+      const generated=await callGemini(env,'Keluarkan JSON valid saja. Tanpa markdown.',[{role:'user',content:prompt}],modelForProvider(env,'gemini',{tier:'work'},'seo'),2600);
+      raw=generated.raw;model=generated.model;provider=generated.provider;
+    }catch(error){raw='';}
+  }
+  if(!raw&&env.AI&&typeof env.AI.run==='function'){
+    const chosen=modelForProvider(env,'cloudflare_ai',{tier:'work'},'team')||'@cf/google/gemma-4-26b-a4b-it';
+    const generated=await env.AI.run(chosen,{messages:[{role:'system',content:'Keluarkan JSON valid saja. Tanpa markdown.'},{role:'user',content:prompt}],max_tokens:5000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
+    raw=String(generated.response||generated.output_text||(generated.choices&&generated.choices[0]&&generated.choices[0].message&&generated.choices[0].message.content)||'');
+    model=chosen;provider='cloudflare_ai';
+  }
+  if(!raw)throw new Error('Provider AI gratis belum tersedia. Periksa Gemini atau binding Workers AI.');
+  const data=parseDigitalAiJson(raw);
+  const title=String(data.title||research.info.name||'Produk digital').trim().slice(0,180);
+  const slug=String(data.slug||title).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
+  const tags=Array.isArray(data.tags)?data.tags.slice(0,12).map(x=>String(x).trim().slice(0,40)).filter(Boolean):[];
+  const bodyText=String(data.body||'').slice(0,30000);
+  if(title.length<2||String(data.excerpt||'').trim().length<30||bodyText.replace(/<[^>]*>/g,' ').trim().length<100)throw new Error('Hasil AI belum cukup lengkap untuk membuat draft. Coba ulangi analisis.');
+  const imagePath=research.image_paths.includes(String(data.image_path||''))?String(data.image_path):'';
+  const imageUrl=imagePath?'https://raw.githubusercontent.com/'+research.info.full_name+'/'+encodeURIComponent(research.info.default_branch)+'/'+imagePath.split('/').map(encodeURIComponent).join('/'):'';
+  return {
+    item:{title,slug,excerpt:String(data.excerpt).slice(0,600),body:bodyText,category:String(data.category||(type==='game'?'Game':'Aplikasi')).slice(0,80),tags,developer_name:String(data.developer_name||research.info.owner).slice(0,120),image_url:imageUrl,cta_label:['Mainkan','Download','Install','Lihat detail'].includes(data.cta_label)?data.cta_label:(type==='game'?'Mainkan':'Install')},
+    seo:{seo_title:String(data.seo_title||title).slice(0,70),seo_description:String(data.seo_description||data.excerpt).slice(0,160),seo_keywords:String(data.seo_keywords||tags.join(', ')).slice(0,500)},
+    report:{framework:String(data.framework||research.info.language||'Belum terdeteksi').slice(0,100),platform:String(data.platform||'Perlu verifikasi').slice(0,200),features:Array.isArray(data.features)?data.features.slice(0,12):[],evidence:Array.isArray(data.evidence)?data.evidence.slice(0,12):[],risks:Array.isArray(data.risks)?data.risks.slice(0,12):[],seo_opportunities:Array.isArray(data.seo_opportunities)?data.seo_opportunities.slice(0,12):[],monetization:Array.isArray(data.monetization)?data.monetization.slice(0,8):[],market_validation:String(data.market_validation||'Belum diverifikasi dengan data pasar eksternal').slice(0,400),build_command:String(data.build_command||'').slice(0,300),output_directory:String(data.output_directory||'dist').slice(0,200),image_path:imagePath,model,provider,repository_info:research.info}
+  };
+}
+\nasync function verifyDigitalGitHubRepository(repositoryUrl,type) {
   let parsed;try{parsed=new URL(repositoryUrl);}catch{throw new Error('URL repository GitHub tidak valid.');}
   const parts=parsed.pathname.split('/').filter(Boolean);
   if(parsed.protocol!=='https:'||parsed.hostname!=='github.com'||parts.length!==2)throw new Error('Gunakan URL https://github.com/owner/repository.');
