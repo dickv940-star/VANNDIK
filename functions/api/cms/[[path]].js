@@ -156,6 +156,14 @@ async function createCloudflarePagesProject(env,{repository,type,slug,buildComma
   };
   const build={build_command:String(buildCommand||'').slice(0,300),destination_dir:String(outputDirectory||'dist').slice(0,200),root_dir:'/'};
   const endpoint='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/pages/projects';
+  const listResponse=await fetch(endpoint,{headers:{'authorization':'Bearer '+token,'accept':'application/json'}});
+  if(!listResponse.ok)throw new Error('Tidak dapat membaca daftar Pages project Cloudflare. Periksa izin token Account Read dan Pages Read.');
+  const listPayload=await listResponse.json().catch(()=>({}));
+  const existing=(listPayload.result||[]).find(x=>String(x.source?.config?.repo_id||'')===repo.repository_id);
+  if(existing){
+    const deploymentUrl=existing.subdomain?'https://'+existing.subdomain:'https://'+existing.name+'.pages.dev';
+    return {project_name:existing.name,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,build_config:existing.build_config||build,source_connected:true,already_connected:true};
+  }
   const response=await fetch(endpoint,{method:'POST',headers:{'authorization':'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({name:projectName,production_branch:repo.default_branch,build_config:build,source:{type:'github',config}})});
   const payload=await response.json().catch(()=>({}));
   if(!response.ok||payload.success===false){
