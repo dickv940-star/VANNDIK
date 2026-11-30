@@ -158,7 +158,7 @@ async function createCloudflarePagesProject(env,{repository,type,slug,buildComma
   const build={build_command:String(buildCommand||'').slice(0,300),destination_dir:String(outputDirectory||'dist').slice(0,200),root_dir:'/'};
   const endpoint='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/pages/projects';
   const listResponse=await fetch(endpoint,{headers:{'authorization':'Bearer '+token,'accept':'application/json'}});
-  if(!listResponse.ok)throw new Error('Tidak dapat membaca daftar Pages project Cloudflare. Periksa izin token Account Read dan Pages Read.');
+  if(!listResponse.ok)throw new Error('Tidak dapat membaca daftar Pages project Cloudflare. Periksa izin token Pages Write.');
   const listPayload=await listResponse.json().catch(()=>({}));
   const existing=(listPayload.result||[]).find(x=>String(x.source?.config?.repo_id||'')===repo.repository_id);
   if(existing){
@@ -170,7 +170,7 @@ async function createCloudflarePagesProject(env,{repository,type,slug,buildComma
   if(!response.ok||payload.success===false){
     const message=(payload.errors||[]).map(x=>x.message).filter(Boolean).join('; ')||'Cloudflare Pages gagal membuat project (HTTP '+response.status+').';
     if(response.status===409)throw new Error('Nama project Cloudflare sudah digunakan. Coba ubah nama/slug produk. '+message);
-    if(response.status===403)throw new Error('Token Cloudflare tidak memiliki izin Pages Edit atau repository belum diizinkan oleh GitHub App Cloudflare. '+message);
+    if(response.status===403)throw new Error('Token Cloudflare belum memiliki izin Pages Write atau repository belum diizinkan oleh GitHub App Cloudflare. '+message);
     throw new Error(message);
   }
   const project=payload.result||{};
