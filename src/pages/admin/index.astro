@@ -1034,7 +1034,7 @@ const pageTitle = 'VANNDIK CMS';
           const item=all.find(x=>String(x.id)===btn.dataset.productApprove);if(!item||!isVerified(item))return;
           if(!confirm('Setujui dan tampilkan produk "'+item.title+'" di website VANNDIK?'))return;
           btn.disabled=true;btn.textContent='Memproses...';
-          try{await api('content/'+item.id,{method:'PUT',body:JSON.stringify({...item,status:'published',published_at:item.published_at||new Date().toISOString()})});notify('Produk disetujui dan ditampilkan.');await renderAffiliateProducts($('#productSearch')?.value||'');loadStats();}
+          try{await api('content/'+item.id+'/approve',{method:'POST',body:'{}'});notify('Produk disetujui dan ditampilkan.');await renderAffiliateProducts($('#productSearch')?.value||'');loadStats();}
           catch(e){notify(e.message,true);btn.disabled=false;btn.textContent='✓ Tampilkan';}
         }));
         $('#affiliateRows').querySelectorAll('[data-product-delete]').forEach(btn=>btn.addEventListener('click',async()=>{
