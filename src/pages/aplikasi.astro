@@ -57,7 +57,7 @@ const apps = [
     </div>
 
     <div class="category-strip" id="appCategories" role="group" aria-label="Filter kategori aplikasi">
-      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span>{index === 0 ? '10' : ''}</span></button>)}
+      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span>{index === 0 ? <span id="appAllCount">10</span> : ''}</span></button>)}
     </div>
 
     <div class="apps-grid" id="appsGrid">
@@ -116,7 +116,7 @@ const apps = [
       try{
         const response=await fetch('/api/public/content?type=app',{headers:{accept:'application/json'}});
         if(!response.ok)throw new Error('Katalog aplikasi belum dapat dimuat');
-        const data=await response.json();(data.items||[]).filter(x=>x.slug).forEach(addAppCard);applyAppFilter();
+        const data=await response.json();(data.items||[]).filter(x=>x.slug).forEach(addAppCard);document.getElementById('appAllCount').textContent=String(toolCards().length);applyAppFilter();
       }catch(error){console.warn('VANNDIK app catalog:',error);}
     }
     loadPublishedApps();
