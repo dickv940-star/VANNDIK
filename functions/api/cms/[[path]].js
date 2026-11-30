@@ -2127,7 +2127,7 @@ export async function onRequest({ request, env }) {
       const tags=enhanced.tags;
       const update=await env.CMS_DB.prepare("UPDATE cms_content SET title=?,slug=?,excerpt=?,body=?,category=?,tags=?,status='draft',published_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(enhanced.title,enhanced.slug,enhanced.excerpt,enhanced.body,enhanced.category,tags,id).run();
       if(!Number(update.meta?.changes||0))return json({error:'Draft berubah selama proses AI. Muat ulang sebelum mencoba lagi.'},409);
-      await saveSeo(env,id,{...seo,seo_title:enhanced.seo_title||seo.seo_title,seo_description:enhanced.seo_description||seo.seo_description,seo_keywords:enhanced.seo_keywords||seo.seo_keywords});
+      await saveSeo(env,id,seo);
       const verified=await env.CMS_DB.prepare('SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.seo_score FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(id).first();
       await audit(env,admin,'content.ai_enhanced',item.type,id,{title:verified.title,provider:enhanced.provider,model:enhanced.model,status:'draft'});
       return json({ok:true,item:verified,provider:enhanced.provider,model:enhanced.model,attempts:enhanced.attempts});
