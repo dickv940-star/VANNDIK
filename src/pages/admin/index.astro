@@ -1185,7 +1185,26 @@ const pageTitle = 'VANNDIK CMS';
         $('#aiLiveActivity').innerHTML=activity.length?activity.slice(0,10).map(ev=>'<div class="ai-live-event"><time>'+esc(new Date((ev.created_at||'').replace(' ','T')+'Z').toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit'}))+'</time><span><b>'+esc((data.agents?.[ev.agent_id]?.name)||ev.agent_id)+'</b> · '+esc(ev.stage)+' — '+esc(ev.detail||ev.event_type)+'</span></div>').join(''):'<div class="empty-state">Belum ada aktivitas tercatat. Agen tidak dianggap bekerja sebelum ada job nyata.</div>';
         $('#aiLiveUpdated').textContent='Data D1 diperbarui '+new Date(data.server_time||Date.now()).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' WIB · '+fmt(total)+' job / 30 hari · tingkat selesai '+rate+'%';
       }
-      async function loadRoom(){try{const [data,monitor,analytics]=await Promise.all([api('ai-room/messages?mode='+chatMode),api('ai-room/monitor'),api('ai-room/analytics?days=30')]);renderLiveMonitor(monitor,analytics);aiRoutingState=data.routing||null;drawAgents();drawMessages(data.messages||[]);const names={gemini:'Google Gemini',cloudflare_ai:'Cloudflare Workers AI · Gemma',gemma_hosted:'Gemma · hosted endpoint',groq:'Groq',openrouter_free:'OpenRouter Free'};const order=data.provider_order||Object.keys(data.providers||{});$('#aiProviderPills').innerHTML=order.map(key=>{const ready=!!data.providers?.[key];return '<span class="ai-provider-pill '+(ready?'ready':'')+'">'+(ready?'● ':'○ ')+(names[key]||key)+'</span>';}).join('');const readyCount=order.filter(key=>!!data.providers?.[key]).length;const queue=await api('ai-room/jobs');const pending=(queue.jobs||[]).filter(job=>job.status==='queued').length;$('#aiProviderStatus').textContent=readyCount+' dari '+order.length+' lapisan AI dikonfigurasi sebagai gratis. Routing otomatis: obrolan → model ringan/cepat; pekerjaan → model kerja prioritas + fallback. Setiap agen mendukung override model chat/kerja. Provider tanpa secret/penanda FREE_ONLY dilewati. Memori pusat: '+(data.memory||[]).length+' bagian · antrean tertunda: '+pending+'.';}catch(e){$('#aiProviderStatus').textContent=e.message;}}
+      async function loadRoom(){
+        let data;
+        try{
+          data=await api('ai-room/messages?mode='+chatMode);
+          aiRoutingState=data.routing||null;drawAgents();drawMessages(data.messages||[]);
+        }catch(e){$('#aiProviderStatus').textContent='Pesan gagal dimuat: '+e.message;return;}
+        const names={gemini:'Google Gemini',cloudflare_ai:'Cloudflare Workers AI · Gemma',gemma_hosted:'Gemma · hosted endpoint',groq:'Groq',openrouter_free:'OpenRouter Free'};
+        const order=data.provider_order||Object.keys(data.providers||{});
+        $('#aiProviderPills').innerHTML=order.map(key=>{const ready=!!data.providers?.[key];return '<span class="ai-provider-pill '+(ready?'ready':'')+'">'+(ready?'● ':'○ ')+(names[key]||key)+'</span>';}).join('');
+        const readyCount=order.filter(key=>!!data.providers?.[key]).length;
+        let monitorNote='';
+        if(chatMode==='work'){
+          try{const [monitor,analytics]=await Promise.all([api('ai-room/monitor'),api('ai-room/analytics?days=30')]);renderLiveMonitor(monitor,analytics);}
+          catch(e){monitorNote=' · Monitor/analitik sementara gagal dimuat: '+e.message;}
+        }
+        let pending='—';
+        try{const queue=await api('ai-room/jobs');pending=(queue.jobs||[]).filter(job=>job.status==='queued').length;}
+        catch(e){monitorNote+=' · Antrean tidak tersedia.';}
+        $('#aiProviderStatus').textContent=readyCount+' dari '+order.length+' lapisan AI siap digunakan. Routing otomatis mengikuti mode dan prioritas provider gratis. Memori pusat: '+(data.memory||[]).length+' bagian · antrean tertunda: '+pending+'.'+monitorNote;
+      }
       drawAgents();
       function setChatMode(nextMode){
         chatMode=nextMode==='casual'?'casual':'work';
