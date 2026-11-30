@@ -1442,8 +1442,8 @@ async function callPublishingEnhancer(env, item) {
     'Kebijakan wajib: pertahankan seluruh fakta, maksud, nama, tanggal, angka, kutipan, URL, spesifikasi produk, harga, dan klaim sumber dari naskah asli. Jangan menambah fakta, statistik, kutipan, sumber, pengalaman, hasil riset, atau klaim yang tidak tersedia dalam naskah. Jangan menghapus fakta penting. Jangan mengubah foto atau URL gambar.',
     'Perbaiki bahasa Indonesia, ejaan, alur, struktur heading, paragraf, keterbacaan, ringkasan, judul, slug, dan optimasi SEO secara natural. Hindari clickbait dan keyword stuffing. Untuk berita, pertahankan waktu dan konteks kejadian; jangan membuat berita tampak lebih baru dari materi sumber. Untuk artikel, perjelas manfaat pembaca tanpa mengarang.',
     'Kembalikan JSON valid saja tanpa markdown dengan field: title, slug, excerpt, body, category, tags (array string), seo_title, seo_description, seo_keywords. Body harus lengkap dan tidak boleh dipersingkat menjadi outline. Jika materi asli tidak cukup untuk membuat klaim tertentu, jangan menambahkannya.'
-  ].join('\\n');
-  const input=[{role:'user',content:'Sempurnakan konten berikut. Jenis: '+item.type+'. Materi asli (jadikan satu-satunya sumber fakta):\\n'+JSON.stringify({title:item.title,excerpt:item.excerpt,body:item.body,category:item.category,tags:item.tags,seo_title:item.seo_title||'',seo_description:item.seo_description||''})}];
+  ].join('\n');
+  const input=[{role:'user',content:'Sempurnakan konten berikut. Jenis: '+item.type+'. Materi asli (jadikan satu-satunya sumber fakta):\n'+JSON.stringify({title:item.title,excerpt:item.excerpt,body:item.body,category:item.category,tags:item.tags,seo_title:item.seo_title||'',seo_description:item.seo_description||''})}];
   const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];
   const attempts=[];
   for(const provider of order){
@@ -1466,13 +1466,13 @@ async function callPublishingEnhancer(env, item) {
         const baseUrl=provider==='groq'?'https://api.groq.com/openai/v1':provider==='gemma_hosted'?String(env.GEMMA_API_URL||''):'https://openrouter.ai/api/v1';
         result=await callOpenAiCompatible(env,{provider,baseUrl,key,model,system,input});
       }
-      const cleaned=String(result.raw||'').replace(/^\\s*```(?:json)?/i,'').replace(/```\\s*$/,'').trim();
-      const match=cleaned.match(/\\{[\\s\\S]*\\}/);
+      const cleaned=String(result.raw||'').replace(/^\s*\x60{3}(?:json)?/i,'').replace(/\x60{3}\s*$/,'').trim();
+      const match=cleaned.match(/\{[\s\S]*\}/);
       if(!match)throw new Error('hasil bukan JSON valid');
       const parsed=JSON.parse(match[0]);
       const enhanced={
         title:String(parsed.title||'').trim().slice(0,180),
-        slug:String(parsed.slug||parsed.title||item.title).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90),
+        slug:String(parsed.slug||parsed.title||item.title).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90),
         excerpt:String(parsed.excerpt||'').trim().slice(0,600),
         body:String(parsed.body||'').trim().slice(0,100000),
         category:String(parsed.category||item.category||'').slice(0,80),
