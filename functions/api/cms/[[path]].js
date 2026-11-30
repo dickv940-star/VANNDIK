@@ -1497,7 +1497,7 @@ export async function onRequest({ request, env }) {
       const memory=await getCentralAiMemory(env);
       const providers={
         gemini:!!env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true',
-        cloudflare_ai:!!env.AI&&String(env.CF_AI_FREE_ONLY||'').toLowerCase()==='true',
+        cloudflare_ai:!!env.AI&&typeof env.AI.run==='function'&&['chat','work'].some(tier=>modelForProvider(env,'cloudflare_ai',{tier},'team')==='@cf/google/gemma-4-26b-a4b-it'),
         gemma_hosted:!!env.GEMMA_API_URL&&!!env.GEMMA_API_KEY&&String(env.GEMMA_FREE_ONLY||'').toLowerCase()==='true',
         groq:!!env.GROQ_API_KEY&&String(env.GROQ_FREE_ONLY||'').toLowerCase()==='true',
         openrouter_free:!!env.OPENROUTER_API_KEY&&String(env.OPENROUTER_FREE_ONLY||'').toLowerCase()==='true'&&!!(modelForProvider(env,'openrouter_free',{tier:'work'},'team')||modelForProvider(env,'openrouter_free',{tier:'chat'},'team'))
