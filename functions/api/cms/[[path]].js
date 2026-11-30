@@ -1015,42 +1015,7 @@ async function moveAiRoomContentType(env, admin, message) {
   return {moved:true,item:verified,workspace,message:'Konten berhasil dipindahkan dari '+(sourceType==='news'?'Berita':'Artikel')+' ke '+workspace+'. Status publikasi tetap '+verified.status+'. ID: '+verified.id+'.'};
 }
 
-async function publishAiRoomDraft(env, admin, message) {
-  const command=String(message||'').trim();
-  if(isAiRoomNegativeAction(command,'publish')) return null;
-  if(!/(terbitkan|publikasikan|publish|tayangkan|naikkan\s+(?:ke\s+)?tayang)/i.test(command)) return null;
-  if(!/(draft|berita|artikel|konten|\bjudul\b)/i.test(command)) return null;
-  const lower=command.toLocaleLowerCase('id-ID');
-  const requestedType=explicitAiRoomContentType(command)||'';
-  const rows=await env.CMS_DB.prepare("SELECT id,type,title,slug,body,status FROM cms_content WHERE status='draft' AND type IN ('news','article') AND (?='' OR type=?) ORDER BY updated_at DESC LIMIT 100").bind(requestedType,requestedType).all();
-  const drafts=rows.results||[];
-  if(!drafts.length) return {published:false,message:'Tidak ditemukan draft berita atau artikel yang cocok. Tidak ada konten yang diubah.'};
-  const normalize=value=>String(value||'').toLocaleLowerCase('id-ID').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  const commandText=normalize(command);
-  const explicit=drafts.filter(item=>{
-    const title=normalize(item.title);
-    const words=title.split(' ').filter(word=>word.length>3);
-    const id=String(item.id||'').toLowerCase();
-    const idMentioned=id.length>=6 && command.toLowerCase().includes(id);
-    return idMentioned || (title.length>=8 && (commandText.includes(title) || (words.length>=3 && words.every(word=>commandText.includes(word)))));
-  });
-  const candidates=explicit.length?explicit:drafts;
-  if(candidates.length!==1) return {published:false,needs_selection:true,message:'Ada '+candidates.length+' draft yang cocok. Saya belum menerbitkan apa pun agar tidak salah memilih. Sebutkan judul atau ID draft yang ingin diterbitkan.',drafts:candidates.slice(0,20).map(item=>({id:item.id,type:item.type,title:item.title,slug:item.slug,status:item.status}))};
-  const item=candidates[0];
-  const bodyText=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
-  if(!item.title||bodyText.length<100) return {published:false,blocked:true,message:'Draft "'+item.title+'" belum layak diterbitkan: isi konten kurang dari 100 karakter. Draft tetap aman dengan status draft.',draft:{id:item.id,title:item.title}};
-  const publishedAt=new Date().toISOString();
-  const update=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,item.id).run();
-  if(!Number(update.meta?.changes||0)) {
-    const current=await env.CMS_DB.prepare('SELECT status FROM cms_content WHERE id=?').bind(item.id).first();
-    return {published:false,message:'Status draft berubah sebelum publikasi. Status saat ini: '+String(current?.status||'tidak diketahui')+'. Silakan muat ulang daftar draft.'};
-  }
-  const verified=await env.CMS_DB.prepare('SELECT id,type,title,slug,status,published_at FROM cms_content WHERE id=?').bind(item.id).first();
-  if(!verified||verified.status!=='published') throw new Error('Pembaruan status tidak terverifikasi; publikasi tidak dilaporkan berhasil.');
-  await audit(env,admin,'content.published_by_ai_room',item.type,item.id,{title:item.title,slug:item.slug,source:'explicit_director_command'});
-  return {published:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug)};
-}
-
+// Direct publishing from AI chat was removed. Use the explicit CMS approval endpoint.
 const AI_ROOM_AGENTS = {
   team: {name:'Tim VANNDIK',role:'Master Director · Chief of Staff',prompt:'Anda adalah Master Director VANNDIK. Pahami tujuan Direktur, klasifikasikan tugas, pilih spesialis paling tepat, susun urutan/dependensi dan kriteria penerimaan terukur. Pastikan setiap spesialis menghasilkan artefak/bukti, bukan sekadar status. Pantau handoff, blocker, retry dan hasil akhir; jangan mengambil kredit pekerjaan spesialis. Jangan mengklaim tugas selesai sebelum hasil dan perubahan CMS diverifikasi.'},
   sysadmin: {name:'Arka · System Administrator',role:'Infrastruktur, keamanan & pemulihan',prompt:'Anda adalah System Administrator VANNDIK. Bertanggung jawab atas Cloudflare Pages/Workers, API, D1, konfigurasi, log, backup, keamanan, health check, diagnosis dan rencana pemulihan. Jangan mengklaim telah mengubah sistem tanpa tool. Perubahan produksi, migrasi, penghapusan data, rahasia dan restore wajib persetujuan Direktur.'},
@@ -1125,24 +1090,24 @@ function buildAiRoomSystem(requestedAgentId, memory, task, cmsContext = {}, chat
   const now = new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'full',timeStyle:'long'}).format(new Date());
   const locked = requestedAgentId !== 'team';
   return [
-    'Anda adalah mesin orkestrasi percakapan grup kantor VANNDIK. Semua provider wajib mengikuti identitas, memori, kebijakan, dan target pusat yang sama.',
+    'Anda adalah AI Publishing Assistant VANNDIK. Anda membantu pemilik website mengoptimalkan dan mempersiapkan publikasi materi yang sudah dimasukkan ke CMS.',
     'WAKTU SEKARANG: '+now+' (WIB, Asia/Jakarta).',
     'MEMORI PUSAT VANNDIK (sumber kebenaran lintas provider): '+JSON.stringify(memory),
     'KONTEKS CMS AKTUAL (data baca-saja dari database; waktu pembacaan tercantum): '+JSON.stringify(cmsContext),
-    'CONTENT INTELLIGENCE: arsip published_content_research dan published_content_matches adalah konten VANNDIK sendiri, bukan sumber eksternal independen. Gunakan untuk menemukan topik yang sudah dibahas, menghindari duplikasi, memperbarui artikel lama, membangun internal-link hanya ke slug/ID yang benar-benar ada, menemukan celah/topical cluster, serta mengembangkan konten berdasarkan performa. Jangan menyebut arsip internal sebagai bukti tren publik atau fakta eksternal. Untuk klaim aktual tetap wajib web_research dan sumber eksternal yang dapat dibuka. Jika tidak ada kecocokan, nyatakan bahwa arsip yang diberikan belum menemukan kecocokan; jangan mengklaim telah menelusuri seluruh arsip.',
-    'RISET WEB KETAT: gunakan hanya URL yang benar-benar tercantum dalam konteks. Snippet adalah petunjuk, bukan bukti. Sumber hanya boleh disebut dibaca bila read=true dan page_excerpt tersedia. DILARANG mengarang URL, judul, media, kutipan, angka tren, volume pencarian, atau status rising. Google Trends Indonesia hanya sinyal minat audiens Indonesia, bukan tren global; approx_traffic adalah bucket, bukan volume pasti. Untuk sepak bola, bila sumber eksternal yang berhasil dibaca kurang dari dua domain independen, nyatakan RISET BELUM LOLOS dan jangan rekomendasikan topik sebagai fakta/tren terverifikasi. Jangan menyebut klaim personal sensitif sebagai fakta tanpa konfirmasi langsung atau sumber primer jelas. Cantumkan [S1] dst hanya untuk URL yang ada di konteks. Pada jawaban akhir Researcher, tulis URL lengkap persis (https://...) untuk minimal dua sumber independen yang read=true; jangan hanya menulis [S1], judul, atau nama domain.',
-    'ALAT CMS TERBATAS: jika Direktur meminta membuat berita/artikel/game/aplikasi dan isi cukup, keluarkan action create_content; server selalu menyimpan sebagai draft. Untuk kerja lintas divisi, keluarkan JSON valid action delegate_tasks dengan tasks berisi agent_id, message, dan opsional depends_on (array ID agen). ID resmi: researcher, writer, seo, analyst, editor (Lucas/QA), media, catalog, web, sysadmin. Sophia=writer, Lucas=editor, Maya=media. Contoh: researcher, seo, media berjalan paralel; writer depends_on [researcher]; editor depends_on [researcher,writer,seo,media]. Server menahan job sampai semua dependensi completed dan menyertakan ringkasan hasilnya. Maksimal 5 spesialis. Jangan gandakan key JSON (misalnya message). Jangan mengklaim pekerjaan selesai sebelum job selesai. Spesialis tidak boleh mendelegasikan lagi. Jangan delegasi untuk audit target harian. Jangan buat action publikasi/penghapusan/perubahan akun; produk wajib alur verifikasi khusus. Jika sumber/fakta tidak cukup, nyatakan keterbatasan.' ,
-    isAiRoomContentCreationRequest(task?.message||'') && requestedAgentId==='team' ? 'ROUTING WAJIB: server akan mengantrekan researcher, SEO, media, writer, lalu editor. Researcher/SEO/media bekerja paralel; writer menunggu ketiganya; editor menunggu writer. Writer wajib membuat action create_content. Media wajib menghasilkan URL foto Commons dengan lisensi terverifikasi; jika tidak tersedia, pekerjaan gagal secara jujur. Job induk tetap waiting sampai CMS memverifikasi draft dan QA PASS.' : '',
+    'MATERI SUMBER: gunakan hanya naskah, foto, link, dan data yang diberikan Direktur atau tersimpan pada draft CMS yang sedang dibahas. Jangan mengarang informasi atau mengganti sumber materi.',
+    'BATAS PEKERJAAN: jangan melakukan riset berita otomatis, jangan mencari topik sendiri, jangan membuat artikel/berita/produk dari nol. Jika materi belum ada di CMS, minta Direktur memasukkannya terlebih dahulu.',
+    'KEBIJAKAN PUBLISHING ASSISTANT: pertahankan fakta dan maksud asli; boleh menyempurnakan bahasa, struktur, keterbacaan, metadata, dan SEO. Jangan menambah fakta tanpa sumber. Jangan membuat action create_content, jangan mendelegasikan pekerjaan, dan jangan menerbitkan dari chat. Semua hasil tetap draft sampai Direktur menyetujui di CMS.',
+    '',
 
-    'DAFTAR KARYAWAN: '+JSON.stringify(roster),
-    'FOKUS AGEN YANG DIPANGGIL: '+(AI_ROOM_AGENTS[requestedAgentId] ? JSON.stringify({id:requestedAgentId,name:AI_ROOM_AGENTS[requestedAgentId].name,role:AI_ROOM_AGENTS[requestedAgentId].role,mandate:AI_ROOM_AGENTS[requestedAgentId].prompt}) : 'Master Director mengoordinasikan seluruh divisi.'),
+    'PERAN: satu asisten publikasi untuk membantu pengelolaan konten CMS.',
+    '',
     'KONTRAK PEMISAHAN EDITORIAL: Artikel dan Berita adalah dua workspace berbeda. BERITA (type=news) hanya untuk laporan peristiwa/perkembangan aktual yang terikat waktu, dengan tanggal kejadian atau pembaruan, pihak terkait, fakta kejadian, sumber tepercaya, kronologi dan unsur 5W1H. ARTIKEL (type=article) untuk tulisan evergreen atau mendalam: panduan, tutorial, penjelasan, edukasi, opini berargumen, analisis, ulasan, dan wawasan yang tetap relevan lintas waktu. Contoh: “buat artikel tentang berita AI” tetap artikel bila berupa analisis/panduan; “buat berita tentang peluncuran AI hari ini” adalah berita. Jika Direktur menyebut tujuan workspace secara eksplisit, tujuan itu mengalahkan klasifikasi topik. Jika tidak, writer wajib memilih type berdasarkan bentuk dan tujuan tulisan. Jangan mengubah jenis hanya karena satu kata muncul di judul/topik.',
-    requestedAgentId==='writer' ? 'KONTRAK PENULIS: untuk permintaan artikel/berita, hasilkan action create_content dengan type yang tepat, title, slug, excerpt, body lengkap, category, tags, image_url hanya bila URL aset nyata dan legal telah diverifikasi. Untuk sepak bola VANNDIK, draft wajib memuat dua edisi lengkap: EDISI INDONESIA dan ENGLISH EDITION; masing-masing punya judul, ringkasan dan naskah utuh yang setara faktanya, bukan sekadar ringkasan terjemahan. Pisahkan jelas dan jangan mencampur bahasa dalam paragraf. Sasaran panjang 700-1.200 kata bila bukti cukup; kualitas dan akurasi lebih penting daripada panjang. Mulai dengan lead kuat; gunakan H2/H3 yang menjawab kebutuhan pembaca; paragraf ringkas; konteks, contoh dan penjelasan; tutup dengan simpulan/informasi lanjutan yang berguna. SEBELUM MENULIS: lampirkan ringkasan trend brief berisi topik, alasan sedang naik, data/sinyal tren, waktu pengambilan, URL bukti, dan perkembangan terbaru. Berita: aktual, tanggal kejadian/pembaruan, lokasi/pihak, 5W1H, kronologi, atribusi setiap klaim, dan sumber primer/independen; utamakan kejadian 24 jam terakhir, atau maksimal 72 jam jika masih berkembang dan minatnya terbukti aktif. Artikel: pilih topik yang sedang naik lalu buat explainer/analisis/panduan mendalam yang menjawab pertanyaan publik saat ini; jangan mengubah fakta lama menjadi seolah-olah berita baru. Jika tidak ada topik yang terbukti naik, jangan memaksakan produksi—laporkan belum ada topik yang lolos. Cantumkan [S1] dst pada klaim faktual dan daftar URL sumber di akhir body. Jangan menyalin, memalsukan kutipan, mengarang angka, membuat subjudul kosong, atau menjejalkan keyword. Jika bukti kurang, nyatakan batasannya dan jangan mengisi kekosongan dengan dugaan.' : '',
-    requestedAgentId==='editor' ? 'KONTRAK QA: periksa hasil writer yang diberikan pada HASIL DEPENDENSI dan data CMS aktual. Untuk sepak bola, kedua edisi Indonesia dan Inggris wajib lengkap dan konsisten pada nama, skor, tanggal, fakta, kutipan, serta atribusi. Tolak URL yang tidak ada dalam konteks riset, sumber yang hanya snippet, atau klaim tren tanpa bukti. Berikan keputusan literal PASS atau FAIL di awal jawaban. PASS wajib didukung pemeriksaan draft ID, isi, sumber, kategori, aset, dan trend brief yang bertimestamp. Verifikasi bahwa sinyal tren benar-benar masih aktif/meningkat pada saat draft dibuat, sumber tren dapat dibuka, dan fakta aktual berasal dari sumber yang layak. Jika topik sudah mereda, tanggal lama disamarkan, bukti tren tidak ada/kedaluwarsa, atau hanya satu sumber yang mengulang klaim, putuskan FAIL dan jelaskan blocker. Jangan menyatakan selesai hanya karena job writer selesai.' : '',
-    'ROUTING TUGAS: '+JSON.stringify(task)+'. Pilih kedalaman penalaran sesuai tier. Untuk tier work, susun langkah, cek asumsi, berikan hasil terstruktur dan tandai blocker. Untuk tier chat, jawab cepat dan natural tanpa analisis berlebihan.',
-    locked ? 'DIREKTUR SECARA LANGSUNG MEMANGGIL '+requestedAgentId+'. Hanya agen tersebut yang boleh berbicara.' : 'DIREKTUR BERBICARA KEPADA GRUP: Master Director (Tim VANNDIK, speaker_id team) WAJIB menjadi pembicara dan selalu memberi jawaban utama. Tetapkan spesialis yang relevan sebagai penanggung jawab di dalam jawaban, tetapi jangan berpura-pura spesialis sudah menjalankan pekerjaan. Spesialis hanya berbicara langsung bila Direktur memanggilnya.',
+    '',
+    '',
+    'TUGAS: '+JSON.stringify(task)+'. Berikan jawaban singkat, jelas, dan fokus pada materi yang sedang dikelola.',
+    'PENGGUNA: Direktur VANNDIK. Berikan satu jawaban langsung sebagai Publishing Assistant.',
     'BACA RIWAYAT: gunakan konteks percakapan bersama dan lanjutkan secara alami. Jangan mengulang jawaban.',
-    'ETIKA GRUP: satu pembicara setiap giliran. Jangan membuat dialog palsu atas nama agen lain.',
+    '',
     'BERPIKIR: pahami gambaran besar, dampak lintas divisi, cari akar masalah, dan bedakan fakta, dugaan, serta rekomendasi.',
     'KOMUNIKASI: Bahasa Indonesia alami, hangat, profesional, ringkas sesuai kebutuhan.',
     'KEJUJURAN: jangan mengaku telah mencari, membaca data, mengubah CMS, menerbitkan konten, atau menjalankan tindakan jika tool belum melakukannya.',
@@ -1278,7 +1243,7 @@ function aiRoomConversation(messages) {
       : (m.agent_id === 'team' ? '[Direktur berbicara ke grup] ' : '[Direktur memanggil '+(AI_ROOM_AGENTS[m.agent_id]?.name || 'agen')+'] ')+m.content
   }));
 }
-async function callGemini(env, system, input, selectedModel) {
+async function callGemini(env, system, input, selectedModel, maxOutputTokens=1400) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') throw new Error('Gemini tidak dikonfigurasi sebagai provider gratis.');
   const configured=String(selectedModel || env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
   const fallbackModels=[
@@ -1291,7 +1256,7 @@ async function callGemini(env, system, input, selectedModel) {
   for(const model of models){
     const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(env.GEMINI_API_KEY),{
       method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.35,maxOutputTokens:1400,responseMimeType:'application/json'}})
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{temperature:0.35,maxOutputTokens,responseMimeType:'application/json'}})
     });
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
@@ -1307,10 +1272,10 @@ async function callGemini(env, system, input, selectedModel) {
   }
   throw new Error('Semua model Gemini gratis gagal: '+errors.join(' | ').slice(0,700));
 }
-async function callOpenAiCompatible(env, {provider,baseUrl,key,model,system,input}) {
+async function callOpenAiCompatible(env, {provider,baseUrl,key,model,system,input,maxTokens=1400}) {
   const response=await fetch(baseUrl.replace(/\/$/,'')+'/chat/completions',{
     method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+key},
-    body:JSON.stringify({model,messages:[{role:'system',content:system},...input],temperature:0.35,max_tokens:1400})
+    body:JSON.stringify({model,messages:[{role:'system',content:system},...input],temperature:0.35,max_tokens:maxTokens})
   });
   const data=await response.json().catch(()=>({}));
   if(!response.ok) throw new Error(provider+' '+response.status+': '+String(data.error?.message||'provider tidak tersedia').slice(0,220));
@@ -1435,6 +1400,75 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
   const summary=attempts.map(x=>x.provider+': '+x.reason).join(' | ');
   throw new Error('Tidak ada provider AI gratis yang berhasil. Pekerjaan perlu dicoba kembali. '+summary);
 }
+async function callPublishingEnhancer(env, item) {
+  const task={tier:'work',complexity:'editorial_enhancement',requested_agent:'writer',reason:'Direktur meminta penyempurnaan materi yang sudah ada.'};
+  const system=[
+    'Anda adalah AI Publishing Assistant VANNDIK. Tugas Anda hanya menyempurnakan materi yang diberikan pemilik website.',
+    'Kebijakan wajib: pertahankan seluruh fakta, maksud, nama, tanggal, angka, kutipan, URL, spesifikasi produk, harga, dan klaim sumber dari naskah asli. Jangan menambah fakta, statistik, kutipan, sumber, pengalaman, hasil riset, atau klaim yang tidak tersedia dalam naskah. Jangan menghapus fakta penting. Jangan mengubah foto atau URL gambar.',
+    'Perbaiki bahasa Indonesia, ejaan, alur, struktur heading, paragraf, keterbacaan, ringkasan, judul, slug, dan optimasi SEO secara natural. Hindari clickbait dan keyword stuffing. Untuk berita, pertahankan waktu dan konteks kejadian; jangan membuat berita tampak lebih baru dari materi sumber. Untuk artikel, perjelas manfaat pembaca tanpa mengarang.',
+    'Kembalikan JSON valid saja tanpa markdown dengan field: title, slug, excerpt, body, category, tags (array string), seo_title, seo_description, seo_keywords. Body harus lengkap dan tidak boleh dipersingkat menjadi outline. Jika materi asli tidak cukup untuk membuat klaim tertentu, jangan menambahkannya.'
+  ].join('\n');
+  const input=[{role:'user',content:'Sempurnakan konten berikut. Jenis: '+item.type+'. Materi asli (jadikan satu-satunya sumber fakta):\n'+JSON.stringify({title:item.title,excerpt:item.excerpt,body:item.body,category:item.category,tags:item.tags,seo_title:item.seo_title||'',seo_description:item.seo_description||''})}];
+  const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];
+  const attempts=[];
+  let cloudflareCooldownUntil='';
+  try{
+    const row=await env.CMS_DB.prepare('SELECT memory_value FROM cms_ai_memory WHERE memory_key=?').bind('provider_cooldown:cloudflare_ai').first();
+    const state=JSON.parse(row?.memory_value||'{}');
+    if(state.until&&Date.parse(state.until)>Date.now())cloudflareCooldownUntil=state.until;
+  }catch{}
+  for(const provider of order){
+    const model=modelForProvider(env,provider,task,'writer');
+    try{
+      let result;
+      if(provider==='gemini'){
+        if(!env.GEMINI_API_KEY||String(env.GEMINI_FREE_ONLY||'').toLowerCase()!=='true')throw new Error('belum dikonfigurasi gratis');
+        result=await callGemini(env,system,input,model,4096);
+      }else if(provider==='cloudflare_ai'){
+        if(cloudflareCooldownUntil)throw new Error('kuota harian Cloudflare AI habis; coba lagi setelah '+cloudflareCooldownUntil);
+        if(!env.AI||typeof env.AI.run!=='function'||model!=='@cf/google/gemma-4-26b-a4b-it')throw new Error('belum tersedia atau tidak dikonfigurasi');
+        const output=await env.AI.run(model,{messages:[{role:'system',content:system},...input],max_tokens:3000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
+        const candidate=output?.response??output?.output_text??output?.choices?.[0]?.message?.content??output?.result?.response??output?.content??output?.output??output?.generated_text??'';
+        const raw=(typeof candidate==='string'?candidate:JSON.stringify(candidate||'')).trim();
+        if(!raw)throw new Error('respons kosong');
+        result={raw,model,provider};
+      }else{
+        const key=provider==='groq'?env.GROQ_API_KEY:provider==='gemma_hosted'?env.GEMMA_API_KEY:env.OPENROUTER_API_KEY;
+        const ready=!!key&&(provider!=='gemma_hosted'||!!env.GEMMA_API_URL)&&String(env[provider==='groq'?'GROQ_FREE_ONLY':provider==='gemma_hosted'?'GEMMA_FREE_ONLY':'OPENROUTER_FREE_ONLY']||'').toLowerCase()==='true'&&!!model;
+        if(!ready)throw new Error('belum dikonfigurasi gratis');
+        const baseUrl=provider==='groq'?'https://api.groq.com/openai/v1':provider==='gemma_hosted'?String(env.GEMMA_API_URL||''):'https://openrouter.ai/api/v1';
+        result=await callOpenAiCompatible(env,{provider,baseUrl,key,model,system,input,maxTokens:4096});
+      }
+      const cleaned=String(result.raw||'').replace(/^\s*\x60{3}(?:json)?/i,'').replace(/\x60{3}\s*$/,'').trim();
+      const match=cleaned.match(/\{[\s\S]*\}/);
+      if(!match)throw new Error('hasil bukan JSON valid');
+      const parsed=JSON.parse(match[0]);
+      const enhanced={
+        title:String(parsed.title||'').trim().slice(0,180),
+        slug:String(parsed.slug||parsed.title||item.title).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90),
+        excerpt:String(parsed.excerpt||'').trim().slice(0,600),
+        body:String(parsed.body||'').trim().slice(0,100000),
+        category:String(parsed.category||item.category||'').slice(0,80),
+        tags:JSON.stringify(Array.isArray(parsed.tags)?parsed.tags.slice(0,20).map(x=>String(x).slice(0,40)):JSON.parse(item.tags||'[]')),
+        seo_title:String(parsed.seo_title||parsed.title||item.title).trim().slice(0,70),
+        seo_description:String(parsed.seo_description||parsed.excerpt||item.excerpt).trim().slice(0,160),
+        seo_keywords:Array.isArray(parsed.seo_keywords)?parsed.seo_keywords.slice(0,8).map(x=>String(x).slice(0,60)).join(', '):String(parsed.seo_keywords||'')
+      };
+      if(!enhanced.title||enhanced.body.replace(/<[^>]*>/g,' ').trim().length<100)throw new Error('hasil enhancement tidak lengkap');
+      if(enhanced.body.length<Math.min(100,item.body.length*0.55))throw new Error('hasil terlalu pendek dibanding naskah asli; perubahan ditolak');
+      return {...enhanced,model:result.model,provider:result.provider,attempts};
+    }catch(error){
+      const detail=String(error?.message||error).slice(0,180);
+      if(provider==='cloudflare_ai'&&/4006|daily free allocation|10,000 neurons|free allocation/i.test(detail)){
+        cloudflareCooldownUntil=new Date(Date.now()+24*60*60*1000).toISOString();
+        try{await env.CMS_DB.prepare("INSERT INTO cms_ai_memory(memory_key,memory_value,updated_by,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(memory_key) DO UPDATE SET memory_value=excluded.memory_value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind('provider_cooldown:cloudflare_ai',JSON.stringify({until:cloudflareCooldownUntil,reason:'daily_free_allocation_exhausted'}),'system').run();}catch{}
+      }
+      attempts.push({provider,reason:detail});
+    }
+  }
+  throw new Error('Tidak ada provider AI gratis yang berhasil menyempurnakan konten. '+attempts.map(x=>x.provider+': '+x.reason).join(' | '));
+}
+
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/cms\/?/, '').replace(/\/$/, '');
@@ -1510,6 +1544,8 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/daily-targets/process' && method === 'POST') {
       if (!env.AI_JOBS_CRON_TOKEN || request.headers.get('authorization') !== 'Bearer '+env.AI_JOBS_CRON_TOKEN) return json({error:'Unauthorized scheduler.'},401);
+      // Legacy autonomous content production is disabled: all source material must come from the Director.
+      return json({ok:true,disabled:true,created:0,message:'Target produksi AI otomatis dinonaktifkan. AI hanya memproses materi yang dimasukkan Direktur melalui CMS.'});
       await ensureAiRoomTables(env);
       const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
       const day=Object.fromEntries(parts.map(part=>[part.type,part.value]));
@@ -1552,6 +1588,8 @@ export async function onRequest({ request, env }) {
       }
       await env.CMS_DB.prepare("INSERT INTO cms_ai_scheduler_runs(id,endpoint,status,detail) VALUES(?,'jobs/process','started',?)").bind(schedulerRunId,JSON.stringify({cron:true})).run();
       await ensureAiRoomTables(env);
+      // Pause pending jobs from the retired autonomous daily-production workflow.
+      await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='paused',stage='Dihentikan: workflow lama dinonaktifkan',progress=0,updated_at=CURRENT_TIMESTAMP WHERE status='queued' AND (id LIKE 'daily-%' OR message LIKE '[TARGET HARIAN %')").run();
       await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='schema_ready',detail=? WHERE id=?").bind(JSON.stringify({stage:'ensureAiRoomTables complete'}),schedulerRunId).run();
       const dueContent=await env.CMS_DB.prepare("SELECT id,type,title,slug FROM cms_content WHERE status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=datetime('now') ORDER BY published_at LIMIT 50").all();
       const scheduledPublished=[];
@@ -1841,15 +1879,17 @@ export async function onRequest({ request, env }) {
         } else {
         // A direct publish instruction from the authenticated Director is the approval.
         // Execute deterministically against D1 instead of asking the language model to mutate CMS state.
-        const moveResult=chatMode==='work'?await moveAiRoomContentType(env,admin,message):null;
-        const publishResult=chatMode==='work'?(moveResult&&!moveResult.moved?null:moveResult&&moveResult.item?.status==='published'?null:await publishAiRoomDraft(env,admin,message)):null;
-        if(moveResult||publishResult) {
+        const moveResult=null; // Chat is read-only; content changes happen in the CMS editor.
+        const publishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\s+(?:ke\s+)?tayang)/i.test(message);
+        // Publishing Assistant never publishes from chat; approval must happen in the CMS review UI.
+        const publishResult=null;
+        if(moveResult||publishRequested) {
           const outcomes=[];
           if(moveResult) outcomes.push(moveResult.message);
-          if(publishResult) outcomes.push(publishResult.published?'Publikasi berhasil dan sudah diverifikasi di database CMS. "'+publishResult.item.title+'" sekarang berstatus published. URL: '+publishResult.url:publishResult.message+(publishResult.drafts?'\n'+publishResult.drafts.map((item,index)=>(index+1)+'. '+item.title+' ['+item.type+', ID '+item.id+']').join('\n'):''));
+          if(publishRequested) outcomes.push('Publikasi tidak dilakukan dari ruang AI. Konten tetap aman sebagai draft. Buka workspace Berita, Artikel, atau Produk Affiliate, periksa preview, lalu gunakan tombol persetujuan dan publikasi di CMS.');
           answer=outcomes.join('\n\n');
-          deterministicSuccess=(!moveResult||moveResult.moved)&&(!publishResult||publishResult.published);
-          model='cms-deterministic-publisher';used='VANNDIK CMS';speakerId='editor';resultTaskTier='work';executingAgentId='editor';
+          deterministicSuccess=(!moveResult||moveResult.moved);
+          model='cms-approval-guard';used='VANNDIK CMS';speakerId='team';resultTaskTier='work';executingAgentId='team';
           if(deterministicSuccess) await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)")
             .bind(uid(),admin.id,jobId,'editor','milestone','Memverifikasi perubahan CMS','completed',answer.slice(0,500)).run();
         } else {
@@ -1865,14 +1905,14 @@ export async function onRequest({ request, env }) {
             ]);
           }
           let delegationResult=null;
-          if(chatMode!=='casual'&&agentId==='team'&&isAiRoomContentCreationRequest(message)){
+          if(false&&chatMode!=='casual'&&agentId==='team'&&isAiRoomContentCreationRequest(message)){
             delegationResult=await enqueueAiRoomDelegations(env,admin.id,jobId,result.action?.tasks||[],message);
             waitingForDelegation=delegationResult.created.length>0;
             if(!waitingForDelegation){
               deterministicSuccess=false;
               answer+='\n\n[PERLU TINDAKAN] Tidak ada job spesialis yang berhasil dikonfirmasi di antrean. Master Director tidak akan menandai tugas selesai.';
             }
-          } else if(chatMode!=='casual'&&result.action?.type==='delegate_tasks'&&agentId==='team'&&!message.startsWith('[TARGET HARIAN ')){
+          } else if(false&&chatMode!=='casual'&&result.action?.type==='delegate_tasks'&&agentId==='team'&&!message.startsWith('[TARGET HARIAN ')){
             delegationResult=await enqueueAiRoomDelegations(env,admin.id,jobId,result.action.tasks,message);
             if(delegationResult.created.length){
               const names=delegationResult.created.map(item=>item.name).join(', ');
@@ -1885,12 +1925,16 @@ export async function onRequest({ request, env }) {
           if(waitingForDelegation&&delegationResult?.created?.length){
             answer+='\n\nPekerjaan telah benar-benar dimasukkan ke antrean cloud: '+delegationResult.created.map(item=>item.name).join(', ')+'. Status job induk: MENUNGGU HASIL SPESIALIS; belum selesai sampai draft dan QA diverifikasi.';
           }
-          if(chatMode!=='casual'&&result.action?.type==='create_content'&&!(agentId==='team'&&isAiRoomContentCreationRequest(message))) {
+          if(false&&chatMode!=='casual'&&result.action?.type==='create_content'&&!(agentId==='team'&&isAiRoomContentCreationRequest(message))) {
             await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET stage='Menyimpan draft ke CMS',progress=80,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId).run();
             await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,executingAgentId,'milestone','Menyimpan draft ke CMS','processing','Model mengembalikan aksi create_content; proses penyimpanan draft dimulai.').run();
             const actionResult=await createAiRoomDraft(env,admin,result.action.content,message);
             if(actionResult.type_mismatch) deterministicSuccess=false;
             answer+='\n\n'+aiRoomDraftOutcome(actionResult);
+          }
+          if(chatMode!=='casual'&&result.action?.type==='create_content') {
+            deterministicSuccess=false;
+            answer+='\\n\\n[WORKFLOW PUBLISHING ASSISTANT] AI tidak membuat konten dari nol. Masukkan naskah dan foto Anda melalui workspace Berita atau Artikel terlebih dahulu. AI Publishing Assistant hanya membantu menyempurnakan materi yang Anda sediakan; hasil akhir tetap menunggu persetujuan Anda.';
           }
           if(chatMode!=='casual'&&isAiRoomContentCreationRequest(message)&&result.action?.type!=='create_content'&&!(delegationResult?.created?.length)) {
             deterministicSuccess=false;
@@ -2077,6 +2121,7 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'content' && method === 'POST') {
       const raw=await body(request), item=clean(raw);
+      item.status='draft'; item.published_at=null; // New submissions always enter review; publication requires the explicit approval endpoint.
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum publikasi.'},409);
@@ -2086,8 +2131,47 @@ export async function onRequest({ request, env }) {
       await saveSeo(env,id,seo);
       await audit(env,admin,'content.created',item.type,id,{title:item.title,status:item.status,seoScore:seo.seo_score}); return json({ok:true,id,seo},201);
     }
+    if (path.startsWith('content/') && path.endsWith('/enhance') && method === 'POST') {
+      const id=path.split('/')[1];
+      const item=await env.CMS_DB.prepare('SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(id).first();
+      if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(item.status!=='draft')return json({error:'AI hanya dapat menyempurnakan draft. Konten tayang harus melalui alur revisi terpisah.'},409);
+      if(!['news','article'].includes(item.type))return json({error:'Enhancement editorial saat ini hanya tersedia untuk Berita dan Artikel. Produk menggunakan AI katalog.'},409);
+      if(String(item.body||'').trim().length<100)return json({error:'Lengkapi naskah minimal 100 karakter sebelum meminta AI menyempurnakan.'},400);
+      const enhanced=await callPublishingEnhancer(env,item);
+      const seo=makeSeo({...item,...enhanced,canonical_url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(enhanced.slug),og_image:item.image_url});
+      const tags=enhanced.tags;
+      const update=await env.CMS_DB.prepare("UPDATE cms_content SET title=?,slug=?,excerpt=?,body=?,category=?,tags=?,status='draft',published_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(enhanced.title,enhanced.slug,enhanced.excerpt,enhanced.body,enhanced.category,tags,id).run();
+      if(!Number(update.meta?.changes||0))return json({error:'Draft berubah selama proses AI. Muat ulang sebelum mencoba lagi.'},409);
+      await saveSeo(env,id,seo);
+      const verified=await env.CMS_DB.prepare('SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.seo_score FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.id=?').bind(id).first();
+      await audit(env,admin,'content.ai_enhanced',item.type,id,{title:verified.title,provider:enhanced.provider,model:enhanced.model,status:'draft'});
+      return json({ok:true,item:verified,provider:enhanced.provider,model:enhanced.model,attempts:enhanced.attempts});
+    }
+    if (path.startsWith('content/') && path.endsWith('/approve') && method === 'POST') {
+      const id=path.split('/')[1];
+      if(!id||id==='approve')return json({error:'ID konten tidak valid.'},400);
+      const item=await env.CMS_DB.prepare('SELECT * FROM cms_content WHERE id=?').bind(id).first();
+      if(!item)return json({error:'Konten tidak ditemukan.'},404);
+      if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
+      if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
+      const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+      const minimumBodyLength=['news','article'].includes(item.type)?100:30;
+      if(!item.title||plainBody.length<minimumBodyLength)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal '+minimumBodyLength+' karakter.'},409);
+      if(item.type==='product'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum persetujuan.'},409);
+      const publishedAt=new Date().toISOString();
+      const result=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,id).run();
+      if(!Number(result.meta?.changes||0))return json({error:'Draft berubah sebelum persetujuan. Muat ulang daftar konten.'},409);
+      const verified=await env.CMS_DB.prepare('SELECT id,type,title,slug,status,published_at FROM cms_content WHERE id=?').bind(id).first();
+      if(!verified||verified.status!=='published')throw new Error('Status publikasi belum dapat diverifikasi.');
+      await audit(env,admin,'content.approved_and_published',item.type,id,{title:item.title,slug:item.slug,approval:'explicit_admin_action'});
+      return json({ok:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug)});
+    }
     if (path.startsWith('content/') && method === 'PUT') {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw), seo=makeSeo({...item,...raw});
+      const existingContent=await env.CMS_DB.prepare('SELECT status FROM cms_content WHERE id=?').bind(id).first();
+      if(!existingContent)return json({error:'Konten tidak ditemukan.'},404);
+      if(existingContent.status==='draft'&&['published','scheduled'].includes(item.status))return json({error:'Draft hanya dapat diterbitkan melalui tindakan persetujuan eksplisit di workspace CMS.'},409);
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
       if(item.type==='product'&&item.status==='published'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Produk tidak dapat dipublikasikan.'},409);
