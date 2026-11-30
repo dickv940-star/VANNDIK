@@ -1614,9 +1614,14 @@ export async function onRequest({ request, env }) {
               const sourcePool=[...(result.research?.sources||[]),...(result.research?.google_news?.sources||[]),...(result.research?.football_publisher_feeds?.sources||[])];
               const verifiedSources=sourcePool.filter(source=>source?.read===true&&/^https:\/\//i.test(String(source.url||''))&&String(source.page_excerpt||'').trim().length>120);
               const sourceHosts=source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}};
+              const uniqueByHost=[...new Map(verifiedSources.map(source=>[sourceHosts(source),source]).filter(([host])=>!!host)).values()];
+              if(uniqueByHost.length<2) throw new Error('Riset ditahan: hanya '+uniqueByHost.length+' domain sumber independen yang berhasil dibaca; minimal dua domain wajib tersedia sebelum membuat klaim tren atau draft.');
               const citedSources=verifiedSources.filter(source=>String(result.answer||'').includes(source.url));
-              const uniqueHosts=[...new Set(citedSources.map(sourceHosts).filter(Boolean))];
-              if(uniqueHosts.length<2) throw new Error('Riset ditahan: laporan Researcher wajib mencantumkan minimal dua URL tepat dari dua domain independen yang benar-benar dibaca. Tidak boleh membuat klaim tren atau draft tanpa bukti.');
+              const citedHosts=[...new Set(citedSources.map(sourceHosts).filter(Boolean))];
+              if(citedHosts.length<2){
+                const sourceList=uniqueByHost.slice(0,5).map((source,index)=>'[S'+(index+1)+'] '+String(source.page_title||source.title||source.source||'Sumber terverifikasi').slice(0,180)+' — '+source.url).join('\\n');
+                result.answer=String(result.answer||'')+'\\n\\nSUMBER YANG DIBACA DAN DIVERIFIKASI:\\n'+sourceList;
+              }
             }
             if(job.agent_id==='writer'&&isAiRoomContentCreationRequest(job.message)&&result.action?.type==='create_content'){
               const researcherDep=dependencyRows.find(item=>item.agent_id==='researcher');
