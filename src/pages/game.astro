@@ -23,11 +23,11 @@ const categories = ['Semua', 'Arcade', 'Puzzle', 'Brain Training', 'Word'];
   <section class="game-content" id="game-library">
     <div class="section-heading">
       <div><div class="section-kicker">DISCOVER SOMETHING FUN</div><h2>Jelajahi permainan</h2><p>Pilih kategori atau cari game yang ingin kamu temukan.</p></div>
-      <div class="library-count"><strong>{games.length.toString().padStart(2, '0')}</strong><span>GAME<br />IN CATALOG</span></div>
+      <div class="library-count"><strong id="gameTotal">{games.length.toString().padStart(2, '0')}</strong><span>GAME<br />IN CATALOG</span></div>
     </div>
     <div class="game-toolbar">
       <label class="game-search"><span>⌕</span><input id="gameSearch" type="search" placeholder="Cari game..." aria-label="Cari game" /><kbd>⌘ K</kbd></label>
-      <div class="category-filters" role="group" aria-label="Filter kategori">
+      <div class="category-filters" id="gameCategories" role="group" aria-label="Filter kategori">
         {categories.map((category, index) => <button class:list={['filter-chip', index === 0 ? 'active' : '']} type="button" data-category={category}>{category}</button>)}
       </div>
     </div>
@@ -58,7 +58,7 @@ const categories = ['Semua', 'Arcade', 'Puzzle', 'Brain Training', 'Word'];
     <div class="no-results" id="noResults" hidden><span>⌕</span><h3>Game tidak ditemukan</h3><p>Coba kata kunci atau kategori yang berbeda.</p></div>
     <div class="catalog-note"><span>✦</span><p><strong>Lebih banyak keseruan sedang disiapkan.</strong><br />Game akan diaktifkan secara bertahap setelah proses pengembangan dan pengujian selesai.</p></div>
   </section>
-  <style>
+  <style is:global>
     .play-hero{position:relative;isolation:isolate;min-height:490px;overflow:hidden;padding:112px max(24px,calc((100% - 1120px)/2)) 38px;background:radial-gradient(ellipse at 77% 48%,#173f8c55,transparent 38%),radial-gradient(ellipse at 55% 100%,#7126a522,transparent 45%),#080b14}
     .play-hero-grid{position:absolute;inset:0;z-index:-1;opacity:.45;background-image:linear-gradient(#8da8d00c 1px,transparent 1px),linear-gradient(90deg,#8da8d00c 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(90deg,black,transparent 95%)}
     .play-hero-copy{position:relative;z-index:2;max-width:590px}.play-eyebrow,.section-kicker{font-size:9px;letter-spacing:2px;font-weight:700;color:#62dfff}.live-dot{display:inline-block;width:6px;height:6px;margin:0 9px 1px 0;border-radius:50%;background:#39ff88;box-shadow:0 0 12px #39ff88}
@@ -84,19 +84,22 @@ const categories = ['Semua', 'Arcade', 'Puzzle', 'Brain Training', 'Word'];
     @media(max-width:850px){.hero-art{right:-30px;opacity:.55}.play-hero-copy{max-width:520px}.game-toolbar{align-items:flex-start;flex-direction:column}.game-search{width:100%}.game-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:600px){.play-hero{min-height:550px;padding:95px 23px 28px}.play-hero h1{font-size:52px;letter-spacing:-3px}.play-hero-copy>p{max-width:320px;font-size:12px}.hero-art{width:260px;height:260px;right:-62px;top:220px;opacity:.32}.art-core{width:100px;height:100px}.art-core span{font-size:57px}.art-tile{width:40px;height:40px;font-size:18px}.hero-meta{margin-top:52px;gap:16px;font-size:7px}.game-content{width:calc(100% - 36px);padding-top:38px}.section-heading h2{font-size:24px}.section-heading p{max-width:245px;font-size:10px}.library-count{padding:7px 9px}.library-count strong{font-size:20px}.category-filters{gap:6px}.filter-chip{padding:8px 10px;font-size:9px}.featured-grid{grid-template-columns:1fr}.featured-visual{height:155px}.game-grid{grid-template-columns:1fr 1fr;gap:9px}.game-art{height:115px}.game-art-icon{font-size:43px}.game-card-info{padding:12px 10px 0}.game-card-info h4{font-size:12px}.game-card>p{font-size:9px;margin:8px 10px 10px;min-height:55px}.game-card-footer{padding:9px 10px;flex-direction:column;align-items:flex-start;gap:5px}.game-platform{font-size:6px}.featured-info{padding:14px}.featured-info p{font-size:10px}.featured-heading h3{font-size:18px}.results-label{font-size:7px}.catalog-note{align-items:flex-start;padding:14px}.catalog-note p{font-size:9px}}
     @media(prefers-reduced-motion:reduce){.orbit-b,.art-tile{animation:none}}
-  </style>
+  
+    .live-game-art img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}.live-game-card{border-color:#2b4770}.live-game-card:hover{border-color:#42d9ff;box-shadow:0 0 24px #1769ff22}.game-launch{display:inline-flex;align-items:center;justify-content:center;padding:7px 11px;border:1px solid #3678d8;border-radius:5px;background:#1769ff22;color:#e8f5ff;font-size:9px;font-weight:700}.game-launch:hover{background:#1769ff;color:#fff}
+</style>
   <script is:inline>
     const searchInput = document.getElementById('gameSearch');
-    const cards = [...document.querySelectorAll('.game-card')];
-    const filters = [...document.querySelectorAll('.filter-chip')];
     const count = document.getElementById('resultsCount');
     const empty = document.getElementById('noResults');
+    const grid = document.getElementById('gameGrid');
+    const filtersRoot = document.getElementById('gameCategories');
     let selectedCategory = 'Semua';
+    const allCards = () => [...document.querySelectorAll('.game-card')];
     function filterGames() {
       const term = searchInput.value.trim().toLowerCase();
       let visible = 0;
-      cards.forEach((card) => {
-        const matchesTerm = card.dataset.title.includes(term) || card.textContent.toLowerCase().includes(term);
+      allCards().forEach(card => {
+        const matchesTerm = (card.dataset.title||'').includes(term) || card.textContent.toLowerCase().includes(term);
         const matchesCategory = selectedCategory === 'Semua' || card.dataset.category === selectedCategory;
         const show = matchesTerm && matchesCategory;
         card.hidden = !show;
@@ -105,18 +108,49 @@ const categories = ['Semua', 'Arcade', 'Puzzle', 'Brain Training', 'Word'];
       count.textContent = visible + ' game ditemukan';
       empty.hidden = visible !== 0;
     }
-    searchInput.addEventListener('input', filterGames);
-    filters.forEach((button) => button.addEventListener('click', () => {
+    function activateFilter(button) {
       selectedCategory = button.dataset.category;
-      filters.forEach((item) => item.classList.toggle('active', item === button));
+      filtersRoot.querySelectorAll('.filter-chip').forEach(item => item.classList.toggle('active', item === button));
       filterGames();
-    }));
-    document.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchInput.focus();
+    }
+    filtersRoot.addEventListener('click', event => {
+      const button=event.target.closest('[data-category]');
+      if(button)activateFilter(button);
+    });
+    searchInput.addEventListener('input', filterGames);
+    function addGameCard(item,index) {
+      const card=document.createElement('article');card.className='game-card live-game-card';card.dataset.title=(item.title||'').toLowerCase();card.dataset.category=item.category||'Lainnya';
+      const art=document.createElement('div');art.className='game-art live-game-art';
+      if(item.image_url){const img=document.createElement('img');img.src=item.image_url;img.alt='Cover '+(item.title||'game');img.loading='lazy';img.referrerPolicy='no-referrer';art.append(img);}
+      else{const symbol=document.createElement('span');symbol.className='game-art-icon';symbol.textContent='✦';art.append(symbol);}
+      const num=document.createElement('span');num.className='art-number';num.textContent='VANNDIK / '+String(index+1).padStart(2,'0');art.append(num);
+      const info=document.createElement('div');info.className='game-card-info';const infoText=document.createElement('div');
+      const tag=document.createElement('span');tag.className='game-type';tag.textContent=(item.category||'GAME').toUpperCase();
+      const title=document.createElement('h4');title.textContent=item.title||'Game';infoText.append(tag,title);info.append(infoText);
+      const description=document.createElement('p');description.textContent=item.excerpt||item.body||'Game pilihan di VANNDIK.';
+      const footer=document.createElement('div');footer.className='game-card-footer';
+      const badge=document.createElement('span');badge.className='status-pill';badge.textContent=item.source_mode==='affiliate'?'PARTNER GAME':'TERSEDIA';
+      const link=document.createElement('a');link.className='game-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener';link.textContent=item.cta_label||'Mainkan';link.setAttribute('aria-label',(item.cta_label||'Mainkan')+' '+(item.title||'game'));
+      footer.append(badge,link);card.append(art,info,description,footer);grid.append(card);
+      const category=item.category||'Lainnya';
+      if(![...filtersRoot.querySelectorAll('[data-category]')].some(x=>x.dataset.category===category)){
+        const button=document.createElement('button');button.type='button';button.className='filter-chip';button.dataset.category=category;button.textContent=category;filtersRoot.append(button);
       }
+    }
+    async function loadPublishedGames(){
+      try{
+        const response=await fetch('/api/public/content?type=game',{headers:{accept:'application/json'}});
+        if(!response.ok)throw new Error('Katalog belum dapat dimuat');
+        const data=await response.json();const items=(data.items||[]).filter(x=>x.slug);
+        items.forEach(addGameCard);
+        document.getElementById('gameTotal').textContent=String(allCards().length).padStart(2,'0');
+        filterGames();
+      }catch(error){console.warn('VANNDIK game catalog:',error);}
+    }
+    document.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {event.preventDefault();searchInput.focus();}
       if (event.key === 'Escape' && document.activeElement === searchInput) searchInput.blur();
     });
+    loadPublishedGames();
   </script>
 </SecondaryLayout>

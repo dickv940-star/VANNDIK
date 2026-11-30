@@ -65,9 +65,10 @@ async function ensureCommissionTable(env) {
 }
 async function affiliateSummary(env) {
   await ensureCommissionTable(env);
-  const [groups, clicks] = await Promise.all([
-    env.CMS_DB.prepare("SELECT platform,currency,status,COUNT(*) AS orders,SUM(commission_amount) AS commission FROM affiliate_commissions GROUP BY platform,currency,status ORDER BY platform,currency,status").all(),
-    env.CMS_DB.prepare("SELECT marketplace,COUNT(*) AS clicks FROM affiliate_click_events GROUP BY marketplace ORDER BY clicks DESC").all().catch(() => ({ results: [] }))
+  const [groups, clicks, digitalClicks] = await Promise.all([
+    env.CMS_DB.prepare("SELECT platform,product_name,currency,status,COUNT(*) AS orders,SUM(commission_amount) AS commission FROM affiliate_commissions GROUP BY platform,product_name,currency,status ORDER BY platform,product_name,currency,status").all(),
+    env.CMS_DB.prepare("SELECT marketplace,COUNT(*) AS clicks FROM affiliate_click_events WHERE event_type='affiliate_click' GROUP BY marketplace ORDER BY clicks DESC").all().catch(() => ({ results: [] })),
+    env.CMS_DB.prepare("SELECT product_id,product_name,event_type,COUNT(*) AS clicks,MAX(created_at) AS last_click FROM affiliate_click_events WHERE event_type IN ('affiliate_click','game_open','app_open') GROUP BY product_id,product_name,event_type ORDER BY clicks DESC LIMIT 30").all().catch(() => ({ results: [] }))
   ]);
   const totals = {};
   for (const row of groups.results || []) {
@@ -75,7 +76,7 @@ async function affiliateSummary(env) {
     const key = row.currency;
     totals[key] = (totals[key] || 0) + Number(row.commission || 0);
   }
-  return { groups: groups.results || [], totalsByCurrency: totals, clicksByMarketplace: clicks.results || [], totalClicks: (clicks.results || []).reduce((n,x) => n + Number(x.clicks || 0), 0) };
+  return { groups: groups.results || [], totalsByCurrency: totals, clicksByMarketplace: clicks.results || [], totalClicks: (clicks.results || []).reduce((n,x) => n + Number(x.clicks || 0), 0), digitalProductClicks: digitalClicks.results || [] };
 }
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);

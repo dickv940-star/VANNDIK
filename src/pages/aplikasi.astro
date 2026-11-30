@@ -56,8 +56,8 @@ const apps = [
       <p>Pilih kategori untuk menemukan alat yang sesuai dengan alur kerja Anda. Semua fitur akan tersedia bertahap.</p>
     </div>
 
-    <div class="category-strip" role="group" aria-label="Filter kategori aplikasi">
-      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span>{index === 0 ? '10' : ''}</span></button>)}
+    <div class="category-strip" id="appCategories" role="group" aria-label="Filter kategori aplikasi">
+      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '10' : ''}</span></button>)}
     </div>
 
     <div class="apps-grid" id="appsGrid">
@@ -78,27 +78,51 @@ const apps = [
   </section>
 
   <script is:inline>
-    const filterButtons = document.querySelectorAll('[data-filter]');
-    const toolCards = document.querySelectorAll('.tool-card');
-    const emptyState = document.getElementById('appsEmpty');
-    filterButtons.forEach((button) => button.addEventListener('click', () => {
-      const selected = button.dataset.filter;
-      let visible = 0;
-      filterButtons.forEach((item) => {
-        const active = item === button;
-        item.classList.toggle('is-active', active);
-        item.setAttribute('aria-pressed', String(active));
-      });
-      toolCards.forEach((card) => {
-        const show = selected === 'all' || card.dataset.category === selected;
-        card.hidden = !show;
-        if (show) visible += 1;
-      });
-      emptyState.hidden = visible > 0;
-    }));
+    const filterRoot=document.getElementById('appCategories');
+    const grid=document.getElementById('appsGrid');
+    const emptyState=document.getElementById('appsEmpty');
+    let selected='all';
+    const toolCards=()=>[...document.querySelectorAll('.tool-card')];
+    function applyAppFilter(){
+      let visible=0;
+      toolCards().forEach(card=>{const show=selected==='all'||card.dataset.category===selected;card.hidden=!show;if(show)visible++;});
+      emptyState.hidden=visible>0;
+    }
+    filterRoot.addEventListener('click',event=>{
+      const button=event.target.closest('[data-filter]');if(!button)return;
+      selected=button.dataset.filter;
+      filterRoot.querySelectorAll('[data-filter]').forEach(item=>{const active=item===button;item.classList.toggle('is-active',active);item.setAttribute('aria-pressed',String(active));});
+      applyAppFilter();
+    });
+    function addAppCard(item,index){
+      const card=document.createElement('article');card.className='tool-card live-app-card';card.dataset.category=item.category||'other';
+      const top=document.createElement('div');top.className='tool-card-top';
+      const icon=document.createElement('div');icon.className='tool-icon';icon.textContent='✧';
+      const number=document.createElement('span');number.className='tool-number';number.textContent='V / '+String(index+1).padStart(2,'0');top.append(icon,number);
+      if(item.image_url){const img=document.createElement('img');img.className='live-app-cover';img.src=item.image_url;img.alt='Cover '+(item.title||'aplikasi');img.loading='lazy';img.referrerPolicy='no-referrer';top.append(img);}
+      const tag=document.createElement('div');tag.className='tool-tag';tag.textContent=(item.category||'APPLICATION').toUpperCase();
+      const title=document.createElement('h3');title.textContent=item.title||'Aplikasi';
+      const desc=document.createElement('p');desc.textContent=item.excerpt||item.body||'Aplikasi pilihan di VANNDIK.';
+      const bottom=document.createElement('div');bottom.className='tool-card-bottom';
+      const badge=document.createElement('span');badge.className='coming-soon live-app-status';badge.textContent=item.source_mode==='affiliate'?'PARTNER APP':'TERSEDIA';
+      const link=document.createElement('a');link.className='app-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener';link.textContent=item.cta_label||'Download';link.setAttribute('aria-label',(item.cta_label||'Download')+' '+(item.title||'aplikasi'));
+      bottom.append(badge,link);card.append(top,tag,title,desc,bottom);grid.append(card);
+      const category=item.category||'other';
+      if(![...filterRoot.querySelectorAll('[data-filter]')].some(x=>x.dataset.filter===category)){
+        const button=document.createElement('button');button.type='button';button.className='category-button';button.dataset.filter=category;button.setAttribute('aria-pressed','false');button.textContent=category;filterRoot.append(button);
+      }
+    }
+    async function loadPublishedApps(){
+      try{
+        const response=await fetch('/api/public/content?type=app',{headers:{accept:'application/json'}});
+        if(!response.ok)throw new Error('Katalog aplikasi belum dapat dimuat');
+        const data=await response.json();(data.items||[]).filter(x=>x.slug).forEach(addAppCard);document.getElementById('appAllCount').textContent=String(toolCards().length);applyAppFilter();
+      }catch(error){console.warn('VANNDIK app catalog:',error);}
+    }
+    loadPublishedApps();
   </script>
 
-  <style>
+  <style is:global>
     .apps-hero{position:relative;isolation:isolate;overflow:hidden;min-height:620px;padding:145px max(24px,calc((100% - 1120px)/2)) 80px;background:radial-gradient(ellipse at 75% 48%,rgba(25,91,190,.2),transparent 38%),linear-gradient(120deg,#080b12,#0b1321 65%,#080b12);display:flex;align-items:center}
     .apps-hero-grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(rgba(123,157,207,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(123,157,207,.05) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 95%)}
     .apps-hero-copy{position:relative;z-index:3;width:51%;max-width:570px}
@@ -167,5 +191,7 @@ const apps = [
     @media(max-width:900px){.apps-hero{min-height:580px}.studio-visual{right:3%;width:43%}.apps-hero-copy{width:55%}.apps-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.apps-intro{align-items:flex-start;flex-direction:column;gap:16px}.apps-intro>p{max-width:560px}}
     @media(max-width:680px){.apps-hero{min-height:0;padding:105px 24px 70px;display:block}.apps-hero-copy{width:100%}.apps-hero h1{font-size:43px;letter-spacing:-2.3px}.apps-lead{font-size:12px}.studio-visual{position:relative;top:auto;right:auto;transform:none;width:90%;margin:55px auto 8px}.visual-canvas{height:195px}.chip-ai{right:-13px}.chip-edit{left:-17px;bottom:20px}.hero-bottom-line{bottom:22px;gap:14px;font-size:7px}.apps-content{width:calc(100% - 44px);padding:58px 0}.apps-intro h2{font-size:30px}.category-strip{gap:7px;margin-top:25px}.category-button{font-size:10px;padding:9px 11px}.apps-grid{grid-template-columns:1fr;gap:10px}.tool-card{min-height:235px;padding:19px}.apps-cta{width:calc(100% - 44px);margin-bottom:45px;padding:27px 23px;align-items:flex-start;flex-direction:column;gap:22px}.cta-copy h2{font-size:27px}}
     @media(prefers-reduced-motion:reduce){.tool-card,.apps-primary{transition:none}}
-  </style>
+  
+    .live-app-card{position:relative;border-color:#2b4770}.live-app-card:hover{border-color:#a855f7;box-shadow:0 0 25px #a855f722}.live-app-cover{width:58px;height:58px;object-fit:cover;border-radius:9px;border:1px solid #a855f755}.live-app-status{color:#9cdbff!important}.app-launch{display:inline-flex;align-items:center;justify-content:center;padding:7px 11px;border:1px solid #9253db;border-radius:5px;background:#a855f722;color:#f2eaff;font-size:9px;font-weight:700}.app-launch:hover{background:#873de0;color:#fff}
+</style>
 </SecondaryLayout>
