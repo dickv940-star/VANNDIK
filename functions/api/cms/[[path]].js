@@ -120,7 +120,7 @@ async function verifyDigitalGitHubRepository(repositoryUrl,type) {
   if(!response.ok)throw new Error('GitHub gagal memverifikasi repository (HTTP '+response.status+').');
   const info=await response.json();
   if(info.archived)throw new Error('Repository ini diarsipkan dan tidak dapat dipublikasikan sebagai produk aktif.');
-  const result={repository:info.full_name,html_url:info.html_url,default_branch:info.default_branch,private:!!info.private,pushed_at:info.pushed_at,levels:[],level_structure_valid:true,warnings:[]};
+  const result={repository:info.full_name,html_url:info.html_url,repository_id:String(info.id),owner_id:String(info.owner?.id||''),owner:info.owner?.login||owner,repo_name:info.name||repo,default_branch:info.default_branch,private:!!info.private,pushed_at:info.pushed_at,levels:[],level_structure_valid:true,warnings:[]};
   if(type==='game'){
     const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1',{headers});
     if(treeResponse.status===403)throw new Error('GitHub membatasi pemeriksaan struktur repository. Coba lagi nanti.');
@@ -140,6 +140,33 @@ async function verifyDigitalGitHubRepository(repositoryUrl,type) {
     if(!result.level_structure_valid)throw new Error('Struktur level belum sesuai aturan VANNDIK. '+result.warnings.join(' '));
   }
   return result;
+}
+
+async function createCloudflarePagesProject(env,{repository,type,slug,buildCommand,outputDirectory}) {
+  const token=String(env.CLOUDFLARE_API_TOKEN||''),account=String(env.CLOUDFLARE_ACCOUNT_ID||'');
+  if(!token||!account)throw new Error('Koneksi otomatis Cloudflare belum diaktifkan. Tambahkan secret CLOUDFLARE_API_TOKEN dan variable CLOUDFLARE_ACCOUNT_ID pada Cloudflare Pages project VANNDIK terlebih dahulu.');
+  const repo=await verifyDigitalGitHubRepository(repository,type);
+  const cleanSlug=String(slug||repo.repo_name||'digital-product').toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'').slice(0,32)||'digital-product';
+  const projectName=('vd-'+type+'-'+cleanSlug+'-'+repo.repository_id.slice(-6)).slice(0,58);
+  const config={
+    owner:repo.owner,owner_id:repo.owner_id,repo_name:repo.repo_name,repo_id:repo.repository_id,
+    production_branch:repo.default_branch,deployments_enabled:true,production_deployments_enabled:true,
+    preview_deployment_setting:'all',preview_branch_includes:['*'],preview_branch_excludes:[],
+    path_includes:['*'],path_excludes:[],pr_comments_enabled:true
+  };
+  const build={build_command:String(buildCommand||'').slice(0,300),destination_dir:String(outputDirectory||'dist').slice(0,200),root_dir:'/'};
+  const endpoint='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/pages/projects';
+  const response=await fetch(endpoint,{method:'POST',headers:{'authorization':'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({name:projectName,production_branch:repo.default_branch,build_config:build,source:{type:'github',config}})});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok||payload.success===false){
+    const message=(payload.errors||[]).map(x=>x.message).filter(Boolean).join('; ')||'Cloudflare Pages gagal membuat project (HTTP '+response.status+').';
+    if(response.status===409)throw new Error('Nama project Cloudflare sudah digunakan. Coba ubah nama/slug produk. '+message);
+    if(response.status===403)throw new Error('Token Cloudflare tidak memiliki izin Pages Edit atau repository belum diizinkan oleh GitHub App Cloudflare. '+message);
+    throw new Error(message);
+  }
+  const project=payload.result||{};
+  const deploymentUrl=project.subdomain?'https://'+project.subdomain:'https://'+projectName+'.pages.dev';
+  return {project_name:project.name||projectName,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,build_config:build,source_connected:true};
 }
 
 async function saveDigitalMeta(env, contentId, meta) {
@@ -2210,6 +2237,23 @@ export async function onRequest({ request, env }) {
         await audit(env,admin,'digital.repository_verified',type,canonical,{repository:result.repository,defaultBranch:result.default_branch,levels:result.levels});
         return json({ok:true,repository:result});
       }catch(error){return json({error:error.message||'Repository gagal diverifikasi.'},400);}
+    }
+    if(path==='digital-repo/connect-pages'&&method==='POST'){
+      const data=await body(request),repositoryUrl=String(data.github_repo_url||'').trim(),type=data.type==='game'?'game':data.type==='app'?'app':'';
+      if(!type||!repositoryUrl)return json({error:'Jenis produk dan repository GitHub wajib diisi.'},400);
+      try{
+        const result=await createCloudflarePagesProject(env,{repository:repositoryUrl,type,slug:data.slug,buildCommand:data.build_command,outputDirectory:data.output_directory});
+        const contentId=String(data.content_id||'');
+        if(contentId){
+          const item=await env.CMS_DB.prepare("SELECT id,type FROM cms_content WHERE id=?").bind(contentId).first();
+          if(item&&item.type===type){
+            await env.CMS_DB.prepare("UPDATE cms_digital_catalog_meta SET deployment_url=?,updated_at=CURRENT_TIMESTAMP WHERE content_id=? AND repository_url=?").bind(result.deployment_url,contentId,repositoryUrl.replace(/\.git$/i,'')).run();
+            await env.CMS_DB.prepare("UPDATE cms_content SET target_url=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(result.deployment_url,contentId).run();
+          }
+        }
+        await audit(env,admin,'digital.pages_project_connected',type,contentId||result.project_name,{repository:result.repository,project:result.project_name,deploymentUrl:result.deployment_url});
+        return json({ok:true,...result});
+      }catch(error){return json({error:error.message||'Cloudflare Pages gagal dihubungkan.'},409);}
     }
     if (path === 'stats' && method === 'GET') {
       const rows = await env.CMS_DB.prepare('SELECT type,status,COUNT(*) total FROM cms_content GROUP BY type,status').all();
