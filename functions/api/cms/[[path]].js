@@ -1674,10 +1674,9 @@ export async function onRequest({ request, env }) {
         }catch(error){
           const attempts=Number(job.attempts||0)+1;
           const errorText=String(error?.message||'Provider unavailable').slice(0,1000);
-          const temporaryModelOverload=['Gemini HTTP 429','Gemini 429','Gemini HTTP 500','Gemini 500','Gemini HTTP 502','Gemini 502','Gemini HTTP 503','Gemini 503','Gemini HTTP 504','Gemini 504','currently experiencing high demand','temporarily unavailable'].some(marker=>errorText.includes(marker));
-          const quotaExhausted=/4006|daily free allocation|10,000 neurons|kuota harian Cloudflare AI habis/i.test(errorText)&&!temporaryModelOverload;
-          const status=!quotaExhausted&&!temporaryModelOverload&&attempts>=8?'paused':'queued';
-          const delay=quotaExhausted?1440:temporaryModelOverload?15:Math.min(360,5*Math.pow(2,Math.min(attempts-1,6)));
+          const quotaExhausted=/4006|daily free allocation|10,000 neurons|kuota harian Cloudflare AI habis/i.test(errorText);
+          const status=!quotaExhausted&&attempts>=8?'paused':'queued';
+          const delay=quotaExhausted?1440:Math.min(360,5*Math.pow(2,Math.min(attempts-1,6)));
           const stage=status==='paused'?'Dihentikan setelah batas retry':'Menunggu kuota/provider gratis';
           await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status=?,stage=?,progress=0,attempts=?,next_retry_at=datetime('now',?),last_error=?,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,stage,attempts,'+'+delay+' minutes',errorText,job.id).run();
           await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),job.admin_id,job.id,job.agent_id,'blocked',stage,status,errorText).run();
