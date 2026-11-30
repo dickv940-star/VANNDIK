@@ -186,7 +186,8 @@ async function generateDigitalProductResearch(env,research,type) {
     report:{framework:String(data.framework||research.info.language||'Belum terdeteksi').slice(0,100),platform:String(data.platform||'Perlu verifikasi').slice(0,200),features:Array.isArray(data.features)?data.features.slice(0,12):[],evidence:Array.isArray(data.evidence)?data.evidence.slice(0,12):[],risks:Array.isArray(data.risks)?data.risks.slice(0,12):[],seo_opportunities:Array.isArray(data.seo_opportunities)?data.seo_opportunities.slice(0,12):[],monetization:Array.isArray(data.monetization)?data.monetization.slice(0,8):[],market_validation:String(data.market_validation||'Belum diverifikasi dengan data pasar eksternal').slice(0,400),build_command:String(data.build_command||'').slice(0,300),output_directory:String(data.output_directory||'dist').slice(0,200),image_path:imagePath,model,provider,repository_info:research.info}
   };
 }
-\nasync function verifyDigitalGitHubRepository(repositoryUrl,type) {
+
+async function verifyDigitalGitHubRepository(repositoryUrl,type) {
   let parsed;try{parsed=new URL(repositoryUrl);}catch{throw new Error('URL repository GitHub tidak valid.');}
   const parts=parsed.pathname.split('/').filter(Boolean);
   if(parsed.protocol!=='https:'||parsed.hostname!=='github.com'||parts.length!==2)throw new Error('Gunakan URL https://github.com/owner/repository.');
@@ -2345,7 +2346,8 @@ export async function onRequest({ request, env }) {
         return json({ok:true,id,title:item.title,slug:item.slug,seo_score:seo.seo_score,seo_title:seo.seo_title,seo_description:seo.seo_description,category:item.category,repository:research.info.full_name,project_name:deployment.project_name||'',deployment_url:targetUrl,cloudflare_warning:deployment.warning,report:generated.report,status:'draft'});
       }catch(error){return json({error:String(error.message||'Analisis repository gagal.').slice(0,500)},400);}
     }
-\n    if(path==='digital-repo/verify'&&method==='POST'){
+
+    if(path==='digital-repo/verify'&&method==='POST'){
       const data=await body(request),repositoryUrl=String(data.github_repo_url||'').trim();
       const type=data.type==='game'?'game':data.type==='app'?'app':'';
       if(!type||!repositoryUrl)return json({error:'Jenis produk dan URL repository wajib diisi.'},400);
