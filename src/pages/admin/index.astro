@@ -1268,7 +1268,7 @@ const pageTitle = 'VANNDIK CMS';
         $('#aiRoomRosterNote').textContent=chatMode==='work'?'Master Director mengoordinasikan pekerjaan; spesialis dapat dipanggil langsung.':'Semua teman setara. Pilih nama untuk melihat profil; siapa pun bisa nimbrung saat relevan.';
         drawAgents();
         input.placeholder=chatMode==='work'?'Tulis instruksi atau diskusikan pekerjaan dengan tim...':'Lagi pengin ngobrol apa? Cerita saja, santai...';
-        view.querySelectorAll('.ai-office-ownership,.ai-daily-target-panel,.ai-live-monitor').forEach(el=>el.style.display=chatMode==='work'?'':'none');
+        view.querySelectorAll('.ai-office-ownership,.ai-trend-radar,.ai-daily-target-panel,.ai-live-monitor,.ai-room-side,.ai-mode-switch').forEach(el=>el.style.display='none');
         $('#aiProviderStatus').style.display=chatMode==='work'?'':'none';
         loadRoom();
       }
