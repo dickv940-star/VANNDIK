@@ -1209,8 +1209,12 @@ function parseAiRoomReply(raw, requestedAgentId) {
 
   const explicitAction=parsed.action && typeof parsed.action==='object' && parsed.action.type==='create_content'
     ? parsed.action : (parsed.type==='create_content' ? parsed : null);
-  const explicitDelegation=parsed.action && typeof parsed.action==='object' && parsed.action.type==='delegate_tasks'
-    ? parsed.action : (parsed.type==='delegate_tasks' ? parsed : null);
+  const parsedActionType=typeof parsed.action==='string'
+    ? parsed.action.trim().toLowerCase()
+    : String(parsed.action?.type||parsed.type||'').trim().toLowerCase();
+  const explicitDelegation=(parsedActionType==='delegate_tasks' || (Array.isArray(parsed.tasks)&&['delegate_tasks','delegate','delegate_task'].includes(parsedActionType)))
+    ? {...(typeof parsed.action==='object'&&parsed.action?parsed.action:{}),type:'delegate_tasks',tasks:Array.isArray(parsed.tasks)?parsed.tasks:(parsed.action?.tasks||[])}
+    : (parsed.type==='delegate_tasks' ? parsed : null);
   const draft=findAiRoomDraft(explicitAction?.content || explicitAction || parsed);
   let action=explicitAction
     ? {type:'create_content',content:findAiRoomDraft(explicitAction.content)||explicitAction.content}
@@ -1234,6 +1238,7 @@ function parseAiRoomReply(raw, requestedAgentId) {
   // Structured CMS objects contain useful editorial fields (title/body), not
   // chat-text keys. Never stringify them as [object Object] or reject them.
   const answer=extractAiRoomText(parsed) ||
+    (action?.type==='delegate_tasks' ? 'Master Director menerima rencana delegasi dan sedang mengoordinasikan '+action.tasks.length+' spesialis.' : '') ||
     (action ? 'Draft '+String(action.content.title||'konten')+' terdeteksi dan siap disimpan ke workspace CMS.' : '');
   if(!answer) {
     const keys=Object.keys(parsed).slice(0,12).join(',');
@@ -1332,7 +1337,10 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
         result?.content ??
         result?.output ??
         result?.generated_text ??
-        '';
+        // Some Workers AI model adapters return the action envelope directly
+        // (for example {action, tasks}) instead of an OpenAI-style text field.
+        // Preserve that structured response for the common action parser below.
+        ((result && typeof result==='object' && (result.action!==undefined || Array.isArray(result.tasks))) ? result : '');
       const toModelText=(value)=>{
         if(typeof value==='string')return value;
         if(Array.isArray(value))return value.map(toModelText).filter(Boolean).join('');
