@@ -574,6 +574,60 @@ const pageTitle = 'VANNDIK CMS';
     }
     @media(prefers-reduced-motion:reduce){.exec-kpis article,.exec-bar-col i{transition:none!important}}
 
+
+    /* Digital catalog workspaces: dark neon, mobile-first */
+    .digital-workspace{--digital-accent:#45c9ff;--digital-accent-soft:rgba(47,171,255,.12);--digital-border:rgba(75,157,231,.34);display:grid;gap:18px}
+    .digital-workspace.app-workspace{--digital-accent:#c28aff;--digital-accent-soft:rgba(174,105,255,.13);--digital-border:rgba(181,125,255,.34)}
+    .digital-hero{position:relative;overflow:hidden;padding:22px;border:1px solid var(--digital-border);border-radius:14px;background:radial-gradient(ellipse at 5% 0%,var(--digital-accent-soft),transparent 52%),linear-gradient(135deg,#111d30,#090f1b 76%);box-shadow:inset 0 1px rgba(255,255,255,.035),0 16px 35px rgba(0,0,0,.2)}
+    .digital-hero:after{content:'';position:absolute;right:-60px;top:-95px;width:250px;height:250px;border:1px solid var(--digital-border);border-radius:50%;box-shadow:0 0 0 28px var(--digital-accent-soft),0 0 70px var(--digital-accent-soft);pointer-events:none}
+    .digital-hero-head{position:relative;z-index:1;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:17px}
+    .digital-kicker{color:var(--digital-accent);font-size:8px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}
+    .digital-hero h1{margin:7px 0 5px;color:#f4f8ff;font:800 27px Manrope;letter-spacing:-1px}
+    .digital-hero p{max-width:650px;margin:0;color:#93a6c0;font-size:10px;line-height:1.7}
+    .digital-zero{flex:none;padding:7px 10px;border:1px solid rgba(74,220,167,.32);border-radius:30px;background:rgba(25,125,87,.12);color:#7de8b7;font-size:8px;font-weight:800;letter-spacing:.7px}
+    .digital-add-grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .digital-add-card{display:flex;align-items:center;gap:12px;min-width:0;padding:14px;border:1px solid rgba(109,139,180,.22);border-radius:10px;background:rgba(10,18,31,.78);color:#e9f3ff;text-align:left;transition:.2s}
+    .digital-add-card:hover{transform:translateY(-2px);border-color:var(--digital-accent);background:var(--digital-accent-soft);box-shadow:0 8px 24px var(--digital-accent-soft)}
+    .digital-add-card.primary{border-color:var(--digital-border);background:linear-gradient(130deg,var(--digital-accent-soft),rgba(10,18,31,.9))}
+    .digital-add-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--digital-border);border-radius:10px;background:var(--digital-accent-soft);color:var(--digital-accent);font-size:19px}
+    .digital-add-copy{display:block;min-width:0}.digital-add-copy b{display:block;color:#edf5ff;font-size:10px}.digital-add-copy small{display:block;margin-top:4px;color:#8296b2;font-size:8px;line-height:1.5}
+    .digital-add-arrow{margin-left:auto;color:var(--digital-accent);font-size:15px}
+    .digital-note{position:relative;z-index:1;margin:13px 0 0;padding-top:11px;border-top:1px solid rgba(109,139,180,.15);color:#8094af;font-size:8px;line-height:1.6}
+    .digital-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+    .digital-stat{padding:14px 16px;border:1px solid rgba(91,125,171,.22);border-radius:10px;background:linear-gradient(145deg,#111c2c,#0a111d)}
+    .digital-stat span{display:block;color:#8da1bc;font-size:9px}.digital-stat b{display:block;margin:7px 0 3px;color:#f3f8ff;font:800 23px Manrope;font-variant-numeric:tabular-nums}.digital-stat small{color:#6f86a4;font-size:8px}
+    .digital-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .digital-filters{display:flex;gap:6px;flex-wrap:wrap}.digital-filter{padding:8px 11px;border:1px solid #293a52;border-radius:7px;background:#0d1522;color:#91a5c0;font-size:9px}.digital-filter.active{border-color:var(--digital-border);background:var(--digital-accent-soft);color:var(--digital-accent)}
+    .digital-search{width:min(300px,100%);padding:10px 12px;border:1px solid #293a52;border-radius:7px;background:#0a111c;color:#edf4ff;font-size:10px;outline:0}
+    .digital-list-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#8297b4;font-size:9px}.digital-list-head b{color:#dceaff;font-size:10px}
+    .digital-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .digital-card{display:grid;grid-template-columns:126px minmax(0,1fr);gap:13px;min-width:0;padding:12px;border:1px solid rgba(91,125,171,.25);border-radius:11px;background:linear-gradient(145deg,#111c2b,#0b121e);box-shadow:0 8px 24px rgba(0,0,0,.16)}
+    .digital-card-visual{position:relative;min-height:132px;overflow:hidden;border:1px solid #2a3d56;border-radius:8px;background:#0a1423}
+    .digital-card-visual img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .digital-card-placeholder{display:grid;place-items:center;width:100%;height:100%;min-height:132px;color:var(--digital-accent);font-size:34px}
+    .digital-card-status{position:absolute;top:7px;left:7px;padding:4px 6px;border:1px solid #394b65;border-radius:5px;background:#101a2be8;color:#bdcbe0;font-size:7px;font-weight:800}
+    .digital-card-status.published{border-color:#286b4d;background:#103526ed;color:#73e7b0}.digital-card-status.draft{border-color:#806437;background:#322718ed;color:#edca84}
+    .digital-card-main{display:flex;flex-direction:column;min-width:0}
+    .digital-card-top{display:flex;justify-content:space-between;gap:7px;align-items:center}.digital-source{color:var(--digital-accent);font-size:7px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}.digital-category{color:#8499b5;font-size:8px}
+    .digital-card h3{margin:8px 0 5px;color:#f2f7ff;font:700 13px/1.4 Manrope}.digital-card p{display:-webkit-box;overflow:hidden;margin:0;color:#8fa2bc;font-size:9px;line-height:1.6;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .digital-card-links{display:flex;gap:9px;flex-wrap:wrap;margin-top:9px}.digital-card-links a{color:#8ecfff;font-size:8px;text-decoration:none}.digital-card-links a:hover{text-decoration:underline}
+    .digital-card-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:11px}.digital-card-actions button{padding:6px 8px;border:1px solid #334963;border-radius:6px;background:#142239;color:#cfe2fa;font-size:8px}.digital-card-actions button.approve{border-color:#286b4d;background:#123627;color:#7de8b7}.digital-card-actions button.danger{color:#ffaaaa}
+    .digital-empty{grid-column:1/-1;padding:42px 16px;border:1px dashed #344761;border-radius:10px;background:#0c1522;text-align:center;color:#8296b1;font-size:10px}.digital-empty b{display:block;margin-bottom:7px;color:#e4efff;font-size:12px}
+    .digital-modal{width:min(900px,100%);max-height:92vh;overflow:auto;border:1px solid var(--digital-border);border-radius:14px;background:#0a111d;box-shadow:0 30px 100px #000b}
+    .digital-modal .modal-head{background:linear-gradient(120deg,#111e31,#0a111d);border-color:#293b54}.digital-modal .composer-kicker{color:var(--digital-accent);font-size:8px;font-weight:800;letter-spacing:1.5px}
+    .digital-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(250px,.8fr);gap:15px;padding:18px}
+    .digital-form-main,.digital-form-side{display:grid;align-content:start;gap:12px;min-width:0}
+    .digital-form-panel{padding:15px;border:1px solid rgba(91,125,171,.25);border-radius:10px;background:linear-gradient(145deg,#111c2b,#0c1420)}
+    .digital-form-panel h4{margin:0 0 12px;color:#e8f2ff;font-size:10px;letter-spacing:.4px}
+    .digital-form .field{display:block;margin-bottom:11px;color:#9db0ca;font-size:9px}.digital-form .field:last-child{margin-bottom:0}
+    .digital-form .field input,.digital-form .field textarea,.digital-form .field select{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #2b3d56;border-radius:7px;background:#080f1a;color:#eaf3ff;font:10px inherit;outline:0}
+    .digital-form .field textarea{min-height:82px;resize:vertical}.digital-form .field input:focus,.digital-form .field textarea:focus,.digital-form .field select:focus{border-color:var(--digital-accent);box-shadow:0 0 0 3px var(--digital-accent-soft)}
+    .digital-help{display:block;margin-top:6px;color:#7287a4;font-size:8px;line-height:1.6}.digital-field-group[hidden]{display:none!important}
+    .digital-form-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:4px}.digital-form-actions button{padding:10px 13px;border:1px solid #344a66;border-radius:7px;background:#142239;color:#d7e7fb;font-size:9px}.digital-form-actions .save{border-color:var(--digital-border);background:var(--digital-accent-soft);color:#fff}
+    .digital-consent{padding:10px;border:1px solid rgba(226,177,89,.25);border-radius:7px;background:rgba(154,104,25,.09);color:#c9b07f;font-size:8px;line-height:1.6}
+    @media(max-width:1000px){.digital-card-grid{grid-template-columns:1fr}.digital-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:760px){.digital-hero{padding:16px}.digital-hero-head{flex-direction:column}.digital-hero h1{font-size:23px}.digital-add-grid{grid-template-columns:1fr}.digital-add-card{min-height:66px}.digital-toolbar{align-items:stretch;flex-direction:column}.digital-search{width:100%}.digital-card{grid-template-columns:94px minmax(0,1fr);gap:10px;padding:9px}.digital-card-visual,.digital-card-placeholder{min-height:112px}.digital-card h3{font-size:12px}.digital-form{grid-template-columns:1fr;padding:12px}.digital-form-actions button{flex:1}.digital-stats{gap:8px}.digital-stat{padding:12px}.digital-stat b{font-size:20px}}
+
   </style>
 
   <script>
@@ -957,6 +1011,7 @@ const pageTitle = 'VANNDIK CMS';
     const typeNames={article:'Artikel',news:'Berita',product:'Produk Affiliate',game:'Game',app:'Aplikasi & Tools'};
     async function renderContent(type,query='') {
       if(type==='product') return renderAffiliateProducts(query);
+      if(type==='game'||type==='app') return renderDigitalCatalog(type,query);
       const labels={article:'Postingan',news:'Berita',product:'Produk',game:'Game',app:'Aplikasi & Tools'};
       const singular=labels[type]||'Konten';
       view.innerHTML='<div class="blogger-head"><div><div class="eyebrow">VANNDIK CONTENT STUDIO</div><h1>'+typeNames[type]+'</h1><p>Kelola '+singular.toLowerCase()+', gambar, kategori, status, dan publikasi dalam satu ruang kerja.</p></div><button class="blogger-create" id="addContent">＋ '+(type==='article'||type==='news'?'Postingan baru':'Tambah '+singular)+'</button></div><div class="editorial-stats"><div class="editorial-stat"><span>Total konten</span><b id="editorialTotal">—</b><small>Dalam modul ini</small></div><div class="editorial-stat"><span>Dipublikasikan</span><b id="editorialPublished">—</b><small>Sudah tayang</small></div><div class="editorial-stat"><span>Draft</span><b id="editorialDraft">—</b><small>Belum diterbitkan</small></div><div class="editorial-stat"><span>Terjadwal</span><b id="editorialScheduled">—</b><small>Siap tayang</small></div></div><div class="blogger-tabs" role="tablist"><button class="blogger-tab active" data-blog-filter="">Semua</button><button class="blogger-tab" data-blog-filter="published">Dipublikasikan</button><button class="blogger-tab" data-blog-filter="draft">Draft</button><button class="blogger-tab" data-blog-filter="scheduled">Terjadwal</button><button class="blogger-tab" data-blog-filter="archived">Arsip</button></div><div class="blogger-toolbar"><label class="blogger-search"><span>⌕</span><input id="contentSearch" type="search" placeholder="Cari '+singular.toLowerCase()+'..." value="'+escapeHTML(query)+'" /></label><span class="blogger-count" id="bloggerCount">Memuat data...</span></div><div class="blogger-list panel"><div class="blogger-list-head"><span>KONTEN</span><span>KATEGORI / LABEL</span><span>TERAKHIR DIUBAH</span><span>STATUS</span><span>AKSI</span></div><div id="contentRows"><div class="empty-state">Memuat data...</div></div></div>';
@@ -982,6 +1037,45 @@ const pageTitle = 'VANNDIK CMS';
       $$('[data-blog-filter]').forEach(tab=>tab.addEventListener('click',()=>{activeStatus=tab.dataset.blogFilter;$$('[data-blog-filter]').forEach(x=>x.classList.toggle('active',x===tab));draw();}));
       try{const data=await api('content?type='+type);all=data.items||[];draw();}catch(e){$('#contentRows').innerHTML='<div class="empty-state">'+escapeHTML(e.message)+'</div>';}
     }
+
+    async function renderDigitalCatalog(type,query='') {
+      const isGame=type==='game',name=isGame?'Game':'Aplikasi',accentClass=isGame?'game-workspace':'app-workspace';
+      const icon=isGame?'▣':'▦',kicker=isGame?'VANNDIK / GAME STUDIO':'VANNDIK / APP STUDIO';
+      view.innerHTML='<section class="digital-workspace '+accentClass+'"><header class="digital-hero"><div class="digital-hero-head"><div><div class="digital-kicker">'+kicker+'</div><h1>'+name+' Studio</h1><p>Kelola produk milik VANNDIK, game dan aplikasi affiliate, serta tautan eksternal dalam satu workspace. Tambahkan produk melalui panel di bawah.</p></div><span class="digital-zero">RP0 · FREE-FIRST</span></div><div class="digital-add-grid"><button class="digital-add-card primary" data-digital-create="own"><span class="digital-add-icon">⌘</span><span class="digital-add-copy"><b>Tautkan Repository GitHub</b><small>Satu game/aplikasi untuk satu repository. Kelola kode dan update di GitHub.</small></span><span class="digital-add-arrow">↗</span></button><button class="digital-add-card" data-digital-create="affiliate"><span class="digital-add-icon">↗</span><span class="digital-add-copy"><b>Tambahkan Link Affiliate</b><small>Masukkan nama, gambar, deskripsi, link tujuan, dan tracking URL affiliate.</small></span><span class="digital-add-arrow">↗</span></button><button class="digital-add-card" data-digital-create="external"><span class="digital-add-icon">⇧</span><span class="digital-add-copy"><b>Tambahkan Link Eksternal</b><small>Daftarkan game/aplikasi yang sudah online tanpa repository VANNDIK.</small></span><span class="digital-add-arrow">↗</span></button></div><div class="digital-note">Tidak perlu mengunggah ZIP atau file game ke CMS. Untuk file distribusi seperti APK/EXE, gunakan GitHub Releases atau halaman download resmi. Upload gambar cover dapat memakai Media Library yang sudah tersedia.</div></header><div class="digital-stats"><article class="digital-stat"><span>Total '+name+'</span><b id="digitalTotal">—</b><small>Item dalam katalog</small></article><article class="digital-stat"><span>Dipublikasikan</span><b id="digitalPublished">—</b><small>Sudah tampil di website</small></article><article class="digital-stat"><span>Repository GitHub</span><b id="digitalGithub">—</b><small>URL repository tersimpan</small></article><article class="digital-stat"><span>Affiliate</span><b id="digitalAffiliate">—</b><small>Memiliki tracking URL</small></article></div><div class="digital-toolbar"><div class="digital-filters"><button class="digital-filter active" data-digital-filter="">Semua</button><button class="digital-filter" data-digital-filter="published">Dipublikasikan</button><button class="digital-filter" data-digital-filter="draft">Draft</button><button class="digital-filter" data-digital-filter="affiliate">Affiliate</button><button class="digital-filter" data-digital-filter="own">GitHub</button><button class="digital-filter" data-digital-filter="external">Eksternal</button></div><input class="digital-search" id="digitalSearch" type="search" placeholder="Cari '+name.toLowerCase()+'..." value="'+escapeHTML(query)+'"></div><div class="digital-list-head"><b>DAFTAR '+(isGame?'GAME':'APLIKASI')+'</b><span id="digitalCount">Memuat katalog…</span></div><div class="digital-card-grid" id="digitalRows"><div class="digital-empty">Memuat katalog '+name.toLowerCase()+'…</div></div></section>';
+      $('[data-digital-create]').forEach(button=>button.addEventListener('click',()=>openDigitalEditor(type,{},button.dataset.digitalCreate)));
+      let all=[],activeFilter='';
+      const draw=()=>{
+        const q=$('#digitalSearch').value.trim().toLowerCase();
+        const rows=all.filter(item=>{
+          const mode=item.source_mode||(item.affiliate_url?'affiliate':item.github_repo_url?'own':'external');
+          const matchesText=[item.title,item.category,item.excerpt,item.developer_name].join(' ').toLowerCase().includes(q);
+          const matchesFilter=!activeFilter||(activeFilter==='published'||activeFilter==='draft'?item.status===activeFilter:mode===activeFilter);
+          return matchesText&&matchesFilter;
+        });
+        $('#digitalTotal').textContent=all.length.toLocaleString('id-ID');
+        $('#digitalPublished').textContent=all.filter(x=>x.status==='published').length.toLocaleString('id-ID');
+        $('#digitalGithub').textContent=all.filter(x=>!!x.github_repo_url).length.toLocaleString('id-ID');
+        $('#digitalAffiliate').textContent=all.filter(x=>!!x.affiliate_url).length.toLocaleString('id-ID');
+        $('#digitalCount').textContent=rows.length+' dari '+all.length+' item';
+        $('#digitalRows').innerHTML=rows.length?rows.map(item=>{
+          const mode=item.source_mode||(item.affiliate_url?'affiliate':item.github_repo_url?'own':'external');
+          const modeLabel=mode==='affiliate'?'AFFILIATE':mode==='own'?'GITHUB':'EKSTERNAL';
+          const statusLabel=item.status==='published'?'TAYANG':item.status==='archived'?'ARSIP':'DRAFT';
+          const image=item.image_url?'<img src="'+escapeHTML(item.image_url)+'" alt="'+escapeHTML(item.title||name)+'" loading="lazy">':'<div class="digital-card-placeholder">'+icon+'</div>';
+          const destination=item.deployment_url||item.target_url||'';
+          const links=(item.github_repo_url?'<a href="'+escapeHTML(item.github_repo_url)+'" target="_blank" rel="noopener noreferrer">Repository ↗</a>':'')+(destination?'<a href="'+escapeHTML(destination)+'" target="_blank" rel="noopener noreferrer">'+(mode==='affiliate'?'Link tujuan ↗':'Live URL ↗')+'</a>':'');
+          const commission=mode==='affiliate'&&item.commission_model?'<span class="digital-category">Komisi: '+escapeHTML(({cpi:'Instalasi (CPI)',cpa:'Aksi (CPA)',cps:'Penjualan (CPS)',cpc:'Klik (CPC)',engagement:'Aktivitas'}[item.commission_model]||item.commission_model))+'</span>':'';
+          return '<article class="digital-card"><div class="digital-card-visual">'+image+'<span class="digital-card-status '+escapeHTML(item.status||'draft')+'">'+statusLabel+'</span></div><div class="digital-card-main"><div class="digital-card-top"><span class="digital-source">'+modeLabel+'</span><span class="digital-category">'+escapeHTML(item.category||'Tanpa kategori')+'</span></div><h3>'+escapeHTML(item.title||'(Tanpa nama)')+'</h3><p>'+escapeHTML(item.excerpt||item.body||'Belum ada deskripsi.')+'</p><div class="digital-card-links">'+links+'</div>'+commission+'<div class="digital-card-actions">'+(item.status==='draft'?'<button class="approve" data-digital-approve="'+escapeHTML(item.id)+'">✓ Tampilkan</button>':'')+'<button data-digital-edit="'+escapeHTML(item.id)+'">Edit</button><button class="danger" data-digital-delete="'+escapeHTML(item.id)+'">Hapus</button></div></div></article>';
+        }).join(''):'<div class="digital-empty"><b>Belum ada '+name.toLowerCase()+' di katalog ini</b>Gunakan panel di bagian paling atas untuk menautkan GitHub, menambahkan link affiliate, atau mendaftarkan link eksternal.</div>';
+        $('[data-digital-edit]').forEach(button=>button.addEventListener('click',()=>{const item=all.find(x=>String(x.id)===button.dataset.digitalEdit);if(item)openDigitalEditor(type,item);}));
+        $('[data-digital-delete]').forEach(button=>button.addEventListener('click',async()=>{const item=all.find(x=>String(x.id)===button.dataset.digitalDelete);if(!item||!confirm('Hapus '+name.toLowerCase()+' "'+item.title+'"?'))return;try{await api('content/'+item.id,{method:'DELETE',body:'{}'});notify(name+' dihapus.');await renderDigitalCatalog(type);loadStats();}catch(error){notify(error.message,true);}}));
+        $('[data-digital-approve]').forEach(button=>button.addEventListener('click',async()=>{const item=all.find(x=>String(x.id)===button.dataset.digitalApprove);if(!item)return;if(!confirm('Tampilkan "'+item.title+'" di website VANNDIK?'))return;button.disabled=true;try{const result=await api('content/'+item.id+'/approve',{method:'POST',body:'{}'});notify(name+' berhasil dipublikasikan. '+(result.url||''));await renderDigitalCatalog(type);loadStats();}catch(error){notify(error.message,true);button.disabled=false;}}));
+      };
+      $('#digitalSearch').addEventListener('input',draw);
+      $('[data-digital-filter]').forEach(button=>button.addEventListener('click',()=>{activeFilter=button.dataset.digitalFilter;$('[data-digital-filter]').forEach(x=>x.classList.toggle('active',x===button));draw();}));
+      try{const data=await api('content?type='+type);all=data.items||[];draw();}catch(error){$('#digitalRows').innerHTML='<div class="digital-empty"><b>Katalog gagal dimuat</b>'+escapeHTML(error.message)+'</div>';}
+    }
+
     async function renderAffiliateProducts(query='') {
       const type='product';
       const statusLabels={draft:'Menunggu persetujuan',published:'Sudah tayang',scheduled:'Terjadwal',archived:'Diarsipkan'};
@@ -1086,6 +1180,7 @@ const pageTitle = 'VANNDIK CMS';
       catch(e){$('#affiliateRows').innerHTML='<div class="affiliate-empty"><b>Produk gagal dimuat</b><p>'+escapeHTML(e.message)+'</p><button class="action-btn secondary" id="affiliateRetry">Coba lagi</button></div>';$('#affiliateRetry').addEventListener('click',()=>renderAffiliateProducts(query));}
     }
     function openEditor(type,item={}) {
+      if(type==='game'||type==='app') return openDigitalEditor(type,item);
       const editing=!!item.id;
       const editorial=type==='article'||type==='news';
       const title=escapeHTML(item.title||''),slug=escapeHTML(item.slug||''),category=escapeHTML(item.category||''),excerpt=escapeHTML(item.excerpt||''),body=escapeHTML(item.body||''),image=escapeHTML(item.image_url||'');
