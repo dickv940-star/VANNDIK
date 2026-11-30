@@ -73,6 +73,7 @@ async function ensureProductAiTable(env) {
 async function ensureDigitalCatalogTable(env) {
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_catalog_meta (content_id TEXT PRIMARY KEY, source_mode TEXT NOT NULL DEFAULT 'external', repository_url TEXT NOT NULL DEFAULT '', deployment_url TEXT NOT NULL DEFAULT '', developer_name TEXT NOT NULL DEFAULT '', permission_status TEXT NOT NULL DEFAULT 'not_required', permission_url TEXT NOT NULL DEFAULT '', commission_model TEXT NOT NULL DEFAULT 'none', display_mode TEXT NOT NULL DEFAULT 'external', cta_label TEXT NOT NULL DEFAULT 'Mainkan', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_cms_digital_catalog_repository ON cms_digital_catalog_meta(repository_url) WHERE repository_url <> ''").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_ai_analysis (content_id TEXT PRIMARY KEY, analysis_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
 }
 function cleanDigitalMeta(data, item) {
   const sourceMode=['own','affiliate','external'].includes(data.source_mode)?data.source_mode:(item.affiliate_url?'affiliate':'external');
@@ -2330,6 +2331,8 @@ export async function onRequest({ request, env }) {
             deployment={...result,warning:''};
           }catch(error){deployment.warning=String(error.message||'Cloudflare Pages belum dapat dibuat.').slice(0,300);}
         }
+        const existingSlug=await env.CMS_DB.prepare('SELECT id FROM cms_content WHERE slug=? LIMIT 1').bind(generated.item.slug).first();
+        if(existingSlug)generated.item.slug=(generated.item.slug+'-'+research.info.full_name.split('/')[1].toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(-12)).slice(0,90);
         const id=uid(),targetUrl=deployment.deployment_url||'';
         const item={type,title:generated.item.title,slug:generated.item.slug,excerpt:generated.item.excerpt,body:generated.item.body,image_url:generated.item.image_url,category:generated.item.category,tags:JSON.stringify(generated.item.tags),status:'draft',affiliate_url:'',target_url:targetUrl,price:'',featured:0,sort_order:0,published_at:null};
         const seo=makeSeo({...item,...generated.seo,canonical_url:'https://vanndik.pages.dev/'+(type==='game'?'game':'aplikasi')+'/'+encodeURIComponent(item.slug)+'/',og_image:item.image_url});
@@ -2382,8 +2385,9 @@ export async function onRequest({ request, env }) {
       return json({stats,activity:activity.results||[]});
     }
     if (path === 'content' && method === 'GET') {
+      await ensureDigitalCatalogTable(env);
       const type=url.searchParams.get('type')||'', q='%'+(url.searchParams.get('q')||'')+'%';
-      const rows=await env.CMS_DB.prepare("SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image,s.seo_score,s.seo_checks,ai.status AS ai_status,ai.result_json AS ai_result_json,dm.source_mode,dm.repository_url AS github_repo_url,dm.deployment_url,dm.developer_name,dm.permission_status,dm.permission_url,dm.commission_model,dm.display_mode,dm.cta_label FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_product_ai_work ai ON ai.product_id=c.id LEFT JOIN cms_digital_catalog_meta dm ON dm.content_id=c.id WHERE (?='' OR c.type=?) AND (c.title LIKE ? OR c.category LIKE ?) ORDER BY c.featured DESC,c.sort_order ASC,c.updated_at DESC LIMIT 300").bind(type,type,q,q).all();
+      const rows=await env.CMS_DB.prepare("SELECT c.*,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image,s.seo_score,s.seo_checks,ai.status AS ai_status,ai.result_json AS ai_result_json,dm.source_mode,dm.repository_url AS github_repo_url,dm.deployment_url,dm.developer_name,dm.permission_status,dm.permission_url,dm.commission_model,dm.display_mode,dm.cta_label,da.analysis_json AS ai_analysis_json FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_product_ai_work ai ON ai.product_id=c.id LEFT JOIN cms_digital_catalog_meta dm ON dm.content_id=c.id LEFT JOIN cms_digital_ai_analysis da ON da.content_id=c.id WHERE (?='' OR c.type=?) AND (c.title LIKE ? OR c.category LIKE ?) ORDER BY c.featured DESC,c.sort_order ASC,c.updated_at DESC LIMIT 300").bind(type,type,q,q).all();
       return json({items:rows.results||[]});
     }
     if (path === 'content' && method === 'POST') {
