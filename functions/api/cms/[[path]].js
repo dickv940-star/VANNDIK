@@ -794,7 +794,7 @@ function aiRoomDependencySummary(item) {
   const parts=['['+(AI_ROOM_AGENTS[item.agent_id]?.name||item.agent_id)+'] '+String(summary).slice(0,3000)];
   if(parsed.draft)parts.push('DRAFT CMS: '+JSON.stringify(parsed.draft));
   if(parsed.media_asset)parts.push('ASET MEDIA TERVERIFIKASI: '+JSON.stringify(parsed.media_asset));
-  if(parsed.research?.sources)parts.push('SUMBER RISET TERBACA: '+JSON.stringify(parsed.research.sources.filter(source=>source.read).map(source=>({title:source.title,url:source.url,read:source.read}))));
+  if(parsed.research?.sources)parts.push('SUMBER RISET TERBACA: '+JSON.stringify(parsed.research.sources.filter(source=>source.read).map(source=>({title:source.title,url:source.url,source:source.source,published_at:source.published_at,read:source.read,excerpt:String(source.page_excerpt||'').slice(0,1400)}))));
   if(parsed.qa_status)parts.push('HASIL QA: '+parsed.qa_status);
   return parts.join('\n');
 }
@@ -913,7 +913,9 @@ async function reconcileAiRoomWaitingParents(env) {
       const researcherSummary=parseAiRoomJobSummary(researcher?.result_data);
       const readSources=[...(researcherSummary.research?.sources||[]),...(researcherSummary.research?.google_news?.sources||[]),...(researcherSummary.research?.football_publisher_feeds?.sources||[])].filter(source=>source.read&&/^https:\/\//i.test(String(source.url||'')));
       const readHosts=[...new Set(readSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
-      const sourceIncluded=!!draft&&readSources.some(source=>String(draft.body||'').includes(source.url));
+      const citedSources=!!draft?readSources.filter(source=>String(draft.body||'').includes(source.url)):[];
+      const citedHosts=[...new Set(citedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
+      const sourceIncluded=citedHosts.length>=2;
       const footballContent=/\b(?:football|soccer|sepak bola)\b/i.test(parent.message);
       const bilingualDraft=!!draft&&/EDISI INDONESIA/i.test(String(draft.body||''))&&/ENGLISH EDITION/i.test(String(draft.body||''));
       const explicitType=explicitAiRoomContentType(parent.message);
@@ -1548,9 +1550,22 @@ export async function onRequest({ request, env }) {
             result=await callAiRoomProvider(env,conversation,job.agent_id,memory,executionMessage,cmsContext);
             if(job.agent_id==='researcher'){
               const sourcePool=[...(result.research?.sources||[]),...(result.research?.google_news?.sources||[]),...(result.research?.football_publisher_feeds?.sources||[])];
-              const verifiedSources=sourcePool.filter(source=>source?.read===true&&/^https:\/\//i.test(String(source.url||'')));
-              const uniqueHosts=[...new Set(verifiedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
-              if(uniqueHosts.length<2) throw new Error('Riset ditahan: kurang dari dua sumber eksternal independen yang benar-benar berhasil dibaca. Tidak boleh membuat klaim trending atau draft; sistem akan mencoba kembali.');
+              const verifiedSources=sourcePool.filter(source=>source?.read===true&&/^https:\/\//i.test(String(source.url||''))&&String(source.page_excerpt||'').trim().length>120);
+              const sourceHosts=source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}};
+              const citedSources=verifiedSources.filter(source=>String(result.answer||'').includes(source.url));
+              const uniqueHosts=[...new Set(citedSources.map(sourceHosts).filter(Boolean))];
+              if(uniqueHosts.length<2) throw new Error('Riset ditahan: laporan Researcher wajib mencantumkan minimal dua URL tepat dari dua domain independen yang benar-benar dibaca. Tidak boleh membuat klaim tren atau draft tanpa bukti.');
+            }
+            if(job.agent_id==='writer'&&isAiRoomContentCreationRequest(job.message)&&result.action?.type==='create_content'){
+              const researcherDep=dependencyRows.find(item=>item.agent_id==='researcher');
+              const research=parseAiRoomJobSummary(researcherDep?.result_data).research||{};
+              const sources=[...(research.sources||[]),...(research.google_news?.sources||[]),...(research.football_publisher_feeds?.sources||[])].filter(source=>source?.read===true&&/^https:\/\//i.test(String(source.url||'')));
+              const draftBody=String(result.action.content?.body||'');
+              const cited=sources.filter(source=>draftBody.includes(source.url));
+              const citedHosts=[...new Set(cited.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,'');}catch{return '';}}).filter(Boolean))];
+              const footballContent=/\b(?:football|soccer|sepak bola)\b/i.test(job.message);
+              if(citedHosts.length<2||/https:\/\/[^\s)]+\.\.\./i.test(draftBody)) throw new Error('Draft ditahan: penulis wajib mencantumkan minimal dua URL sumber tepat dari dua domain independen; URL contoh/ellipsis dilarang.');
+              if(footballContent&&(!/EDISI INDONESIA/i.test(draftBody)||!/ENGLISH EDITION/i.test(draftBody))) throw new Error('Draft ditahan: edisi Indonesia dan English Edition wajib sama-sama lengkap.');
             }
           }
           let answer=result.answer, actionResult=null, delegationResult=null;
