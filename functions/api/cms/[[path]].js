@@ -1428,7 +1428,8 @@ async function callPublishingEnhancer(env, item) {
         if(cloudflareCooldownUntil)throw new Error('kuota harian Cloudflare AI habis; coba lagi setelah '+cloudflareCooldownUntil);
         if(!env.AI||typeof env.AI.run!=='function'||model!=='@cf/google/gemma-4-26b-a4b-it')throw new Error('belum tersedia atau tidak dikonfigurasi');
         const output=await env.AI.run(model,{messages:[{role:'system',content:system},...input],max_tokens:3000,temperature:0.2,chat_template_kwargs:{enable_thinking:false}});
-        const raw=String(output?.response||output?.choices?.[0]?.message?.content||output?.result?.response||'').trim();
+        const candidate=output?.response??output?.output_text??output?.choices?.[0]?.message?.content??output?.result?.response??output?.content??output?.output??output?.generated_text??'';
+        const raw=(typeof candidate==='string'?candidate:JSON.stringify(candidate||'')).trim();
         if(!raw)throw new Error('respons kosong');
         result={raw,model,provider};
       }else{
