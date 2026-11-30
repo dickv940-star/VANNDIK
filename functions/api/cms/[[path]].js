@@ -1318,9 +1318,18 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
   const system=buildAiRoomSystem(requestedAgentId,memory,{...task,message:latestUserMessage},chatMode==='casual'?{}:enrichedContext,chatMode);
   const input=aiRoomConversation(messages);
   const attempts=[];
+  // Cloudflare Workers AI has a finite daily free allocation. Remember an explicit
+  // quota-exhaustion response globally so every queued job does not hammer the same
+  // exhausted provider for the rest of the day.
+  let cloudflareCooldownUntil='';
+  try {
+    const cooldownRow=await env.CMS_DB.prepare('SELECT memory_value FROM cms_ai_memory WHERE memory_key=?').bind('provider_cooldown:cloudflare_ai').first();
+    const cooldownState=JSON.parse(cooldownRow?.memory_value||'{}');
+    if(cooldownState.until && Date.parse(cooldownState.until)>Date.now()) cloudflareCooldownUntil=cooldownState.until;
+  } catch {}
   const providers=[
     {id:'gemini',ready:!!env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true',run:()=>callGemini(env,system,input,modelForProvider(env,'gemini',task,requestedAgentId))},
-    {id:'cloudflare_ai',ready:!!env.AI&&typeof env.AI.run==='function'&&modelForProvider(env,'cloudflare_ai',task,requestedAgentId)==='@cf/google/gemma-4-26b-a4b-it',run:async()=>{
+    {id:'cloudflare_ai',ready:!cloudflareCooldownUntil&&!!env.AI&&typeof env.AI.run==='function'&&modelForProvider(env,'cloudflare_ai',task,requestedAgentId)==='@cf/google/gemma-4-26b-a4b-it',run:async()=>{
       const model=modelForProvider(env,'cloudflare_ai',task,requestedAgentId);
       // Keep the final-answer channel enabled for both chat and work.
       // Gemma 4 can spend the entire completion budget on reasoning_content
@@ -1386,17 +1395,22 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
     : ['cloudflare_ai','gemini','groq','gemma_hosted','openrouter_free'];
   for(const providerId of order){
     const provider=providerMap.get(providerId);
-    if(!provider.ready){attempts.push({provider:provider.id,status:'skipped',reason:'not_configured_as_free'});continue;}
+    if(!provider.ready){attempts.push({provider:provider.id,status:'skipped',reason:provider.id==='cloudflare_ai'&&cloudflareCooldownUntil?'kuota harian Cloudflare AI habis; coba lagi setelah '+cloudflareCooldownUntil:'belum dikonfigurasi sebagai provider gratis'});continue;}
     try{
       const result=await provider.run();
       const parsed=parseAiRoomReply(result.raw,requestedAgentId);
       return {...parsed,model:result.model,provider:result.provider,attempts,task,research:enrichedContext.web_research||null};
     }catch(error){
       const detail=String(error?.message||'provider error').slice(0,260);
+      if(provider.id==='cloudflare_ai' && /4006|daily free allocation|10,000 neurons|free allocation/i.test(detail)) {
+        cloudflareCooldownUntil=new Date(Date.now()+24*60*60*1000).toISOString();
+        await env.CMS_DB.prepare("INSERT INTO cms_ai_memory(memory_key,memory_value,updated_by,updated_at) VALUES(?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(memory_key) DO UPDATE SET memory_value=excluded.memory_value,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP")
+          .bind('provider_cooldown:cloudflare_ai',JSON.stringify({until:cloudflareCooldownUntil,reason:'daily_free_allocation_exhausted'}),'system').run();
+      }
       attempts.push({provider:provider.id,status:'failed',reason:detail});
     }
   }
-  const summary=attempts.map(x=>x.provider+': '+(x.status==='skipped'?'belum dikonfigurasi':x.reason)).join(' | ');
+  const summary=attempts.map(x=>x.provider+': '+x.reason).join(' | ');
   throw new Error('Tidak ada provider AI gratis yang berhasil. Pekerjaan perlu dicoba kembali. '+summary);
 }
 export async function onRequest({ request, env }) {
@@ -1637,9 +1651,10 @@ export async function onRequest({ request, env }) {
           results.push({id:job.id,status:finalStatus,provider:result.provider,model:result.model});
         }catch(error){
           const attempts=Number(job.attempts||0)+1;
-          const status=attempts>=8?'paused':'queued';
-          const delay=Math.min(360,5*Math.pow(2,Math.min(attempts-1,6)));
           const errorText=String(error?.message||'Provider unavailable').slice(0,1000);
+          const quotaExhausted=/4006|daily free allocation|10,000 neurons|kuota harian Cloudflare AI habis/i.test(errorText);
+          const status=!quotaExhausted&&attempts>=8?'paused':'queued';
+          const delay=quotaExhausted?1440:Math.min(360,5*Math.pow(2,Math.min(attempts-1,6)));
           const stage=status==='paused'?'Dihentikan setelah batas retry':'Menunggu kuota/provider gratis';
           await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status=?,stage=?,progress=0,attempts=?,next_retry_at=datetime('now',?),last_error=?,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,stage,attempts,'+'+delay+' minutes',errorText,job.id).run();
           await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),job.admin_id,job.id,job.agent_id,'blocked',stage,status,errorText).run();
@@ -1868,7 +1883,10 @@ export async function onRequest({ request, env }) {
           env.CMS_DB.prepare("INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider) VALUES(?,?,?,?,?,?)").bind(userId,admin.id,'user',agentId,message,''),
           env.CMS_DB.prepare("INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider) VALUES(?,?,?,?,?,?)").bind(statusId,admin.id,'system',agentId,'Pesan Anda sudah diterima dan disimpan di antrean cloud. Saat ini seluruh provider AI yang dikonfigurasi belum berhasil menjawab. VANNDIK akan mencoba kembali otomatis; belum ada jawaban agen yang dibuat. Detail teknis: '+detail.slice(0,500),'queue')
         ]);
-        await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='queued',stage='Menunggu kuota/provider gratis',progress=0,next_retry_at=datetime('now','+5 minutes'),last_error=?,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(detail.slice(0,1000),jobId).run();
+        const quotaExhausted=/4006|daily free allocation|10,000 neurons|kuota harian Cloudflare AI habis/i.test(detail);
+        const retryMinutes=quotaExhausted?1440:5;
+        const retryStage=quotaExhausted?'Menunggu reset kuota gratis':'Menunggu kuota/provider gratis';
+        await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='queued',stage=?,progress=0,next_retry_at=datetime('now',?),last_error=?,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(retryStage,'+'+retryMinutes+' minutes',detail.slice(0,1000),jobId).run();
         await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'blocked','Menunggu kuota/provider gratis','queued',detail.slice(0,1000)).run();
         await audit(env,admin,'ai.room.queued','ai-room',jobId,{reason:detail.slice(0,500)});
         return json({ok:true,queued:true,jobId,message:'Semua provider AI sedang tidak tersedia. Pesan disimpan di antrean cloud dan akan dicoba kembali otomatis.',reason:detail.slice(0,500)},202);
