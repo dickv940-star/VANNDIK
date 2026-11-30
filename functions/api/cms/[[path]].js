@@ -1281,9 +1281,13 @@ function aiRoomConversation(messages) {
 async function callGemini(env, system, input, selectedModel) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') throw new Error('Gemini tidak dikonfigurasi sebagai provider gratis.');
   const configured=String(selectedModel || env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
-  const fallback=String(env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash').trim();
-  const models=[configured,...(configured!==fallback?[fallback]:[])];
-  let lastError=null;
+  const fallbackModels=[
+    String(env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash').trim(),
+    String(env.GEMINI_SECONDARY_MODEL || 'gemini-3.5-flash-lite').trim(),
+    String(env.GEMINI_TERTIARY_MODEL || 'gemini-3.1-flash-lite').trim()
+  ];
+  const models=[...new Set([configured,...fallbackModels].filter(Boolean))];
+  const errors=[];
   for(const model of models){
     const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(env.GEMINI_API_KEY),{
       method:'POST',headers:{'content-type':'application/json'},
@@ -1292,16 +1296,16 @@ async function callGemini(env, system, input, selectedModel) {
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
       const detail=String(data.error?.message||'provider tidak tersedia');
-      lastError=new Error('Gemini '+response.status+' ('+model+'): '+detail.slice(0,220));
-      // An unavailable legacy model should not block a request when the fallback model is configured.
-      if(response.status===404 && model!==fallback) continue;
-      throw lastError;
+      errors.push(model+' HTTP '+response.status+': '+detail.slice(0,180));
+      // Move across free Gemini models when a model is unavailable, quota-limited, or overloaded.
+      if([404,429,500,502,503,504].includes(response.status)) continue;
+      throw new Error('Gemini '+response.status+' ('+model+'): '+detail.slice(0,220));
     }
     const raw=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
-    if(!raw) throw new Error('Gemini tidak mengembalikan jawaban ('+model+').');
+    if(!raw){errors.push(model+': respons kosong');continue;}
     return {raw,model,provider:'gemini'};
   }
-  throw lastError||new Error('Tidak ada model Gemini yang tersedia.');
+  throw new Error('Semua model Gemini gratis gagal: '+errors.join(' | ').slice(0,700));
 }
 async function callOpenAiCompatible(env, {provider,baseUrl,key,model,system,input}) {
   const response=await fetch(baseUrl.replace(/\/$/,'')+'/chat/completions',{
