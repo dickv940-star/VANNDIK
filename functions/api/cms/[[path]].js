@@ -1344,7 +1344,7 @@ async function callAiRoomProvider(env, messages, requestedAgentId, memory, taskM
         result?.result?.response ??
         // Prefer the complete structured envelope over a generic content field:
         // some adapters include both metadata/content and sibling action/tasks.
-        ((result && typeof result==='object' && (result.action!==undefined || Array.isArray(result.tasks))) ? result : '') ??
+        ((result && typeof result==='object' && (result.action!==undefined || Array.isArray(result.tasks))) ? result : undefined) ??
         result?.content ??
         result?.output ??
         result?.generated_text ??
