@@ -2176,7 +2176,8 @@ export async function onRequest({ request, env }) {
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
       const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
-      if(!item.title||plainBody.length<100)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal 100 karakter.'},409);
+      const minimumBodyLength=['news','article'].includes(item.type)?100:30;
+      if(!item.title||plainBody.length<minimumBodyLength)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal '+minimumBodyLength+' karakter.'},409);
       if(item.type==='product'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum persetujuan.'},409);
       const publishedAt=new Date().toISOString();
       const result=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,id).run();
