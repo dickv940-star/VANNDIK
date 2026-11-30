@@ -1451,6 +1451,7 @@ export async function onRequest({ request, env }) {
       }
       await env.CMS_DB.prepare("INSERT INTO cms_ai_scheduler_runs(id,endpoint,status,detail) VALUES(?,'jobs/process','started',?)").bind(schedulerRunId,JSON.stringify({cron:true})).run();
       await ensureAiRoomTables(env);
+      await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='schema_ready',detail=? WHERE id=?").bind(JSON.stringify({stage:'ensureAiRoomTables complete'}),schedulerRunId).run();
       const dueContent=await env.CMS_DB.prepare("SELECT id,type,title,slug FROM cms_content WHERE status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=datetime('now') ORDER BY published_at LIMIT 50").all();
       const scheduledPublished=[];
       for(const item of (dueContent.results||[])) {
@@ -1461,8 +1462,11 @@ export async function onRequest({ request, env }) {
         }
       }
       await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='queued',stage='Memulihkan proses yang terputus',progress=0,next_retry_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE status='processing' AND heartbeat_at < datetime('now','-10 minutes')").run();
+      await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='before_reconcile',detail=? WHERE id=?").bind(JSON.stringify({stage:'before_reconcile'}),schedulerRunId).run();
       const reconciledParents=await reconcileAiRoomWaitingParents(env);
+      await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='after_reconcile',detail=? WHERE id=?").bind(JSON.stringify({reconciledParents:reconciledParents.length}),schedulerRunId).run();
       const due=await env.CMS_DB.prepare("SELECT * FROM cms_ai_room_jobs WHERE status='queued' AND next_retry_at<=CURRENT_TIMESTAMP ORDER BY CASE WHEN id LIKE 'delegate-%' THEN 0 WHEN message LIKE '[TARGET HARIAN %' THEN 2 ELSE 1 END,next_retry_at,created_at LIMIT 30").all();
+      await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='due_loaded',detail=? WHERE id=?").bind(JSON.stringify({dueCount:(due.results||[]).length}),schedulerRunId).run();
       const results=[];let processedJobs=0;
       for(const job of (due.results||[])){
         if(processedJobs>=2)break;
@@ -2005,6 +2009,10 @@ export async function onRequest({ request, env }) {
     return json({error:'Endpoint tidak ditemukan.'},404);
   } catch (error) {
     console.error('VANNDIK CMS API',error);
+    try {
+      const activeRun=await env.CMS_DB.prepare("SELECT id FROM cms_ai_scheduler_runs WHERE endpoint='jobs/process' AND status IN ('started','schema_ready','before_reconcile','after_reconcile','due_loaded') ORDER BY created_at DESC LIMIT 1").first();
+      if(activeRun)await env.CMS_DB.prepare("UPDATE cms_ai_scheduler_runs SET status='failed',detail=? WHERE id=?").bind(String(error?.stack||error?.message||'Unknown scheduler error').slice(0,10000),activeRun.id).run();
+    } catch {}
     return json({error:error?.message||'Terjadi kesalahan server.'},500);
   }
 }
