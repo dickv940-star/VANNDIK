@@ -1879,7 +1879,7 @@ export async function onRequest({ request, env }) {
         } else {
         // A direct publish instruction from the authenticated Director is the approval.
         // Execute deterministically against D1 instead of asking the language model to mutate CMS state.
-        const moveResult=chatMode==='work'?await moveAiRoomContentType(env,admin,message):null;
+        const moveResult=null; // Chat is read-only; content changes happen in the CMS editor.
         const publishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\s+(?:ke\s+)?tayang)/i.test(message);
         // Publishing Assistant never publishes from chat; approval must happen in the CMS review UI.
         const publishResult=null;
