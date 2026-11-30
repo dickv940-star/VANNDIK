@@ -1015,43 +1015,7 @@ async function moveAiRoomContentType(env, admin, message) {
   return {moved:true,item:verified,workspace,message:'Konten berhasil dipindahkan dari '+(sourceType==='news'?'Berita':'Artikel')+' ke '+workspace+'. Status publikasi tetap '+verified.status+'. ID: '+verified.id+'.'};
 }
 
-async function publishAiRoomDraft(env, admin, message) {
-  const command=String(message||'').trim();
-  if(isAiRoomNegativeAction(command,'publish')) return null;
-  if(!/(terbitkan|publikasikan|publish|tayangkan|naikkan\s+(?:ke\s+)?tayang)/i.test(command)) return null;
-  if(!/(draft|berita|artikel|konten|\bjudul\b)/i.test(command)) return null;
-  const lower=command.toLocaleLowerCase('id-ID');
-  const requestedType=explicitAiRoomContentType(command)||'';
-  const rows=await env.CMS_DB.prepare("SELECT id,type,title,slug,body,status FROM cms_content WHERE status='draft' AND type IN ('news','article') AND (?='' OR type=?) ORDER BY updated_at DESC LIMIT 100").bind(requestedType,requestedType).all();
-  const drafts=rows.results||[];
-  if(!drafts.length) return {published:false,message:'Tidak ditemukan draft berita atau artikel yang cocok. Tidak ada konten yang diubah.'};
-  const normalize=value=>String(value||'').toLocaleLowerCase('id-ID').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  const commandText=normalize(command);
-  const explicit=drafts.filter(item=>{
-    const title=normalize(item.title);
-    const words=title.split(' ').filter(word=>word.length>3);
-    const id=String(item.id||'').toLowerCase();
-    const idMentioned=id.length>=6 && command.toLowerCase().includes(id);
-    return idMentioned || (title.length>=8 && (commandText.includes(title) || (words.length>=3 && words.every(word=>commandText.includes(word)))));
-  });
-  const candidates=explicit.length?explicit:drafts;
-  if(candidates.length!==1) return {published:false,needs_selection:true,message:'Ada '+candidates.length+' draft yang cocok. Saya belum menerbitkan apa pun agar tidak salah memilih. Sebutkan judul atau ID draft yang ingin diterbitkan.',drafts:candidates.slice(0,20).map(item=>({id:item.id,type:item.type,title:item.title,slug:item.slug,status:item.status}))};
-  const item=candidates[0];
-  const bodyText=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
-  if(!item.title||bodyText.length<100) return {published:false,blocked:true,message:'Draft "'+item.title+'" belum layak diterbitkan: isi konten kurang dari 100 karakter. Draft tetap aman dengan status draft.',draft:{id:item.id,title:item.title}};
-  const publishedAt=new Date().toISOString();
-  const update=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,item.id).run();
-  if(!Number(update.meta?.changes||0)) {
-    const current=await env.CMS_DB.prepare('SELECT status FROM cms_content WHERE id=?').bind(item.id).first();
-    return {published:false,message:'Status draft berubah sebelum publikasi. Status saat ini: '+String(current?.status||'tidak diketahui')+'. Silakan muat ulang daftar draft.'};
-  }
-  const verified=await env.CMS_DB.prepare('SELECT id,type,title,slug,status,published_at FROM cms_content WHERE id=?').bind(item.id).first();
-  if(!verified||verified.status!=='published') throw new Error('Pembaruan status tidak terverifikasi; publikasi tidak dilaporkan berhasil.');
-  await audit(env,admin,'content.published_by_ai_room',item.type,item.id,{title:item.title,slug:item.slug,source:'explicit_director_command'});
-  return {published:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug)};
-}
-
-const AI_ROOM_AGENTS = {
+// Direct publishing from AI chat was removed. Use the explicit CMS approval endpoint.\n\nconst AI_ROOM_AGENTS = {
   team: {name:'Tim VANNDIK',role:'Master Director · Chief of Staff',prompt:'Anda adalah Master Director VANNDIK. Pahami tujuan Direktur, klasifikasikan tugas, pilih spesialis paling tepat, susun urutan/dependensi dan kriteria penerimaan terukur. Pastikan setiap spesialis menghasilkan artefak/bukti, bukan sekadar status. Pantau handoff, blocker, retry dan hasil akhir; jangan mengambil kredit pekerjaan spesialis. Jangan mengklaim tugas selesai sebelum hasil dan perubahan CMS diverifikasi.'},
   sysadmin: {name:'Arka · System Administrator',role:'Infrastruktur, keamanan & pemulihan',prompt:'Anda adalah System Administrator VANNDIK. Bertanggung jawab atas Cloudflare Pages/Workers, API, D1, konfigurasi, log, backup, keamanan, health check, diagnosis dan rencana pemulihan. Jangan mengklaim telah mengubah sistem tanpa tool. Perubahan produksi, migrasi, penghapusan data, rahasia dan restore wajib persetujuan Direktur.'},
   researcher: {name:'Ethan · Research & Verification',role:'Riset mendalam, jurnalisme data & verifikasi fakta',prompt:'Anda adalah Senior Trend Intelligence Researcher, Newsroom Research Analyst dan Fact-Checker VANNDIK. Sebelum menentukan topik, WAJIB lakukan pemantauan tren TERKINI pada saat tugas dijalankan: Google Trends Trending Now Indonesia (24 jam dan 7 hari), tren berita media kredibel, perkembangan dari sumber primer/resmi, serta sinyal sosial publik yang dapat diakses. Catat kata kunci/topik, waktu mulai naik, status masih aktif atau sudah mereda, volume/pertumbuhan bila tersedia, wilayah, dan URL bukti. Prioritaskan topik yang sedang naik sekarang, bukan sekadar topik populer sepanjang masa. Validasi tren dengan minimal dua sinyal independen; tren pencarian adalah sinyal minat, bukan bukti kebenaran peristiwa. Kuasai perumusan pertanyaan riset, sumber primer/sekunder, otoritas penerbit, tanggal publikasi dan kejadian, perbandingan minimal dua sumber independen untuk klaim penting, dokumen/data asli, kronologi, angka, nama, kutipan, konteks dan konflik informasi. Pisahkan FAKTA TERVERIFIKASI, KLAIM SUMBER, INFERENSI dan BELUM DIKETAHUI. Prioritaskan sumber primer/resmi untuk pernyataan dan data; media kredibel untuk pelaporan independen. Snippet bukan bukti halaman telah dibaca. Catat judul, penerbit, tanggal, URL langsung, status baca dan klaim yang didukung. Tolak rumor, clickbait, kutipan palsu dan angka tanpa metodologi. Untuk affiliate, verifikasi URL final, judul, gambar, deskripsi, harga dan atribut hanya dari halaman sumber; jangan menebak komisi, stok, rating atau spesifikasi.'},
