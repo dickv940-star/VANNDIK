@@ -224,6 +224,7 @@ export async function onRequest({ request, env }) {
     if (cronAuthorized && path !== 'report') return json({ error: 'Token terjadwal hanya boleh mengakses endpoint laporan.' }, 403);
     const admin = cronAuthorized ? { id: 'scheduled-google-sync', email: 'scheduled@vanndik.internal', role: 'system' } : await adminFor(request, env);
     if (!admin) return json({ error: 'Silakan login sebagai admin VANNDIK.' }, 401);
+    const aiAuthorized = cronAuthorized || url.searchParams.get('includeAi') === '1';
 
     if (path === 'connect' && method === 'GET') {
       if (!clientId(env) || !clientSecret(env) || !tokenKey(env))
@@ -428,7 +429,7 @@ export async function onRequest({ request, env }) {
       } catch (e) {
         result.warnings.push('YouTube Analytics: ' + e.message);
       }
-      if (cronAuthorized && config.search_console_site) {
+      if (aiAuthorized && config.search_console_site) {
         try {
           result.indexing = await inspectPublishedUrls(env, token, config.search_console_site, 20);
           if (result.indexing.warnings?.length) result.warnings.push(...result.indexing.warnings.slice(0, 5));
@@ -440,7 +441,7 @@ export async function onRequest({ request, env }) {
           result.indexing = { checked: 0, due: 0, totals: summary.results || [], items: items.results || [] };
         } catch (e) { result.warnings.push('Status indeks tersimpan: ' + e.message); }
       }
-      if (cronAuthorized) {
+      if (aiAuthorized) {
         try {
           const content = await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.published_at,s.canonical_url FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.status='published' ORDER BY COALESCE(c.published_at,c.updated_at) DESC LIMIT 30").all();
           const contentRows = (content.results || []).map(row => ({
@@ -467,7 +468,7 @@ export async function onRequest({ request, env }) {
         VALUES('latest',?,?,?) ON CONFLICT(id) DO UPDATE SET
         period_days=excluded.period_days,report_json=excluded.report_json,synced_at=excluded.synced_at`)
         .bind(days, JSON.stringify(result), syncedAt).run();
-      if (cronAuthorized) {
+      if (aiAuthorized) {
         await env.CMS_DB.prepare("INSERT INTO cms_google_growth_report_history(id,period_days,report_json,synced_at) VALUES(?,?,?,?)")
           .bind(uid(), days, JSON.stringify(result), syncedAt).run();
         await env.CMS_DB.prepare("DELETE FROM cms_google_growth_report_history WHERE id NOT IN (SELECT id FROM cms_google_growth_report_history ORDER BY synced_at DESC LIMIT 90)").run();
