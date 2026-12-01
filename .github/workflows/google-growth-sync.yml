@@ -36,4 +36,4 @@ jobs:
             -H "Accept: application/json" \
             "https://vanndik.pages.dev/api/cms/google-growth/report?days=30" \
             --output google-growth-report.json
-          node -e "const r=require('./google-growth-report.json'); console.log(JSON.stringify({syncMode:r.syncMode,syncedAt:r.syncedAt,searchConsole:!!r.searchConsole,analytics:!!r.analytics,warnings:r.warnings||[]},null,2)); if(!r.searchConsole || !r.analytics) process.exit(1)"
+          node -e "const r=require('./google-growth-report.json'); console.log(JSON.stringify({syncMode:r.syncMode,syncedAt:r.syncedAt,searchConsole:!!r.searchConsole,analytics:!!r.analytics,indexing:r.indexing?{checked:r.indexing.checked,totals:r.indexing.totals}:null,aiInsights:!!r.aiInsights,aiGeneratedAt:r.aiInsights?.generatedAt,warnings:r.warnings||[]},null,2)); if(!r.searchConsole || !r.analytics || !r.indexing || !r.aiInsights) process.exit(1)"
