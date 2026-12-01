@@ -218,6 +218,7 @@ export async function onRequest({ request, env }) {
       return Response.redirect(new URL('/admin/monetization/?google_connected=1', url.origin).toString(), 302);
     }
 
+    // Reuse the shared Cloudflare AI scheduler secret; both Pages and the scheduler Worker are provisioned together.
     const cronSecret = env.GOOGLE_GROWTH_CRON_TOKEN || env.AI_JOBS_CRON_TOKEN || '';
     const cronAuthorized = !!cronSecret && request.headers.get('authorization') === 'Bearer ' + cronSecret;
     if (cronAuthorized && path !== 'report') return json({ error: 'Token terjadwal hanya boleh mengakses endpoint laporan.' }, 403);
