@@ -325,14 +325,20 @@ async function requestJson(path){
  return data;
 }
 function showLoadError(id,message){const root=$(id);if(root)root.innerHTML='<div class="google-error">'+safe(message)+'</div>'}
-async function load(){
+async function loadGoogleReport(days,force){
+ if(!force&&String(days)==='30'){
+  try{const snapshot=await requestJson('/api/cms/google-growth/snapshot');if(snapshot.available&&Number(snapshot.periodDays)===30)return {...snapshot.report,syncedAt:snapshot.syncedAt};}catch{}
+ }
+ return requestJson('/api/cms/google-growth/report?days='+days);
+}
+async function load(forceGoogle=false){
  const days=$('range').value,states=[];
  $('status').textContent='Memuat sumber data…';$('status').className='muted';
  const jobs=await Promise.allSettled([
   requestJson('/api/cms/growth/stats?days='+days),
   requestJson('/api/cms/growth/events'),
   requestJson('/api/cms/growth/social?days='+days),
-  requestJson('/api/cms/google-growth/report?days='+days)
+  loadGoogleReport(days,forceGoogle)
  ]);
  const [affiliateResult,eventsResult,socialResult,googleResult]=jobs;
  if(affiliateResult.status==='fulfilled'){
@@ -371,5 +377,5 @@ async function load(){
  }
  renderSelectedCharts();
  $('status').textContent='Pembaruan '+new Date().toLocaleTimeString('id-ID')+' · '+states.join(' · ');
-}$('refresh').addEventListener('click',load);$('range').addEventListener('change',load);load();
+}$('refresh').addEventListener('click',()=>load(true));$('range').addEventListener('change',()=>load(true));load();
 </script></body></html>
