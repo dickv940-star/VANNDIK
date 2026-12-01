@@ -1436,15 +1436,16 @@ const pageTitle = 'VANNDIK CMS';
         while(bodyStart<lines.length&&!lines[bodyStart].trim())bodyStart++;
         if(bodyStart<lines.length&&/^\*\*.+\*\*$/.test(lines[bodyStart].trim())){excerpt=cleanValue(lines[bodyStart].trim());bodyStart++;}
         else if(bodyStart<lines.length&&!/^#{1,6}\s/.test(lines[bodyStart].trim())&&lines[bodyStart].trim().length<500){excerpt=cleanValue(lines[bodyStart].trim());bodyStart++;}
-        let metadataStart=lines.length;
+        let metadataMode=false;
         const bodyLines=[];
         for(let i=bodyStart;i<lines.length;i++){
           const line=lines[i],trim=line.trim();
-          if(/^#{1,3}\s*(pengaturan seo|seo metadata|seo settings|metadata seo)\s*$/i.test(trim)){metadataStart=Math.min(metadataStart,i);break;}
+          if(/^#{1,3}\s*(pengaturan seo|seo metadata|seo settings|metadata seo)\b.*$/i.test(trim)){metadataMode=true;continue;}
           let matched=false;
-          let m=trim.match(/^\|?\s*(SEO Title|Judul SEO|URL Slug|Slug|Meta Description|Deskripsi Meta|Focus Keyword|Kata Kunci Utama|Additional Keywords|SEO Keywords|Keywords|Category|Kategori|Tags|Tag|Image URL|Cover Image URL|Cover URL|Photo URL|URL Foto|Foto Cover|Photo Credit|Image Credit|Kredit Foto|Photo License|Image License|Lisensi Foto)\s*\|?\s*:?\s*(.*?)\s*\|?$/i);
+          const normalized=trim.replace(/^\*\*/,'').replace(/\*\*:/,':').replace(/\*\*$/,'');
+          let m=normalized.match(/^\|?\s*(SEO Title|Judul SEO|URL Slug|Slug|Meta Description|Deskripsi Meta|Focus Keyword|Kata Kunci Utama|Additional Keywords|SEO Keywords|Keywords|Category|Kategori|Tags|Tag|Image URL|Cover Image URL|Cover URL|Photo URL|URL Foto|Foto Cover|Photo Credit|Image Credit|Kredit Foto|Photo License|Image License|Lisensi Foto)\s*\|?\s*:?\s*(.*?)\s*\|?$/i);
           if(m){const key=metadataLabels[m[1].toLowerCase()];if(key&&m[2])meta[key]=cleanValue(m[2]);matched=true;}
-          if(!matched)bodyLines.push(line);
+          if(!matched&&!metadataMode)bodyLines.push(line);
         }
         let body=bodyLines.join('\n').trim();
         if(!body||body.length<100)throw new Error('Isi berita belum terbaca atau kurang dari 100 karakter.');
