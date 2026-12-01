@@ -23,7 +23,7 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
   </style>
   <script is:inline>
     (async()=>{
-      const params=new URLSearchParams(location.search),slug=params.get('slug');
+      const params=new URLSearchParams(location.search);let slug=(params.get('slug')||params.get('id')||params.get('content_id')||'').trim();if(!slug){const parts=location.pathname.split('/').filter(Boolean);const last=parts[parts.length-1]||'';if(last&&last.toLowerCase()!=='konten'&&last.toLowerCase()!=='index.html')slug=decodeURIComponent(last);}
       const title=document.getElementById('detailTitle'),excerpt=document.getElementById('detailExcerpt'),body=document.getElementById('detailBody');
       const imageCandidates=value=>{
         if(!value)return [];
