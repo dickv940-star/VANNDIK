@@ -42,7 +42,17 @@ async function accessToken(env,conn){
   const form=new URLSearchParams({client_id:env.GOOGLE_DRIVE_CLIENT_ID,client_secret:env.GOOGLE_DRIVE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:'refresh_token'});
   const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:form});
   const data=await response.json();
-  if(!response.ok||!data.access_token)throw new Error('Gagal memperbarui akses Google Drive. Hubungkan ulang akun Google.');
+  if(!response.ok||!data.access_token){
+    const code=String(data.error||'').toLowerCase();
+    const detail=String(data.error_description||'').slice(0,240);
+    const reason=code==='invalid_grant'
+      ?'Akses Google Drive telah dicabut atau refresh token kedaluwarsa (invalid_grant). Hubungkan ulang akun Google.'
+      :code==='invalid_client'
+        ?'Konfigurasi OAuth Google tidak cocok (invalid_client). Periksa GOOGLE_DRIVE_CLIENT_ID dan GOOGLE_DRIVE_CLIENT_SECRET di Cloudflare.'
+        :('Google OAuth gagal'+(code?' ('+code+')':'')+(detail?': '+detail:'')+'. Hubungkan ulang akun Google bila diminta.');
+    console.error('VANNDIK Google OAuth refresh failed',{status:response.status,code,detail});
+    throw new Error(reason);
+  }
   return data.access_token;
 }
 async function driveRequest(token,path,options={}){
