@@ -45,7 +45,8 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
     <div class="no-results" id="noResults" hidden>Artikel tidak ditemukan. Coba kata kunci atau kategori lain.</div>
     <div class="journal-footer"><span>MORE STORIES ARE ON THE WAY</span><span>VANNDIK © 2026</span></div>
   </section>
-  <style>
+  <style is:global>
+    .article-intro,.journal-section{--line:rgba(112,145,190,.22)}
     .article-intro{min-height:590px;position:relative;overflow:hidden;padding:125px max(24px,calc((100% - 1120px)/2)) 75px;background:radial-gradient(ellipse at 77% 45%,#164a913b,transparent 37%),linear-gradient(115deg,#080b12 5%,#0c1421 62%,#080b12)}
     .article-intro::before{content:'';position:absolute;inset:0;background-image:linear-gradient(#9ab9e00a 1px,transparent 1px),linear-gradient(90deg,#9ab9e00a 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(90deg,black,transparent 90%)}
     .article-intro-inner{position:relative;z-index:2;max-width:560px}
