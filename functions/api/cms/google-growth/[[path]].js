@@ -264,8 +264,21 @@ export async function onRequest({ request, env }) {
             rows: scRows, clicks, impressions,
             ctr: impressions ? clicks / impressions : 0,
             position: impressions ? weightedPosition / impressions : 0,
-            queries: [], pages: []
+            queries: [], pages: [], comparison: null
           };
+          try {
+            const previous = await googlePost('https://searchconsole.googleapis.com/webmasters/v3/sites/' + encodeURIComponent(config.search_console_site) + '/searchAnalytics/query', token, {
+              startDate: dateDaysAgo(days * 2 + 3), endDate: dateDaysAgo(days + 4), dimensions: ['date'], rowLimit: 90
+            });
+            const oldClicks = (previous.rows || []).reduce((n, r) => n + Number(r.clicks || 0), 0);
+            const oldImpressions = (previous.rows || []).reduce((n, r) => n + Number(r.impressions || 0), 0);
+            result.searchConsole.comparison = {
+              previousClicks: oldClicks, previousImpressions: oldImpressions,
+              clicksChange: clicks - oldClicks, impressionsChange: impressions - oldImpressions,
+              clicksChangePct: oldClicks ? (clicks - oldClicks) / oldClicks : null,
+              impressionsChangePct: oldImpressions ? (impressions - oldImpressions) / oldImpressions : null
+            };
+          } catch (e) { result.warnings.push('Search Console comparison: ' + e.message); }
           try {
             const q = await googlePost('https://searchconsole.googleapis.com/webmasters/v3/sites/' + encodeURIComponent(config.search_console_site) + '/searchAnalytics/query', token, {
               startDate: dateDaysAgo(days + 3), endDate: dateDaysAgo(3), dimensions: ['query'], rowLimit: 10
@@ -277,6 +290,19 @@ export async function onRequest({ request, env }) {
               startDate: dateDaysAgo(days + 3), endDate: dateDaysAgo(3), dimensions: ['page'], rowLimit: 10
             });
             result.searchConsole.pages = p.rows || [];
+            try {
+              const previousPages = await googlePost('https://searchconsole.googleapis.com/webmasters/v3/sites/' + encodeURIComponent(config.search_console_site) + '/searchAnalytics/query', token, {
+                startDate: dateDaysAgo(days * 2 + 3), endDate: dateDaysAgo(days + 4), dimensions: ['page'], rowLimit: 10
+              });
+              const previousByPage = new Map((previousPages.rows || []).map(row => [row.keys?.[0], row]));
+              result.searchConsole.pages = result.searchConsole.pages.map(row => {
+                const previous = previousByPage.get(row.keys?.[0]);
+                const oldClicks = Number(previous?.clicks || 0);
+                const clicks = Number(row.clicks || 0);
+                return { ...row, previousClicks: oldClicks, clicksChange: clicks - oldClicks,
+                  clicksChangePct: oldClicks ? (clicks - oldClicks) / oldClicks : null };
+              });
+            } catch (e) { result.warnings.push('Search Console page comparison: ' + e.message); }
           } catch (e) { result.warnings.push('Search Console pages: ' + e.message); }
         } catch (e) { result.warnings.push('Search Console: ' + e.message); }
       }
@@ -295,9 +321,26 @@ export async function onRequest({ request, env }) {
             // Never sum daily distinct users to estimate period-wide unique users.
             // Use Google's own aggregated totals only; daily rows remain chart-only.
             totals: totals?.length ? totals.map((x, i) => ({ metric: metricNames[i], value: Number(x.value || 0) })) : [],
-            topPages: [], channels: [], landingPages: []
+            topPages: [], channels: [], landingPages: [], comparison: null
           };
           if (!totals?.length) result.warnings.push('GA4: Google tidak mengembalikan agregasi total; KPI periode disembunyikan agar tidak menampilkan penjumlahan pengguna harian yang keliru.');
+          try {
+            const previous = await googlePost('https://analyticsdata.googleapis.com/v1beta/properties/' + config.ga4_property_id + ':runReport', token, {
+              dateRanges: [{ startDate: (days * 2) + 'daysAgo', endDate: (days + 1) + 'daysAgo' }],
+              metrics: [{ name: 'totalUsers' }, { name: 'sessions' }, { name: 'screenPageViews' }],
+              metricAggregations: ['TOTAL'], limit: 1
+            });
+            const old = previous.totals?.[0]?.metricValues || [];
+            const current = totals || [];
+            result.analytics.comparison = {
+              previousTotals: old.map((x, i) => ({ metric: metricNames[i], value: Number(x.value || 0) })),
+              changes: current.map((x, i) => {
+                const value = Number(x.value || 0), previousValue = Number(old[i]?.value || 0);
+                return { metric: metricNames[i], value, previousValue, change: value - previousValue,
+                  changePct: previousValue ? (value - previousValue) / previousValue : null };
+              })
+            };
+          } catch (e) { result.warnings.push('GA4 comparison: ' + e.message); }
           try {
             const pages = await googlePost('https://analyticsdata.googleapis.com/v1beta/properties/' + config.ga4_property_id + ':runReport', token, {
               dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }],
