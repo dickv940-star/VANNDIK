@@ -62,7 +62,16 @@ function makeSeo(data) {
   const seoTitle = seoClean(data.seo_title || title).slice(0, 70);
   const checks = { title: seoTitle.length >= 30 && seoTitle.length <= 60, description: description.length >= 70 && description.length <= 160, keywordInTitle: keywords.some(k => seoTitle.toLowerCase().includes(k)), keywordInDescription: keywords.some(k => description.toLowerCase().includes(k)), body: seoClean(data.body).split(' ').filter(Boolean).length >= 300, image: !!data.image_url, category: !!data.category };
   const score = Math.round(Object.values(checks).filter(Boolean).length / Object.keys(checks).length * 100);
-  return { seo_title: seoTitle, seo_description: description, seo_keywords: (data.seo_keywords || keywords.join(', ')), canonical_url: String(data.canonical_url || '').slice(0, 500), og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
+  const slug = String(data.slug || '').trim();
+  const canonicalPath = slug ? ({
+    news: '/konten/?slug=' + encodeURIComponent(slug),
+    article: '/konten/?slug=' + encodeURIComponent(slug),
+    product: '/produk/' + encodeURIComponent(slug) + '/',
+    game: '/game/' + encodeURIComponent(slug) + '/',
+    app: '/aplikasi/' + encodeURIComponent(slug) + '/'
+  }[data.type] || '') : '';
+  const canonicalUrl = String(data.canonical_url || (canonicalPath ? new URL(canonicalPath, 'https://vanndik.pages.dev').href : '')).slice(0, 500);
+  return { seo_title: seoTitle, seo_description: description, seo_keywords: (data.seo_keywords || keywords.join(', ')), canonical_url: canonicalUrl, og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
 }
 async function ensureSeoTable(env) { await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY, seo_title TEXT NOT NULL DEFAULT '', seo_description TEXT NOT NULL DEFAULT '', seo_keywords TEXT NOT NULL DEFAULT '', canonical_url TEXT NOT NULL DEFAULT '', og_image TEXT NOT NULL DEFAULT '', seo_score INTEGER NOT NULL DEFAULT 0, seo_checks TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run(); }
 async function ensureProductAiTable(env) {
