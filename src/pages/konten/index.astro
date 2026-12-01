@@ -44,22 +44,21 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
       };
       const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       const inlineMarkdown=value=>escapeHtml(value)
-        .replace(/\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-        .replace(/\\*\\*(.+?)\\*\\*/g,'<strong>$1</strong>')
-        .replace(/\\*(.+?)\\*/g,'<em>$1</em>')
-        .replace(/`([^`]+)`/g,'<code>$1</code>');
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g,'<em>$1</em>');
       const renderBody=raw=>{
-        const lines=String(raw||'').replace(/\\r/g,'').split('\\n'),blocks=[];
+        const lines=String(raw||'').replace(/\r/g,'').split('\n'),blocks=[];
         let paragraph=[],list=[],listKind='';
         const flushParagraph=()=>{if(paragraph.length){blocks.push('<p>'+paragraph.map(inlineMarkdown).join('<br>')+'</p>');paragraph=[];}};
         const flushList=()=>{if(list.length){const tag=listKind==='ol'?'ol':'ul';blocks.push('<'+tag+'>'+list.map(x=>'<li>'+inlineMarkdown(x)+'</li>').join('')+'</'+tag+'>');list=[];listKind='';}};
         for(const line of lines){
           const trimmed=line.trim();
           if(!trimmed){flushParagraph();flushList();continue;}
-          const heading=trimmed.match(/^(#{1,4})\\s+(.+)$/);
+          const heading=trimmed.match(/^(#{1,4})\s+(.+)$/);
           if(heading){flushParagraph();flushList();const level=Math.min(4,heading[1].length);blocks.push('<h'+level+'>'+inlineMarkdown(heading[2])+'</h'+level+'>');continue;}
-          if(/^(-{3,}|\\*{3,}|_{3,})$/.test(trimmed)){flushParagraph();flushList();blocks.push('<hr>');continue;}
-          const bullet=trimmed.match(/^[-*+]\\s+(.+)$/),numbered=trimmed.match(/^\\d+[.)]\\s+(.+)$/);
+          if(/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)){flushParagraph();flushList();blocks.push('<hr>');continue;}
+          const bullet=trimmed.match(/^[-*+]\s+(.+)$/),numbered=trimmed.match(/^\d+[.)]\s+(.+)$/);
           if(bullet||numbered){flushParagraph();const kind=numbered?'ol':'ul';if(listKind&&listKind!==kind)flushList();listKind=kind;list.push((bullet||numbered)[1]);continue;}
           flushList();paragraph.push(trimmed);
         }
