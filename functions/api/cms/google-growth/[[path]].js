@@ -35,6 +35,9 @@ async function ensureTables(env) {
       indexing_state TEXT NOT NULL DEFAULT '', last_crawl_time TEXT NOT NULL DEFAULT '', page_fetch_state TEXT NOT NULL DEFAULT '',
       robots_txt_state TEXT NOT NULL DEFAULT '', sitemap TEXT NOT NULL DEFAULT '', inspection_json TEXT NOT NULL DEFAULT '{}',
       checked_at TEXT NOT NULL
+    )`),
+    env.CMS_DB.prepare(`CREATE TABLE IF NOT EXISTS cms_google_growth_report_history (
+      id TEXT PRIMARY KEY, period_days INTEGER NOT NULL DEFAULT 30, report_json TEXT NOT NULL, synced_at TEXT NOT NULL
     )`)
   ]);
 }
@@ -463,7 +466,30 @@ export async function onRequest({ request, env }) {
         VALUES('latest',?,?,?) ON CONFLICT(id) DO UPDATE SET
         period_days=excluded.period_days,report_json=excluded.report_json,synced_at=excluded.synced_at`)
         .bind(days, JSON.stringify(result), syncedAt).run();
+      if (cronAuthorized) {
+        await env.CMS_DB.prepare("INSERT INTO cms_google_growth_report_history(id,period_days,report_json,synced_at) VALUES(?,?,?,?)")
+          .bind(uid(), days, JSON.stringify(result), syncedAt).run();
+        await env.CMS_DB.prepare("DELETE FROM cms_google_growth_report_history WHERE id NOT IN (SELECT id FROM cms_google_growth_report_history ORDER BY synced_at DESC LIMIT 90)").run();
+      }
       return json({ ...result, syncedAt, syncMode: cronAuthorized ? 'scheduled' : 'dashboard' });
+    }
+    if (path === 'history' && method === 'GET') {
+      const limit = Math.max(1, Math.min(50, Number(url.searchParams.get('limit')) || 15));
+      const rows = await env.CMS_DB.prepare("SELECT id,period_days,report_json,synced_at FROM cms_google_growth_report_history ORDER BY synced_at DESC LIMIT ?").bind(limit).all();
+      const items = (rows.results || []).map(row => {
+        let report = {}; try { report = JSON.parse(row.report_json); } catch {}
+        return {
+          id: row.id, periodDays: row.period_days, syncedAt: row.synced_at,
+          searchClicks: report.searchConsole?.clicks ?? null,
+          searchImpressions: report.searchConsole?.impressions ?? null,
+          sessions: report.analytics?.totals?.find(x => x.metric === 'sessions')?.value ?? null,
+          aiSummary: report.aiInsights?.summary || '',
+          aiGeneratedAt: report.aiInsights?.generatedAt || null,
+          warningCount: (report.warnings || []).length,
+          indexingChecked: report.indexing?.checked || 0
+        };
+      });
+      return json({ items });
     }
     if (path === 'snapshot' && method === 'GET') {
       const row = await env.CMS_DB.prepare("SELECT period_days,report_json,synced_at FROM cms_google_growth_snapshots WHERE id='latest'").first();
