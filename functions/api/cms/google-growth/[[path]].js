@@ -312,6 +312,34 @@ export async function onRequest({ request, env }) {
               users: Number(row.metricValues?.[1]?.value || 0)
             }));
           } catch (e) { result.warnings.push('GA4 top pages: ' + e.message); }
+          try {
+            const channels = await googlePost('https://analyticsdata.googleapis.com/v1beta/properties/' + config.ga4_property_id + ':runReport', token, {
+              dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }],
+              metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'engagedSessions' }, { name: 'engagementRate' }],
+              dimensions: [{ name: 'sessionDefaultChannelGroup' }],
+              orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 15
+            });
+            result.analytics.channels = (channels.rows || []).map(row => ({
+              channel: row.dimensionValues?.[0]?.value || '(not set)',
+              sessions: Number(row.metricValues?.[0]?.value || 0),
+              users: Number(row.metricValues?.[1]?.value || 0),
+              engagedSessions: Number(row.metricValues?.[2]?.value || 0),
+              engagementRate: Number(row.metricValues?.[3]?.value || 0)
+            }));
+          } catch (e) { result.warnings.push('GA4 traffic channels: ' + e.message); }
+          try {
+            const landing = await googlePost('https://analyticsdata.googleapis.com/v1beta/properties/' + config.ga4_property_id + ':runReport', token, {
+              dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }],
+              metrics: [{ name: 'sessions' }, { name: 'totalUsers' }],
+              dimensions: [{ name: 'landingPagePlusQueryString' }],
+              orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 10
+            });
+            result.analytics.landingPages = (landing.rows || []).map(row => ({
+              page: row.dimensionValues?.[0]?.value || '/',
+              sessions: Number(row.metricValues?.[0]?.value || 0),
+              users: Number(row.metricValues?.[1]?.value || 0)
+            }));
+          } catch (e) { result.warnings.push('GA4 landing pages: ' + e.message); }
         } catch (e) { result.warnings.push('GA4: ' + e.message); }
       }
       try {
@@ -362,7 +390,18 @@ export async function onRequest({ request, env }) {
             publishedAt: row.published_at
           }));
           result.aiInsights = await buildAiGrowthInsights(env, result, contentRows);
-        } catch (e) { result.warnings.push('AI Growth Intelligence: ' + e.message); }
+        } catch (e) {
+          result.warnings.push('AI Growth Intelligence: ' + e.message);
+          try {
+            const previous = await env.CMS_DB.prepare("SELECT report_json FROM cms_google_growth_snapshots WHERE id='latest'").first();
+            if (previous?.report_json) result.aiInsights = JSON.parse(previous.report_json).aiInsights || null;
+          } catch {}
+        }
+      } else {
+        try {
+          const previous = await env.CMS_DB.prepare("SELECT report_json FROM cms_google_growth_snapshots WHERE id='latest'").first();
+          if (previous?.report_json) result.aiInsights = JSON.parse(previous.report_json).aiInsights || null;
+        } catch {}
       }
       const syncedAt = new Date().toISOString();
       // Persist the latest successful/partial Google API snapshot for audit and fallback.
