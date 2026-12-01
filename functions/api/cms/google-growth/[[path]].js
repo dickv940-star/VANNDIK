@@ -154,7 +154,8 @@ async function inspectPublishedUrls(env, token, siteUrl, limit = 20) {
   const summary = await env.CMS_DB.prepare(`SELECT verdict,COUNT(*) AS count FROM cms_google_growth_url_inspections GROUP BY verdict`).all();
   const latest = await env.CMS_DB.prepare(`SELECT url,content_type,title,verdict,coverage_state,indexing_state,last_crawl_time,page_fetch_state,robots_txt_state,sitemap,checked_at
     FROM cms_google_growth_url_inspections ORDER BY checked_at DESC LIMIT 100`).all();
-  return { checked, due: candidates.length, totals: summary.results || [], items: latest.results || [], warnings: errors };
+  const count = await env.CMS_DB.prepare("SELECT COUNT(*) AS count FROM cms_content WHERE status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP)").first();
+  return { checked, due: candidates.length, publishedCount: Number(count?.count || 0), sitemapUrl: 'https://vanndik.pages.dev/sitemap.xml', totals: summary.results || [], items: latest.results || [], warnings: errors };
 }
 async function buildAiGrowthInsights(env, report, contentRows) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') {
@@ -454,7 +455,8 @@ export async function onRequest({ request, env }) {
         try {
           const summary = await env.CMS_DB.prepare('SELECT verdict,COUNT(*) AS count FROM cms_google_growth_url_inspections GROUP BY verdict').all();
           const items = await env.CMS_DB.prepare('SELECT url,content_type,title,verdict,coverage_state,indexing_state,last_crawl_time,page_fetch_state,robots_txt_state,sitemap,checked_at FROM cms_google_growth_url_inspections ORDER BY checked_at DESC LIMIT 100').all();
-          result.indexing = { checked: 0, due: 0, totals: summary.results || [], items: items.results || [] };
+          const count = await env.CMS_DB.prepare("SELECT COUNT(*) AS count FROM cms_content WHERE status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP)").first();
+          result.indexing = { checked: 0, due: 0, publishedCount: Number(count?.count || 0), sitemapUrl: 'https://vanndik.pages.dev/sitemap.xml', totals: summary.results || [], items: items.results || [] };
         } catch (e) { result.warnings.push('Status indeks tersimpan: ' + e.message); }
       }
       if (aiAuthorized) {
