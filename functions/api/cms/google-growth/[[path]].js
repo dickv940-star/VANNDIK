@@ -377,6 +377,11 @@ export async function onRequest({ request, env }) {
               dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }],
               metrics: [{ name: 'screenPageViews' }, { name: 'totalUsers' }],
               dimensions: [{ name: 'pagePath' }],
+              dimensionFilter: { notExpression: { orGroup: { expressions: [
+                { filter: { fieldName: 'pagePath', stringFilter: { matchType: 'BEGINS_WITH', value: '/admin' } } },
+                { filter: { fieldName: 'pagePath', stringFilter: { matchType: 'BEGINS_WITH', value: '/api/' } } },
+                { filter: { fieldName: 'pagePath', stringFilter: { matchType: 'EXACT', value: '/ads.txt' } } }
+              ] } } },
               orderBys: [{ metric: { metricName: 'screenPageViews' }, desc: true }],
               limit: 10
             });
@@ -407,6 +412,11 @@ export async function onRequest({ request, env }) {
               dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }],
               metrics: [{ name: 'sessions' }, { name: 'totalUsers' }],
               dimensions: [{ name: 'landingPagePlusQueryString' }],
+              dimensionFilter: { notExpression: { orGroup: { expressions: [
+                { filter: { fieldName: 'landingPagePlusQueryString', stringFilter: { matchType: 'BEGINS_WITH', value: '/admin' } } },
+                { filter: { fieldName: 'landingPagePlusQueryString', stringFilter: { matchType: 'BEGINS_WITH', value: '/api/' } } },
+                { filter: { fieldName: 'landingPagePlusQueryString', stringFilter: { matchType: 'EXACT', value: '/ads.txt' } } }
+              ] } } },
               orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 10
             });
             result.analytics.landingPages = (landing.rows || []).map(row => ({
