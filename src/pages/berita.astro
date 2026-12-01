@@ -84,10 +84,14 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
  fetch('/api/public/content?type=news',{headers:{accept:'application/json'}}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Gagal memuat berita');return d}).then(d=>{items=Array.isArray(d.items)?d.items:[];items.sort((a,b)=>new Date(b.published_at||b.updated_at||0)-new Date(a.published_at||a.updated_at||0));draw()}).catch(e=>{lead.textContent='Berita belum dapat dimuat: '+e.message;list.textContent='Silakan muat ulang halaman.'});
 })();
 </script>
-<style>
-:global(body[data-cms-page="berita"] .inner-header),
-:global(body[data-cms-page="berita"] .inner-footer){display:none!important}
-:global(body[data-cms-page="berita"] .inner-main){padding:0 0 36px!important;min-height:0!important}
+<style is:global>
+body[data-cms-page="berita"] .inner-header,
+body[data-cms-page="berita"] .inner-footer{display:none!important}
+body[data-cms-page="berita"] .inner-main{padding:0 0 36px!important;min-height:0!important}
+.vn-news,.vn-news *{box-sizing:border-box}
+.vn-news a{transition:color .18s ease,border-color .18s ease,background-color .18s ease}
+.vn-news button,.vn-news input{font-family:inherit}
+.vn-news img{max-width:100%}
 .vn-news{--bg:#080e19;--panel:#101b2b;--line:#263b52;--cyan:#8adce8;--text:#f1f5fa;--muted:#a8b6c7;background:var(--bg);color:var(--text);font:15px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
 .vn-wrap{width:min(1200px,calc(100% - 48px));margin-inline:auto}
 .vn-masthead{background:#0a1220;border-bottom:1px solid var(--line)}
