@@ -83,11 +83,11 @@ const languages = [
         <a class="view-all" href="/artikel/">Lihat semua artikel <span>↗</span></a>
       </div>
       <div class="story-layout">
-        <a class="lead-story" href="/artikel/">
+        <a class="lead-story" id="homeLeadStory" href="/artikel/">
           <div class="story-art lead-art"><span class="story-tag">EDITORIAL / 01</span><div class="lead-art-orbit"></div><b>THINK<br />BEYOND.</b><small>IDEAS START HERE</small></div>
           <div class="story-info"><div class="story-meta"><span>VANNDIK JOURNAL</span><span>•</span><span>SEGERA HADIR</span></div><h3>Ide, teknologi, dan kreativitas untuk dunia yang terus berubah</h3><p>Ruang editorial VANNDIK untuk mengeksplorasi gagasan dan perkembangan digital.</p><span class="continue-link">Jelajahi koleksi <b>↗</b></span></div>
         </a>
-        <div class="side-stories">
+        <div class="side-stories" id="homeSideStories">
           <a class="side-story" href="/artikel/"><div class="side-art side-tech"><span>01</span><b>AI<br />& TECH</b></div><div><span class="story-meta">TEKNOLOGI · SEGERA HADIR</span><h3>Mengenal inovasi yang membentuk masa depan</h3><span class="continue-link">Baca artikel <b>↗</b></span></div></a>
           <a class="side-story" href="/artikel/"><div class="side-art side-create"><span>02</span><b>MAKE<br />IDEAS.</b></div><div><span class="story-meta">KREATIVITAS · SEGERA HADIR</span><h3>Inspirasi untuk mengembangkan ide menjadi karya</h3><span class="continue-link">Baca artikel <b>↗</b></span></div></a>
           <a class="side-story" href="/artikel/"><div class="side-art side-growth"><span>03</span><b>GROW<br />SMART.</b></div><div><span class="story-meta">BISNIS DIGITAL · SEGERA HADIR</span><h3>Perspektif baru tentang peluang di era digital</h3><span class="continue-link">Baca artikel <b>↗</b></span></div></a>
@@ -236,5 +236,44 @@ document.addEventListener('click',(event)=>{
 },{capture:true});
 </script>
 
+
+<script is:inline>
+(()=>{
+ const lead=document.getElementById('homeLeadStory'),side=document.getElementById('homeSideStories');
+ if(!lead||!side)return;
+ const text=value=>String(value??'');
+ const detail=item=>'/konten/?id='+encodeURIComponent(item.id||item.content_id||'')+'&slug='+encodeURIComponent(item.slug||item.id||item.content_id||'');
+ const safeImage=item=>{
+  const raw=item.image_url||item.featured_image||item.cover_image||item.thumbnail_url||'';
+  if(typeof raw!=='string'||!raw.trim())return '';
+  try{const u=new URL(raw,location.origin);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return ''}
+ };
+ const date=item=>{const d=new Date(item.published_at||item.created_at||Date.now());return Number.isNaN(d.getTime())?'TERBARU':d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});};
+ Promise.all(['article','news'].map(type=>fetch('/api/public/content?type='+type,{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():{items:[]})))
+ .then(results=>{
+  const items=results.flatMap(result=>Array.isArray(result.items)?result.items:[]).sort((a,b)=>new Date(b.published_at||b.created_at||0)-new Date(a.published_at||a.created_at||0));
+  if(!items.length)return;
+  const first=items[0],info=lead.querySelector('.story-info'),visual=lead.querySelector('.lead-art');
+  lead.href=detail(first);
+  if(visual){const tag=visual.querySelector('.story-tag');if(tag)tag.textContent=text(first.category||first.type||'PILIHAN').toUpperCase()+' / UTAMA';const image=safeImage(first);if(image){visual.style.backgroundImage='linear-gradient(135deg,#10213a88,#10213a55),url("'+image.replace(/"/g,'%22')+'")';visual.style.backgroundSize='cover';visual.style.backgroundPosition='center';}}
+  if(info){
+   const meta=info.querySelector('.story-meta');if(meta)meta.textContent=text(first.type==='news'?'VANNDIK NEWS':'VANNDIK JOURNAL')+'  •  '+date(first);
+   const h=info.querySelector('h3');if(h)h.textContent=text(first.title);
+   const p=info.querySelector('p');if(p)p.textContent=text(first.excerpt||first.body).slice(0,190);
+   const action=info.querySelector('.continue-link');if(action)action.innerHTML='Baca selengkapnya <b>↗</b>';
+  }
+  const cards=[...side.querySelectorAll('.side-story')];
+  items.slice(1,4).forEach((item,index)=>{
+   const card=cards[index];if(!card)return;card.hidden=false;card.href=detail(item);
+   const meta=card.querySelector('.story-meta');if(meta)meta.textContent=text(item.category||item.type||'VANNDIK').toUpperCase()+'  •  '+date(item);
+   const h=card.querySelector('h3');if(h)h.textContent=text(item.title);
+   const action=card.querySelector('.continue-link');if(action)action.innerHTML='Baca selengkapnya <b>↗</b>';
+   const image=safeImage(item),art=card.querySelector('.side-art');if(image&&art){art.style.backgroundImage='linear-gradient(135deg,#0d1b2b55,#0d1b2b66),url("'+image.replace(/"/g,'%22')+'")';art.style.backgroundSize='cover';art.style.backgroundPosition='center';}
+  });
+  cards.slice(Math.max(0,items.length-1)).forEach(card=>{if(items.length<4)card.hidden=true;});
+  const note=document.querySelector('.editorial-note');if(note)note.hidden=true;
+ }).catch(error=>console.warn('VANNDIK homepage feed unavailable',error));
+})();
+</script>
 </body>
 </html>
