@@ -24,7 +24,11 @@ async function ensureTables(env) {
       id TEXT PRIMARY KEY, search_console_site TEXT NOT NULL DEFAULT '',
       ga4_property_id TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`),
-    env.CMS_DB.prepare(`INSERT OR IGNORE INTO cms_google_growth_config(id) VALUES('primary')`)
+    env.CMS_DB.prepare(`INSERT OR IGNORE INTO cms_google_growth_config(id) VALUES('primary')`),
+    env.CMS_DB.prepare(`CREATE TABLE IF NOT EXISTS cms_google_growth_snapshots (
+      id TEXT PRIMARY KEY, period_days INTEGER NOT NULL DEFAULT 30,
+      report_json TEXT NOT NULL, synced_at TEXT NOT NULL
+    )`)
   ]);
 }
 async function adminFor(request, env) {
@@ -112,7 +116,10 @@ export async function onRequest({ request, env }) {
       return Response.redirect(new URL('/admin/monetization/?google_connected=1', url.origin).toString(), 302);
     }
 
-    const admin = await adminFor(request, env);
+    const cronSecret = env.GOOGLE_GROWTH_CRON_TOKEN || '';
+    const cronAuthorized = !!cronSecret && request.headers.get('authorization') === 'Bearer ' + cronSecret;
+    if (cronAuthorized && path !== 'report') return json({ error: 'Token terjadwal hanya boleh mengakses endpoint laporan.' }, 403);
+    const admin = cronAuthorized ? { id: 'scheduled-google-sync', email: 'scheduled@vanndik.internal', role: 'system' } : await adminFor(request, env);
     if (!admin) return json({ error: 'Silakan login sebagai admin VANNDIK.' }, 401);
 
     if (path === 'connect' && method === 'GET') {
@@ -152,7 +159,7 @@ export async function onRequest({ request, env }) {
     if (path === 'report' && method === 'GET') {
       const days = Math.max(7, Math.min(90, Number(url.searchParams.get('days')) || 30));
       const config = await env.CMS_DB.prepare("SELECT search_console_site,ga4_property_id FROM cms_google_growth_config WHERE id='primary'").first();
-      if (!config) return json({ error: 'Konfigurasi Google belum tersedia.' }, 400);
+      if (!config?.search_console_site || !config?.ga4_property_id) return json({ error: 'Lengkapi properti Search Console dan GA4 di Pengaturan Growth sebelum sinkronisasi otomatis.' }, 400);
       const token = await getAccessToken(env);
       const result = { periodDays: days, searchConsole: null, analytics: null, youtube: null, warnings: [] };
       if (config.search_console_site) {
@@ -246,7 +253,19 @@ export async function onRequest({ request, env }) {
       } catch (e) {
         result.warnings.push('YouTube Analytics: ' + e.message);
       }
-      return json(result);
+      const syncedAt = new Date().toISOString();
+      // Persist the latest successful/partial Google API snapshot for audit and fallback.
+      await env.CMS_DB.prepare(`INSERT INTO cms_google_growth_snapshots(id,period_days,report_json,synced_at)
+        VALUES('latest',?,?,?) ON CONFLICT(id) DO UPDATE SET
+        period_days=excluded.period_days,report_json=excluded.report_json,synced_at=excluded.synced_at`)
+        .bind(days, JSON.stringify(result), syncedAt).run();
+      return json({ ...result, syncedAt, syncMode: cronAuthorized ? 'scheduled' : 'dashboard' });
+    }
+    if (path === 'snapshot' && method === 'GET') {
+      const row = await env.CMS_DB.prepare("SELECT period_days,report_json,synced_at FROM cms_google_growth_snapshots WHERE id='latest'").first();
+      if (!row) return json({ available: false, message: 'Belum ada sinkronisasi Google.' });
+      let report = {}; try { report = JSON.parse(row.report_json); } catch {}
+      return json({ available: true, periodDays: row.period_days, syncedAt: row.synced_at, report });
     }
     return json({ error: 'Endpoint Google Growth tidak ditemukan.' }, 404);
   } catch (error) {
