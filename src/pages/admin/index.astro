@@ -1326,10 +1326,17 @@ const pageTitle = 'VANNDIK CMS';
       const aiEnhanceButton=$('#aiEnhance',form);
       if(aiEnhanceButton)aiEnhanceButton.addEventListener('click',async()=>{
         if((item.status||'draft')!=='draft'){notify('AI hanya dapat menyempurnakan draft.',true);return;}
-        if(!confirm('AI akan menyempurnakan judul, ringkasan, isi, dan SEO berdasarkan materi yang sudah Anda masukkan. Hasil tetap Draft dan tidak dipublikasikan. Lanjutkan?'))return;
+        if(!confirm('AI akan menyunting ejaan sesuai EYD V/PUEBI, pilihan kata, kapitalisasi, tanda baca, kalimat, paragraf, heading, keterbacaan, judul, ringkasan, dan SEO berdasarkan materi yang Anda masukkan. Fakta, angka, nama, kutipan, dan tautan harus dipertahankan. Hasil tetap Draft dan tidak dipublikasikan. Lanjutkan?'))return;
         aiEnhanceButton.disabled=true;aiEnhanceButton.textContent='AI sedang menyempurnakan…';
         try{
-          const result=await api('content/'+item.id+'/enhance',{method:'POST',body:'{}'});
+          const draftInput={
+            title:$('input[name=title]',form).value,
+            excerpt:$('textarea[name=excerpt]',form).value,
+            body:$('#bodyEditor',form).value,
+            category:$('input[name=category]',form).value,
+            tags:$('input[name=tags]',form)?.value||''
+          };
+          const result=await api('content/'+item.id+'/enhance',{method:'POST',body:JSON.stringify(draftInput)});
           const updated=result.item||{};
           $('input[name=title]',form).value=updated.title||$('input[name=title]',form).value;
           $('input[name=slug]',form).value=updated.slug||$('input[name=slug]',form).value;
