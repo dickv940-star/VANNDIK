@@ -130,7 +130,7 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
       const addCover=(container,value,alt,className)=>{
         const src=safeUrl(value);if(!src||!container)return;
         const img=document.createElement('img');img.className=className;img.src=src;img.alt=alt||'';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
-        img.onerror=()=>img.remove();container.prepend(img);
+        img.onerror=()=>img.remove();container.classList.add('has-cover');container.prepend(img);
       };
       const detail=item=>'/konten/?slug='+encodeURIComponent(item.slug||item.id||item.content_id||'');
       function render(){
