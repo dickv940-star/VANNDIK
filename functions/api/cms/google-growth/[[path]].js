@@ -160,7 +160,12 @@ async function buildAiGrowthInsights(env, report, contentRows) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') {
     throw new Error('Gemini AI gratis belum dikonfigurasi (GEMINI_API_KEY dan GEMINI_FREE_ONLY=true).');
   }
-  const model = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const configured = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const models = [...new Set([
+    configured,
+    String(env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite').trim(),
+    String(env.GEMINI_SECONDARY_MODEL || 'gemini-2.0-flash-lite').trim()
+  ].filter(Boolean))];
   const input = {
     periodDays: report.periodDays,
     searchConsole: report.searchConsole,
@@ -168,20 +173,31 @@ async function buildAiGrowthInsights(env, report, contentRows) {
     indexing: report.indexing,
     recentPublishedContent: contentRows
   };
-  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(env.GEMINI_API_KEY), {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: 'Anda adalah analis Growth Intelligence VANNDIK. Analisis hanya data yang diberikan. Jangan mengarang angka, status indeks, tren, atau keyword. Jika data tidak cukup, nyatakan belum cukup. Berikan rekomendasi praktis dalam bahasa Indonesia. Kembalikan JSON valid dengan properti summary (string), growingContent (array objek title,url,reason), notIndexed (array objek title,url,status,action), opportunities (array objek topic,reason,action), actions (array string).' }] },
-      contents: [{ role: 'user', parts: [{ text: 'Buat laporan pertumbuhan berdasarkan data berikut. Bedakan fakta, indikasi, dan saran. Prioritaskan tindakan yang paling berdampak.\n' + JSON.stringify(input) }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 1600, responseMimeType: 'application/json' }
-    })
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error('Gemini ' + response.status + ': ' + String(data.error?.message || 'gagal membuat laporan').slice(0, 220));
-  const raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-  if (!raw) throw new Error('Gemini tidak mengembalikan laporan.');
-  const clean = raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
-  return { ...JSON.parse(clean), model, generatedAt: new Date().toISOString(), provider: 'gemini-free' };
+  const failures = [];
+  for (const model of models) {
+    const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(env.GEMINI_API_KEY), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: 'Anda adalah analis Growth Intelligence VANNDIK. Analisis hanya data yang diberikan. Jangan mengarang angka, status indeks, tren, atau keyword. Jika data tidak cukup, nyatakan belum cukup. Berikan rekomendasi praktis dalam bahasa Indonesia. Kembalikan JSON valid dengan properti summary (string), growingContent (array objek title,url,reason), notIndexed (array objek title,url,status,action), opportunities (array objek topic,reason,action), actions (array string).' }] },
+        contents: [{ role: 'user', parts: [{ text: 'Buat laporan pertumbuhan berdasarkan data berikut. Bedakan fakta, indikasi, dan saran. Prioritaskan tindakan yang paling berdampak.\\n' + JSON.stringify(input) }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 1600, responseMimeType: 'application/json' }
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = String(data.error?.message || 'gagal membuat laporan').slice(0, 180);
+      failures.push(model + ' HTTP ' + response.status + ': ' + detail);
+      if ([404, 429, 500, 502, 503, 504].includes(response.status)) continue;
+      throw new Error('Gemini ' + response.status + ' (' + model + '): ' + detail);
+    }
+    const raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    if (!raw) { failures.push(model + ': respons kosong'); continue; }
+    try {
+      const clean = raw.replace(/^\`\`\`(?:json)?\\s*/i, '').replace(/\\s*\`\`\`$/, '');
+      return { ...JSON.parse(clean), model, generatedAt: new Date().toISOString(), provider: 'gemini-free' };
+    } catch (e) { failures.push(model + ': JSON tidak valid'); }
+  }
+  throw new Error('Semua model Gemini gratis gagal: ' + failures.join(' | ').slice(0, 700));
 }
 
 export async function onRequest({ request, env }) {
