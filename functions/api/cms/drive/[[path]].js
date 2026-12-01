@@ -130,7 +130,7 @@ export async function onRequest({request,env}){
       const token=await accessToken(env,conn);
       const q="'"+conn.folder_id+"' in parents and trashed=false";
       const data=await driveRequest(token,'/files?q='+encodeURIComponent(q)+'&pageSize=100&orderBy=createdTime%20desc&fields=files(id,name,mimeType,size,createdTime,webViewLink)');
-      const items=(data.files||[]).filter(f=>String(f.mimeType||'').startsWith('image/')).map(f=>({...f,imageUrl:'https://drive.google.com/uc?export=view&id='+f.id}));
+      const items=(data.files||[]).filter(f=>String(f.mimeType||'').startsWith('image/')).map(f=>({...f,imageUrl:'https://drive.google.com/thumbnail?id='+f.id+'&sz=w1600'}));
       return json({items});
     }
 
@@ -165,7 +165,7 @@ export async function onRequest({request,env}){
       try{await driveRequest(token,'/files/'+uploaded.id+'/permissions?fields=id',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({type:'anyone',role:'reader'})});}
       catch(error){await fetch('https://www.googleapis.com/drive/v3/files/'+uploaded.id,{method:'DELETE',headers:{Authorization:'Bearer '+token}}).catch(()=>{});throw new Error('Foto tersimpan tetapi akses tampil publik gagal. Periksa kebijakan berbagi Google Drive.');}
       await env.CMS_DB.prepare("INSERT INTO cms_audit_logs(id,admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?,?)").bind(uid(),admin.id,'media.marketplace_imported','media',uploaded.id,JSON.stringify({name:uploaded.name,size:uploaded.size,sourceHost:imageUrl.hostname})).run();
-      return json({ok:true,item:{...uploaded,imageUrl:'https://drive.google.com/uc?export=view&id='+uploaded.id}},201);
+      return json({ok:true,item:{...uploaded,imageUrl:'https://drive.google.com/thumbnail?id='+uploaded.id+'&sz=w1600'}},201);
     }
 
     if(path==='upload'&&method==='POST'){
@@ -193,7 +193,7 @@ export async function onRequest({request,env}){
         throw new Error('File terunggah tetapi izin tampil publik gagal. Periksa kebijakan berbagi Google Drive.');
       }
       await env.CMS_DB.prepare("INSERT INTO cms_audit_logs(id,admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?,?)").bind(uid(),admin.id,'media.uploaded','media',uploaded.id,JSON.stringify({name:uploaded.name,size:uploaded.size})).run();
-      return json({ok:true,item:{...uploaded,imageUrl:'https://drive.google.com/uc?export=view&id='+uploaded.id}},201);
+      return json({ok:true,item:{...uploaded,imageUrl:'https://drive.google.com/thumbnail?id='+uploaded.id+'&sz=w1600'}},201);
     }
     if(path.startsWith('files/')&&method==='DELETE'){
       const id=path.slice(6);
