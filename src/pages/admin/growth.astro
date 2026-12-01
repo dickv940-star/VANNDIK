@@ -298,7 +298,7 @@ function renderGoogleList(id,items,label,value){const root=$(id);root.innerHTML=
 function renderGoogleReport(data){const ga=data?.analytics,sc=data?.searchConsole,yt=data?.youtube,indexing=data?.indexing,ai=data?.aiInsights;
 $('gaKpis').innerHTML=ga?ga.totals.map(x=>'<div class="google-kpi"><span>'+safe(({users:'Pengguna',sessions:'Sesi',pageViews:'Tampilan halaman'})[x.metric]||x.metric)+'</span><b>'+fmt(x.value)+'</b></div>').join(''):'<div class="google-empty">Data GA4 belum tersedia. Periksa akses properti dan API.</div>';
 chartState.ga=ga?.rows||[];
-renderGoogleList('gaPages',ga?.topPages||[],r=>r.page,r=>r.views);renderGoogleList('gaChannels',ga?.channels||[],r=>r.channel,r=>r.sessions);renderGoogleList('gaLanding',ga?.landingPages||[],r=>r.page,r=>r.sessions);
+renderGoogleList('gaPages',ga?.topPages||[],r=>r.page,r=>r.views);renderGoogleList('gaChannels',ga?.channels||[],r=>(r.channel+' · '+r.sourceMedium),r=>r.sessions);renderGoogleList('gaLanding',ga?.landingPages||[],r=>r.page,r=>r.sessions);
 $('scKpis').innerHTML=sc?'<div class="google-kpi"><span>Klik</span><b>'+fmt(sc.clicks)+'</b></div><div class="google-kpi"><span>Impresi</span><b>'+fmt(sc.impressions)+'</b></div><div class="google-kpi"><span>CTR rata-rata</span><b>'+(Number(sc.ctr||0)*100).toFixed(1)+'%</b></div><div class="google-kpi"><span>Posisi rata-rata</span><b>'+Number(sc.position||0).toFixed(1)+'</b></div>':'<div class="google-empty">Data Search Console belum tersedia. Periksa izin dan properti.</div>';
 chartState.sc=sc?.rows||[];
 chartState.yt=yt?.rows||[];
@@ -361,7 +361,7 @@ async function load(){
   $('socialImportInfo').textContent='Tidak dapat membaca data impor: '+(socialResult.reason?.message||'permintaan gagal');states.push('Social: '+(socialResult.reason?.message||'gagal'));
  }
  if(googleResult.status==='fulfilled'){
-  renderGoogleReport(googleResult.value);states.push('Google API OK');
+  renderGoogleReport(googleResult.value);states.push('Google API OK'+(googleResult.value.syncedAt?' · sync '+new Date(googleResult.value.syncedAt).toLocaleString('id-ID'):''));
  }else{
   ['gaKpis','scKpis','ytKpis'].forEach(id=>showLoadError(id,googleResult.reason?.message||'Laporan Google gagal dimuat'));
   ['gaTrend','scTrend','ytTrend'].forEach(id=>showLoadError(id,'Laporan belum tersedia. Periksa koneksi dan izin API.'));
