@@ -1635,8 +1635,10 @@ async function callPublishingEnhancer(env, item) {
   const task={tier:'work',complexity:'editorial_enhancement',requested_agent:'writer',reason:'Direktur meminta penyempurnaan materi yang sudah ada.'};
   const system=[
     'Anda adalah AI Publishing Assistant VANNDIK. Tugas Anda hanya menyempurnakan materi yang diberikan pemilik website.',
-    'Kebijakan wajib: pertahankan seluruh fakta, maksud, nama, tanggal, angka, kutipan, URL, spesifikasi produk, harga, dan klaim sumber dari naskah asli. Jangan menambah fakta, statistik, kutipan, sumber, pengalaman, hasil riset, atau klaim yang tidak tersedia dalam naskah. Jangan menghapus fakta penting. Jangan mengubah foto atau URL gambar.',
-    'Perbaiki bahasa Indonesia, ejaan, alur, struktur heading, paragraf, keterbacaan, ringkasan, judul, slug, dan optimasi SEO secara natural. Hindari clickbait dan keyword stuffing. Untuk berita, pertahankan waktu dan konteks kejadian; jangan membuat berita tampak lebih baru dari materi sumber. Untuk artikel, perjelas manfaat pembaca tanpa mengarang.',
+    'Kebijakan wajib: pertahankan seluruh fakta, maksud, nama orang/tempat/organisasi, tanggal, angka, kutipan, URL, spesifikasi produk, harga, dan klaim sumber dari naskah asli. Jangan menambah fakta, statistik, kutipan, sumber, pengalaman, hasil riset, atau klaim yang tidak tersedia dalam naskah. Jangan menghapus fakta penting. Jangan mengubah foto atau URL gambar.',
+    'Sunting bahasa Indonesia sesuai EYD V dan kaidah PUEBI: perbaiki salah ketik, ejaan, bentuk kata, imbuhan dan kata depan, huruf kapital, singkatan, penulisan angka, tanda baca, spasi, serta kalimat tidak efektif. Pertahankan istilah teknis dan nama resmi.',
+    'Tingkatkan kualitas editorial: susun paragraf agar runtut dan tidak terlalu panjang, perbaiki transisi, hilangkan pengulangan tanpa menghilangkan informasi, buat heading informatif bila diperlukan, dan tingkatkan keterbacaan. Gunakan format Markdown sederhana yang didukung editor: ## atau ### untuk heading, **teks** untuk tebal, *teks* untuk miring, tanda - untuk daftar, serta satu baris kosong antarparagraf. Jangan gunakan HTML atau code fence.',
+    'Perbaiki judul, slug, ringkasan, kategori, tag, dan SEO secara natural tanpa clickbait atau keyword stuffing. Untuk berita, pertahankan waktu dan konteks kejadian; jangan membuat berita tampak lebih baru dari materi sumber. Untuk artikel, perjelas manfaat pembaca tanpa mengarang.',
     'Kembalikan JSON valid saja tanpa markdown dengan field: title, slug, excerpt, body, category, tags (array string), seo_title, seo_description, seo_keywords. Body harus lengkap dan tidak boleh dipersingkat menjadi outline. Jika materi asli tidak cukup untuk membuat klaim tertentu, jangan menambahkannya.'
   ].join('\n');
   const input=[{role:'user',content:'Sempurnakan konten berikut. Jenis: '+item.type+'. Materi asli (jadikan satu-satunya sumber fakta):\n'+JSON.stringify({title:item.title,excerpt:item.excerpt,body:item.body,category:item.category,tags:item.tags,seo_title:item.seo_title||'',seo_description:item.seo_description||''})}];
@@ -2455,10 +2457,20 @@ export async function onRequest({ request, env }) {
       if(!item)return json({error:'Konten tidak ditemukan.'},404);
       if(item.status!=='draft')return json({error:'AI hanya dapat menyempurnakan draft. Konten tayang harus melalui alur revisi terpisah.'},409);
       if(!['news','article'].includes(item.type))return json({error:'Enhancement editorial saat ini hanya tersedia untuk Berita dan Artikel. Produk menggunakan AI katalog.'},409);
-      if(String(item.body||'').trim().length<100)return json({error:'Lengkapi naskah minimal 100 karakter sebelum meminta AI menyempurnakan.'},400);
-      const enhanced=await callPublishingEnhancer(env,item);
-      const seo=makeSeo({...item,...enhanced,canonical_url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(enhanced.slug),og_image:item.image_url});
-      const tags=JSON.stringify(editorialDiscovery({...item,...enhanced}).tags);
+      const submitted=await body(request);
+      const sourceItem={...item};
+      for(const field of ['title','excerpt','body','category']){
+        if(typeof submitted[field]==='string')sourceItem[field]=submitted[field].trim();
+      }
+      if(typeof submitted.tags==='string'){
+        sourceItem.tags=JSON.stringify(submitted.tags.split(',').map(tag=>tag.trim()).filter(Boolean).slice(0,20));
+      }else if(Array.isArray(submitted.tags)){
+        sourceItem.tags=JSON.stringify(submitted.tags.slice(0,20).map(tag=>String(tag).trim()).filter(Boolean));
+      }
+      if(String(sourceItem.body||'').trim().length<100)return json({error:'Lengkapi naskah minimal 100 karakter sebelum meminta AI menyempurnakan.'},400);
+      const enhanced=await callPublishingEnhancer(env,sourceItem);
+      const seo=makeSeo({...sourceItem,...enhanced,canonical_url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(enhanced.slug),og_image:item.image_url});
+      const tags=JSON.stringify(editorialDiscovery({...sourceItem,...enhanced}).tags);
       const update=await env.CMS_DB.prepare("UPDATE cms_content SET title=?,slug=?,excerpt=?,body=?,category=?,tags=?,status='draft',published_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(enhanced.title,enhanced.slug,enhanced.excerpt,enhanced.body,enhanced.category,tags,id).run();
       if(!Number(update.meta?.changes||0))return json({error:'Draft berubah selama proses AI. Muat ulang sebelum mencoba lagi.'},409);
       await saveSeo(env,id,seo);
