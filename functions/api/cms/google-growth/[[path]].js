@@ -110,7 +110,7 @@ function cleanInspection(item, url) {
     lastCrawlTime: x.indexStatusResult?.lastCrawlTime || '',
     pageFetchState: x.indexStatusResult?.pageFetchState || '',
     robotsTxtState: x.indexStatusResult?.robotsTxtState || '',
-    sitemap: (x.sitemap || []).join(', '),
+    sitemap: (x.indexStatusResult?.sitemap || []).join(', '),
     referringUrls: x.indexStatusResult?.referringUrls || []
   };
 }
