@@ -55,7 +55,17 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
   try{
    if(raw.startsWith('//'))raw=location.protocol+raw;
    const u=new URL(raw,location.origin);
-   return ['https:','http:'].includes(u.protocol)?u.href:'';
+   if(!['https:','http:'].includes(u.protocol))return '';
+   if(/(^|\\.)drive\\.google\\.com$/i.test(u.hostname)){
+    const id=u.searchParams.get('id')||u.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1];
+    if(id)return 'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w1600';
+   }
+   if(u.hostname==='commons.wikimedia.org'){
+    const hash=u.hash.match(/\\/media\\/File:([^?]+)/i),filePath=u.pathname.match(/\\/wiki\\/File:(.+)$/i);
+    const file=hash?decodeURIComponent(hash[1]):filePath?decodeURIComponent(filePath[1]):'';
+    if(file)return 'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file);
+   }
+   return u.href;
   }catch{return ''}
  };
  const href=item=>'/konten/?slug='+encodeURIComponent(item.slug||item.id||item.content_id||'');
@@ -69,7 +79,7 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
  };
  function imageNode(item,cls){
   const wrap=el('a',cls);wrap.href=href(item);const src=safeImage(item);
-  if(src){const img=el('img');img.src=src;img.alt=text(item.title);img.loading='lazy';img.decoding='async';img.onerror=()=>{img.remove();wrap.classList.add('no-photo')};wrap.append(img)}
+  if(src){const img=el('img');img.src=src;img.alt=text(item.title);img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=()=>{img.remove();wrap.classList.add('no-photo')};wrap.append(img)}
   else wrap.classList.add('no-photo');
   return wrap;
  }
