@@ -64,6 +64,31 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
         .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
         .replace(/\*(.+?)\*/g,'<em>$1</em>');
       const renderBody=raw=>{
+        const source=String(raw||'').trim();
+        if(/<\/?(?:p|h[1-6]|ul|ol|li|blockquote|span|strong|em|u|s|a|hr|br|img|font)\b/i.test(source)){
+          const parsed=new DOMParser().parseFromString(source,'text/html');
+          const allowed=new Set(['P','H1','H2','H3','H4','H5','H6','UL','OL','LI','BLOCKQUOTE','SPAN','STRONG','B','EM','I','U','S','A','HR','BR','IMG']);
+          const cleanNode=node=>{
+            if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.nodeValue||'');
+            if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
+            const tag=node.tagName.toUpperCase();
+            if(tag==='SCRIPT'||tag==='STYLE'||tag==='IFRAME'||tag==='OBJECT'||tag==='SVG')return document.createDocumentFragment();
+            const outTag=tag==='FONT'?'SPAN':tag;
+            if(!allowed.has(outTag)){const fragment=document.createDocumentFragment();[...node.childNodes].forEach(child=>fragment.append(cleanNode(child)));return fragment;}
+            const out=document.createElement(outTag.toLowerCase());
+            if(tag==='A'){const href=node.getAttribute('href')||'';if(/^https?:\/\//i.test(href)){out.href=href;out.target='_blank';out.rel='noopener noreferrer';}}
+            if(tag==='IMG'){const src=node.getAttribute('src')||'';if(/^https:\/\//i.test(src)){out.src=src;out.alt=(node.getAttribute('alt')||'Gambar artikel').slice(0,180);out.loading='lazy';}else return document.createDocumentFragment();}
+            const styles=[];
+            const rawStyle=node.getAttribute('style')||'';
+            for(const declaration of rawStyle.split(';')){const pair=declaration.split(':');if(pair.length<2)continue;const key=pair.shift().trim().toLowerCase(),value=pair.join(':').trim();if(['font-family','font-size','color','background-color','text-align'].includes(key)&&value.length<100&&!/[<>]|url\s*\(|expression/i.test(value))styles.push(key+':'+value);}
+            if(tag==='FONT'){const face=node.getAttribute('face'),size=node.getAttribute('size'),color=node.getAttribute('color');if(face&&/^[\w ,'-]{1,60}$/.test(face))styles.push('font-family:'+face);if(size&&/^[1-7]$/.test(size))styles.push('font-size:'+({'1':'10px','2':'13px','3':'16px','4':'18px','5':'24px','6':'32px','7':'40px'}[size]));if(color&&/^#[0-9a-f]{3,8}$/i.test(color))styles.push('color:'+color);}
+            if(styles.length)out.setAttribute('style',styles.join(';'));
+            [...node.childNodes].forEach(child=>out.append(cleanNode(child)));
+            return out;
+          };
+          const safe=document.createElement('div');[...parsed.body.childNodes].forEach(node=>safe.append(cleanNode(node)));
+          body.innerHTML=safe.innerHTML||'<p>Konten ini belum memiliki isi.</p>';return;
+        }
         const lines=String(raw||'').replace(/\r/g,'').split('\n'),blocks=[];
         let paragraph=[],list=[],listKind='';
         const flushParagraph=()=>{if(paragraph.length){blocks.push('<p>'+paragraph.map(inlineMarkdown).join('<br>')+'</p>');paragraph=[];}};
