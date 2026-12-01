@@ -1746,7 +1746,8 @@ export async function onRequest({ request, env }) {
       return json({ok:true},200,{'set-cookie':clearCookie});
     }
     if (path === 'ai-room/daily-targets/process' && method === 'POST') {
-      if (!env.AI_JOBS_CRON_TOKEN || request.headers.get('authorization') !== 'Bearer '+env.AI_JOBS_CRON_TOKEN) return json({error:'Unauthorized scheduler.'},401);
+      const schedulerToken = env.AI_JOBS_CRON_TOKEN || env.VANNDIK_CRON_TOKEN;
+      if (!schedulerToken || request.headers.get('authorization') !== 'Bearer '+schedulerToken) return json({error:'Unauthorized scheduler.'},401);
       // Legacy autonomous content production is disabled: all source material must come from the Director.
       return json({ok:true,disabled:true,created:0,message:'Target produksi AI otomatis dinonaktifkan. AI hanya memproses materi yang dimasukkan Direktur melalui CMS.'});
       await ensureAiRoomTables(env);
@@ -1785,7 +1786,8 @@ export async function onRequest({ request, env }) {
       await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_scheduler_runs (id TEXT PRIMARY KEY, endpoint TEXT NOT NULL, status TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
       const schedulerRunId=uid();
       const schedulerAuthorization=request.headers.get('authorization')||'';
-      if (!env.AI_JOBS_CRON_TOKEN || schedulerAuthorization !== 'Bearer '+env.AI_JOBS_CRON_TOKEN) {
+      const schedulerToken = env.AI_JOBS_CRON_TOKEN || env.VANNDIK_CRON_TOKEN;
+      if (!schedulerToken || schedulerAuthorization !== 'Bearer '+schedulerToken) {
         await env.CMS_DB.prepare("INSERT INTO cms_ai_scheduler_runs(id,endpoint,status,detail) VALUES(?,'jobs/process','unauthorized',?)").bind(schedulerRunId,JSON.stringify({tokenConfigured:!!env.AI_JOBS_CRON_TOKEN,authorizationPresent:!!schedulerAuthorization})).run();
         return json({error:'Unauthorized scheduler.'},401);
       }
