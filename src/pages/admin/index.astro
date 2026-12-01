@@ -774,8 +774,8 @@ const pageTitle = 'VANNDIK CMS';
       mobileMenu.setAttribute('aria-label', opening ? 'Tutup menu navigasi' : 'Buka menu navigasi');
       if (opening) sidebar.querySelector('button.nav-item')?.focus();
     }
-    $( '#mainNav [data-view]' ).forEach(button => button.addEventListener('click',()=>{openView(button.dataset.view);closeMobileSidebar();}));
-    $( '#mainNav a.nav-item' ).forEach(link => link.addEventListener('click',closeMobileSidebar));
+    $$('#mainNav [data-view]').forEach(button => button.addEventListener('click',()=>{openView(button.dataset.view);closeMobileSidebar();}));
+    $$('#mainNav a.nav-item').forEach(link => link.addEventListener('click',closeMobileSidebar));
     $('#sidebarCreate').addEventListener('click',()=>{openView('article');openEditor('article');closeMobileSidebar();});
     mobileMenu.setAttribute('aria-expanded', 'false');
     mobileMenu.setAttribute('aria-controls', 'sidebar');
@@ -1053,14 +1053,14 @@ const pageTitle = 'VANNDIK CMS';
         $('#editorialTotal').textContent=all.length;$('#editorialPublished').textContent=all.filter(x=>x.status==='published').length;$('#editorialDraft').textContent=all.filter(x=>x.status==='draft').length;$('#editorialScheduled').textContent=all.filter(x=>x.status==='scheduled').length;
         $('#bloggerCount').textContent=rows.length+' '+(type==='article'||type==='news'?'postingan':'item');
         $('#contentRows').innerHTML=rows.length?rows.map(item=>'<article class="blogger-post-row"><div class="blogger-post-main">'+(item.image_url?'<img class="blogger-thumb" src="'+escapeHTML(item.image_url)+'" alt="" loading="lazy">':'<span class="blogger-post-mark">▤</span>')+'<div><button class="blogger-post-title" data-edit="'+item.id+'">'+escapeHTML(item.title||'(Tanpa judul)')+'</button><p>'+escapeHTML(item.excerpt||item.body||'Belum ada ringkasan.').slice(0,145)+'</p><div class="blogger-post-actions"><button data-edit="'+item.id+'">Edit</button><button data-delete="'+item.id+'" class="is-danger">Hapus</button><span>/'+escapeHTML(item.slug||'')+'</span></div></div></div><span class="blogger-label">'+escapeHTML(item.category||'Tanpa kategori')+'</span><span class="blogger-date">'+escapeHTML(item.updated_at||item.published_at||'—')+'</span><span class="blogger-status '+escapeHTML(item.status)+'">'+escapeHTML(({published:'Dipublikasikan',draft:'Draft',scheduled:'Terjadwal',archived:'Arsip'})[item.status]||item.status||'Draft')+'</span><span class="blogger-row-edit">'+(item.status==='draft'?'<button class="tiny-btn" data-approve="'+item.id+'">✓ Setujui & tayangkan</button>':'')+'<button class="tiny-btn" data-edit="'+item.id+'">Edit</button></span></article>').join(''):'<div class="empty-state">Belum ada '+singular.toLowerCase()+' pada filter ini. Klik tombol tambah untuk mulai membuat konten.</div>';
-        $('[data-approve]').forEach(btn=>btn.addEventListener('click',async()=>{
+        $$('[data-approve]').forEach(btn=>btn.addEventListener('click',async()=>{
           const item=all.find(x=>String(x.id)===btn.dataset.approve);if(!item)return;
           if(!confirm('Setujui dan publikasikan "'+item.title+'"? Konten akan langsung tampil di website.'))return;
           btn.disabled=true;btn.textContent='Memublikasikan…';
           try{const result=await api('content/'+item.id+'/approve',{method:'POST',body:'{}'});notify('Konten disetujui dan dipublikasikan. '+(result.url||''));await renderContent(type);loadStats();}
           catch(error){notify(error.message,true);btn.disabled=false;btn.textContent='✓ Setujui & tayangkan';}
         }));
-        $('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>openEditor(type,all.find(x=>String(x.id)===btn.dataset.edit))));
+        $$('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>openEditor(type,all.find(x=>String(x.id)===btn.dataset.edit))));
         $$('[data-delete]').forEach(btn=>btn.addEventListener('click',async()=>{const item=all.find(x=>String(x.id)===btn.dataset.delete);if(!item||!confirm('Hapus "'+item.title+'"?'))return;try{await api('content/'+item.id,{method:'DELETE',body:'{}'});notify('Konten dihapus.');await renderContent(type);loadStats();}catch(e){notify(e.message,true);}}));
       };
       $('#contentSearch').addEventListener('input',draw);
@@ -1105,7 +1105,7 @@ const pageTitle = 'VANNDIK CMS';
           try{await api('content/'+item.id+'/unpublish',{method:'POST',body:'{}'});notify(name+' dipindahkan ke Draft.');await renderDigitalCatalog(type);loadStats();}
           catch(error){notify(error.message,true);button.disabled=false;}
         }));
-        $('[data-digital-approve]').forEach(button=>button.addEventListener('click',async()=>{const item=all.find(x=>String(x.id)===button.dataset.digitalApprove);if(!item)return;if(!confirm('Tampilkan "'+item.title+'" di website VANNDIK?'))return;button.disabled=true;try{const result=await api('content/'+item.id+'/approve',{method:'POST',body:'{}'});notify(name+' berhasil dipublikasikan. '+(result.url||''));await renderDigitalCatalog(type);loadStats();}catch(error){notify(error.message,true);button.disabled=false;}}));
+        $$('[data-digital-approve]').forEach(button=>button.addEventListener('click',async()=>{const item=all.find(x=>String(x.id)===button.dataset.digitalApprove);if(!item)return;if(!confirm('Tampilkan "'+item.title+'" di website VANNDIK?'))return;button.disabled=true;try{const result=await api('content/'+item.id+'/approve',{method:'POST',body:'{}'});notify(name+' berhasil dipublikasikan. '+(result.url||''));await renderDigitalCatalog(type);loadStats();}catch(error){notify(error.message,true);button.disabled=false;}}));
       };
       $('#digitalSearch').addEventListener('input',draw);
       $$('[data-digital-filter]').forEach(button=>button.addEventListener('click',()=>{activeFilter=button.dataset.digitalFilter;$$('[data-digital-filter]').forEach(x=>x.classList.toggle('active',x===button));draw();}));
@@ -1505,7 +1505,7 @@ const pageTitle = 'VANNDIK CMS';
       function setChatMode(nextMode){
         chatMode=nextMode==='casual'?'casual':'work';
         activeAgent='team';
-        $('[data-chat-mode]').forEach(btn=>{const active=btn.dataset.chatMode===chatMode;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',active?'true':'false');});
+        $$('[data-chat-mode]').forEach(btn=>{const active=btn.dataset.chatMode===chatMode;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',active?'true':'false');});
         $('#aiRoomTitle').textContent=chatMode==='work'?'Grup Kerja VANNDIK':'Grup Teman VANNDIK';
         $('#aiRoomSubtitle').textContent=chatMode==='work'?'Mode Kerja · tugas, riset, CMS, dan koordinasi spesialis':'Mode Santai · semua setara, ngobrol bebas, tanpa urusan pekerjaan';
         $('#aiRoomRosterTitle').textContent=chatMode==='work'?'GRUP KANTOR VANNDIK':'GRUP TEMAN VANNDIK';
@@ -1516,7 +1516,7 @@ const pageTitle = 'VANNDIK CMS';
         $('#aiProviderStatus').style.display=chatMode==='work'?'':'none';
         loadRoom();
       }
-      $('[data-chat-mode]').forEach(btn=>btn.addEventListener('click',()=>{if(!busy)setChatMode(btn.dataset.chatMode);}));
+      $$('[data-chat-mode]').forEach(btn=>btn.addEventListener('click',()=>{if(!busy)setChatMode(btn.dataset.chatMode);}));
       setChatMode('work');
       async function sendMessage(){const message=input.value.trim();if(busy)return;if(!message){notify('Tulis pesan terlebih dahulu sebelum mengirim.',true);input.focus();return;}busy=true;send.disabled=true;send.textContent='Sedang membalas…';input.disabled=true;const optimistic=messagesEl.innerHTML;messagesEl.innerHTML=optimistic+(optimistic.includes('ai-room-empty')?'':'')+'<article class="ai-room-msg user"><div class="msg-meta">Direktur VANNDIK</div><p>'+esc(message)+'</p></article><article class="ai-room-msg assistant"><div class="msg-meta">VANNDIK · Sedang membaca pesan</div><p>Sebentar, AI sedang menyiapkan bantuan...</p></article>';messagesEl.scrollTop=messagesEl.scrollHeight;try{const result=await api('ai-room/messages',{method:'POST',body:JSON.stringify({message,agentId:activeAgent,mode:chatMode})});input.value='';await loadRoom();if(result?.queued)notify('Pesan disimpan dalam antrean cloud dan akan dicoba kembali otomatis.');}catch(e){await loadRoom();messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg assistant" style="border:1px solid #a94b55;background:#351d27"><div class="msg-meta">GAGAL MENGIRIM · DETAIL TEKNIS</div><p>'+esc(e?.message||'Terjadi kesalahan yang belum diketahui.')+'</p></article>');messagesEl.scrollTop=messagesEl.scrollHeight;notify('Pesan belum terkirim. Detail error ditampilkan di ruang percakapan.',true);}finally{busy=false;send.disabled=false;send.textContent='Kirim pesan ↗';input.disabled=false;input.focus();}}
       $('#aiRoomClear').addEventListener('click',async()=>{if(!confirm('Hapus riwayat AI Publishing Assistant?'))return;try{await api('ai-room/messages',{method:'DELETE',body:'{}'});drawMessages([]);notify('Riwayat percakapan dihapus.');}catch(e){notify(e.message,true);}});
