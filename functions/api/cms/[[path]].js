@@ -49,16 +49,44 @@ const clean = data => ({
 });
 const types = ['article','news','product','game','app'];
 const seoClean = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/[#*_>~]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function editorialDiscovery(data) {
+  const stop = new Set('yang dan atau untuk dari pada dengan dalam ini itu ke di oleh akan bisa juga lebih sangat agar saat jika karena sebuah para sebagai terhadap setelah sebelum hingga sampai bahwa adalah menjadi tidak ada ketika the and for with from into this that your you are was were have has had not but all can will should their they them our its who what where when how'.split(' '));
+  const scores = new Map();
+  const add = (phrase, score) => {
+    const key = String(phrase || '').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+    if (!key || key.length < 3 || key.length > 48 || key.split(' ').some(w => stop.has(w))) return;
+    scores.set(key, (scores.get(key) || 0) + score);
+  };
+  const fields = [[data.title, 7], [data.category, 5], [data.excerpt, 4], [seoClean(data.body).slice(0, 5000), 1]];
+  for (const [raw, weight] of fields) {
+    const text = seoClean(raw);
+    const words = text.toLocaleLowerCase('id-ID').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    for (const word of words) if (word.length > 2 && !stop.has(word)) add(word, weight);
+    for (let i = 0; i < words.length; i++) {
+      if (words[i].length <= 2 || stop.has(words[i])) continue;
+      if (i + 1 < words.length && words[i + 1].length > 2 && !stop.has(words[i + 1])) add(words[i] + ' ' + words[i + 1], weight * 1.8);
+      if (i + 2 < words.length && words[i + 1].length > 2 && words[i + 2].length > 2 && !stop.has(words[i + 1]) && !stop.has(words[i + 2])) add(words[i] + ' ' + words[i + 1] + ' ' + words[i + 2], weight * 1.35);
+    }
+    for (const match of String(raw || '').matchAll(/\b[\p{Lu}][\p{L}0-9]+(?:[’'-][\p{L}]+)?(?:\s+[\p{Lu}][\p{L}0-9]+){1,2}/gu)) add(match[0], weight * 2.4);
+  }
+  const ranked = [...scores.entries()].sort((a,b) => b[1] - a[1] || b[0].length - a[0].length).map(([word]) => word);
+  let existing = [];
+  try { existing = Array.isArray(data.tags) ? data.tags : JSON.parse(data.tags || '[]'); } catch { existing = String(data.tags || '').split(/[,;|]/); }
+  const cleanExisting = existing.map(x => String(x).trim()).filter(Boolean);
+  const tags = [...new Map([...cleanExisting, ...ranked].map(x => [x.toLocaleLowerCase('id-ID'), x])).values()].slice(0, 20);
+  const supplied = String(data.seo_keywords || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean);
+  const keywords = [...new Map([...supplied, ...ranked].map(x => [x.toLocaleLowerCase('id-ID'), x])).values()].slice(0, 12);
+  return { tags, keywords };
+}
 function makeSeo(data) {
   const title = seoClean(data.title).slice(0, 180);
   let description = seoClean(data.seo_description || data.excerpt || data.body);
   if (description.length < 70) description = seoClean(title + '. ' + (data.body || data.category || 'Informasi pilihan dari VANNDIK.'));
   if (description.length < 70) description = title + ' — Temukan informasi, detail, dan rekomendasi selengkapnya di VANNDIK.';
   if (description.length > 160) description = description.slice(0, 157).replace(/\s+\S*$/, '') + '…';
-  const stopWords = new Set('yang dan atau untuk dari pada dengan dalam ini itu ke di oleh akan bisa juga lebih sangat agar saat jika karena sebuah para the and for with from into this that your you are was were have has had not but all can will should their they them our'.split(' '));
-  const frequency = new Map();
-  for (const word of (title + ' ' + (data.category || '') + ' ' + seoClean(data.body).slice(0, 3000)).toLowerCase().split(/[^a-z0-9]+/)) if (word.length > 2 && !stopWords.has(word)) frequency.set(word, (frequency.get(word) || 0) + 1);
-  const keywords = [...frequency].sort((a,b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
+  const discovery = editorialDiscovery(data);
+  const keywords = discovery.keywords;
   const seoTitle = seoClean(data.seo_title || title).slice(0, 70);
   const checks = { title: seoTitle.length >= 30 && seoTitle.length <= 60, description: description.length >= 70 && description.length <= 160, keywordInTitle: keywords.some(k => seoTitle.toLowerCase().includes(k)), keywordInDescription: keywords.some(k => description.toLowerCase().includes(k)), body: seoClean(data.body).split(' ').filter(Boolean).length >= 300, image: !!data.image_url, category: !!data.category };
   const score = Math.round(Object.values(checks).filter(Boolean).length / Object.keys(checks).length * 100);
@@ -71,7 +99,7 @@ function makeSeo(data) {
     app: '/aplikasi/' + encodeURIComponent(slug) + '/'
   }[data.type] || '') : '';
   const canonicalUrl = String(data.canonical_url || (canonicalPath ? new URL(canonicalPath, 'https://vanndik.pages.dev').href : '')).slice(0, 500);
-  return { seo_title: seoTitle, seo_description: description, seo_keywords: (data.seo_keywords || keywords.join(', ')), canonical_url: canonicalUrl, og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
+  return { seo_title: seoTitle, seo_description: description, seo_keywords: (discovery.keywords.join(', ')).slice(0, 500), canonical_url: canonicalUrl, og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
 }
 async function ensureSeoTable(env) { await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY, seo_title TEXT NOT NULL DEFAULT '', seo_description TEXT NOT NULL DEFAULT '', seo_keywords TEXT NOT NULL DEFAULT '', canonical_url TEXT NOT NULL DEFAULT '', og_image TEXT NOT NULL DEFAULT '', seo_score INTEGER NOT NULL DEFAULT 0, seo_checks TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run(); }
 async function ensureProductAiTable(env) {
@@ -1157,6 +1185,7 @@ async function createAiRoomDraft(env, admin, requested, directorMessage='') {
   const type=explicitType||modelType;
   if(!['article','news','game','app'].includes(type)) throw new Error('Jenis konten belum dapat dipastikan. Writer wajib memilih article atau news berdasarkan sifat kontennya; tidak ada draft yang disimpan.');
   const item=clean({...requested,type,status:'draft',published_at:null});
+  if(['news','article'].includes(item.type)) item.tags=JSON.stringify(editorialDiscovery({...item,...requested}).tags);
   if(!item.title||item.title.length<8||!item.body||item.body.length<300) throw new Error('Draft harus memiliki judul dan isi minimal 300 karakter.');
   // Editorial drafts (news/articles) do not require affiliate or image URLs.
   // Validate only URLs that are actually supplied; never invent placeholder links.
@@ -2405,6 +2434,7 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'content' && method === 'POST') {
       const raw=await body(request), item=clean(raw);
+      if(['news','article'].includes(item.type)) item.tags=JSON.stringify(editorialDiscovery({...item,...raw}).tags);
       item.status='draft'; item.published_at=null; // New submissions always enter review; publication requires the explicit approval endpoint.
       if(!types.includes(item.type)||!item.title||!item.slug) return json({error:'Jenis dan judul wajib diisi.'},400);
       if(!safeUrl(item.image_url)||!safeUrl(item.affiliate_url)||!safeUrl(item.target_url)) return json({error:'URL harus menggunakan http atau https.'},400);
@@ -2478,7 +2508,9 @@ export async function onRequest({ request, env }) {
       return json({ok:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug)});
     }
     if (path.startsWith('content/') && method === 'PUT') {
-      const id=path.split('/')[1], raw=await body(request), item=clean(raw), seo=makeSeo({...item,...raw});
+      const id=path.split('/')[1], raw=await body(request), item=clean(raw);
+      if(['news','article'].includes(item.type)) item.tags=JSON.stringify(editorialDiscovery({...item,...raw}).tags);
+      const seo=makeSeo({...item,...raw});
       const existingContent=await env.CMS_DB.prepare('SELECT status,type,affiliate_url,target_url FROM cms_content WHERE id=?').bind(id).first();
       if(!existingContent)return json({error:'Konten tidak ditemukan.'},404);
       if(existingContent.status!==item.status&&['published','scheduled'].includes(item.status))return json({error:'Perubahan status menjadi Published atau Scheduled wajib melalui alur persetujuan eksplisit di workspace CMS.'},409);
