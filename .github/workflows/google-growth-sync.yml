@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Validate scheduled sync secret
         env:
-          SYNC_TOKEN: ${{ secrets.GOOGLE_GROWTH_CRON_TOKEN }}
+          SYNC_TOKEN: ${{ secrets.AI_JOBS_CRON_TOKEN || secrets.GOOGLE_GROWTH_CRON_TOKEN }}
         run: |
           if [ -z "$SYNC_TOKEN" ]; then
             echo "::error::Repository secret GOOGLE_GROWTH_CRON_TOKEN belum diatur."
@@ -28,7 +28,7 @@ jobs:
           fi
       - name: Fetch Google Search Console and GA4 reports
         env:
-          SYNC_TOKEN: ${{ secrets.GOOGLE_GROWTH_CRON_TOKEN }}
+          SYNC_TOKEN: ${{ secrets.AI_JOBS_CRON_TOKEN || secrets.GOOGLE_GROWTH_CRON_TOKEN }}
         run: |
           curl --fail-with-body --silent --show-error \
             --retry 2 --retry-delay 10 \
