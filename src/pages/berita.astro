@@ -12,6 +12,7 @@ const sections = [{name:'Sport',desc:'Sepak bola dan olahraga nasional maupun du
  const list=document.getElementById('newsCards'),lead=document.getElementById('newsLead'),empty=document.getElementById('newsEmpty'),search=document.getElementById('newsSearch'),buttons=[...document.querySelectorAll('[data-topic]')];
  let items=[],topic='Semua Berita';
  const txt=v=>String(v||'');
+ const imageUrl=item=>{try{const u=new URL(txt(item.image_url));return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}};
  const href=item=>'/konten/?slug='+encodeURIComponent(item.slug||'');
  const make=(tag,cls,content)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(content!==undefined)e.textContent=content;return e};
  function draw(){
@@ -20,6 +21,7 @@ const sections = [{name:'Sport',desc:'Sepak bola dan olahraga nasional maupun du
   list.replaceChildren();
   filtered.forEach((item,index)=>{
    const card=make('article','');const visual=make('a','news-thumb '+(index%3===1?'violet':index%3===2?'slate':'blue'));visual.href=href(item);visual.style.textDecoration='none';
+   const image=imageUrl(item);if(image){const photo=make('img');photo.src=image;photo.alt=txt(item.title);photo.loading='lazy';photo.decoding='async';photo.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';visual.append(photo)}
    const tag=make('span',null,txt(item.category||'BERITA').toUpperCase());const num=make('b',null,String(index+1).padStart(2,'0'));visual.append(tag,num);
    const body=make('div','');body.style.padding='18px';const category=make('small',null,txt(item.category||'BERITA').toUpperCase());const title=make('h3',null,item.title);const excerpt=make('p',null,txt(item.excerpt||item.body).slice(0,160));const footer=make('footer',null,item.published_at?new Date(item.published_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}):'VANNDIK NEWS');body.append(category,title,excerpt,footer);
    const link=make('a');link.href=href(item);link.style.cssText='color:inherit;text-decoration:none';link.append(body);card.append(visual,link);list.append(card);
@@ -28,7 +30,7 @@ const sections = [{name:'Sport',desc:'Sepak bola dan olahraga nasional maupun du
   const leadCard=lead.querySelector('.lead-card');
   if(filtered.length){
    const first=filtered[0];leadCard.replaceChildren();
-   const art=make('a','lead-art');art.href=href(first);art.style.textDecoration='none';art.append(make('span',null,'TOP STORY'),make('b',null,'V.'),make('small',null,txt(first.category||'VANNDIK NEWS').toUpperCase()));
+   const art=make('a','lead-art');art.href=href(first);art.style.textDecoration='none';const leadImage=imageUrl(first);if(leadImage){const photo=make('img');photo.src=leadImage;photo.alt=txt(first.title);photo.loading='eager';photo.decoding='async';photo.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';art.append(photo)}art.append(make('span',null,'TOP STORY'),make('b',null,'V.'),make('small',null,txt(first.category||'VANNDIK NEWS').toUpperCase()));
    const copy=make('div','lead-copy');copy.append(make('small',null,'RUANG BERITA'),make('h3',null,first.title),make('p',null,txt(first.excerpt||first.body).slice(0,220)));
    const read=make('a');read.href=href(first);read.textContent='Baca berita ↗';read.style.cssText='margin-top:15px;color:#8db8f8;font-size:11px';copy.append(read);leadCard.append(art,copy);
   }else{
