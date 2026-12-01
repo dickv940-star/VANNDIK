@@ -132,7 +132,7 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
         const img=document.createElement('img');img.className=className;img.src=src;img.alt=alt||'';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
         img.onerror=()=>img.remove();container.classList.add('has-cover');container.prepend(img);
       };
-      const detail=item=>'/konten/?slug='+encodeURIComponent(item.slug||item.id||item.content_id||'');
+      const detail=item=>{const key=item.slug||item.id||item.content_id||'';return '/konten/?slug='+encodeURIComponent(key)+'&id='+encodeURIComponent(item.id||item.content_id||key);};
       function render(){
         const q=search.value.trim().toLocaleLowerCase('id-ID');
         const aliases={Sport:['sport','olahraga'],Politik:['politik','politics'],'Luar Negeri':['luar negeri','internasional','international','world','global'],Teknologi:['teknologi','technology','tech'],'Ekonomi & Bisnis':['ekonomi','bisnis','business','finance'],Hiburan:['hiburan','entertainment'],Cerpen:['cerpen','cerita pendek','short story'],Puisi:['puisi','poetry','poem'],Kreativitas:['kreativitas','creative'],'Bisnis Digital':['bisnis digital','digital business'],'Tips & Panduan':['tips','panduan','tutorial']};
