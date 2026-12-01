@@ -1849,6 +1849,12 @@ const pageTitle = 'VANNDIK CMS';
             statusEl.innerHTML='<div class="media-connect"><div><b>Google Drive belum terhubung</b><p>Hubungkan akun Google yang ditentukan agar CMS dapat menyimpan media ke folder khusus VANNDIK.</p></div><button class="action-btn" id="connectDrive">Hubungkan Google Drive ↗</button></div>';
             uploadPanel.hidden=true;$('#connectDrive').addEventListener('click',()=>{window.location.href='/api/cms/drive/connect';});return;
           }
+          if(data.reauthRequired){
+            statusEl.innerHTML='<div class="media-connect"><div><b>Google Drive perlu dihubungkan ulang</b><p>'+escapeHTML(data.reauthMessage||'Refresh token Google tidak dapat digunakan.')+'</p><small>File yang sudah tersimpan di Drive tidak dihapus. Hubungkan ulang akun dickv940@gmail.com untuk memulihkan akses CMS.</small></div><button class="action-btn" id="reconnectDrive">Hubungkan Ulang ↗</button></div>';
+            uploadPanel.hidden=true;
+            $('#reconnectDrive').addEventListener('click',()=>{window.location.href='/api/cms/drive/connect';});
+            return;
+          }
           statusEl.innerHTML='<div class="media-connect"><div><b><span class="drive-dot"></span> Google Drive terhubung</b><p>'+escapeHTML(data.email)+' · Folder: '+escapeHTML(data.folderName)+'</p><small>Media publik dapat ditampilkan di halaman website. Token akses disimpan terenkripsi di Cloudflare D1.</small></div><span class="status published">CONNECTED</span></div>';
           uploadPanel.hidden=false;await loadGallery();
         }catch(e){statusEl.innerHTML='<div class="media-warning">'+escapeHTML(e.message)+'</div>';uploadPanel.hidden=true;}
