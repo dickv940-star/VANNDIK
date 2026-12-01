@@ -40,7 +40,24 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
  let items=[],topic='Semua Berita';
  $('todayLabel').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
  const text=v=>String(v??'');
- const safeImage=item=>{try{const u=new URL(text(item.image_url));return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}};
+ const safeImage=item=>{
+  const keys=['image_url','featured_image','cover_image','thumbnail_url','image','thumbnail','featuredImage','coverImage','media_url','photo_url'];
+  let raw='';
+  for(const key of keys){
+   const value=item?.[key];
+   if(typeof value==='string'&&value.trim()){raw=value.trim();break}
+   if(value&&typeof value==='object'){
+    const candidate=value.url||value.src||value.path||value.publicUrl;
+    if(typeof candidate==='string'&&candidate.trim()){raw=candidate.trim();break}
+   }
+  }
+  if(!raw)return '';
+  try{
+   if(raw.startsWith('//'))raw=location.protocol+raw;
+   const u=new URL(raw,location.origin);
+   return ['https:','http:'].includes(u.protocol)?u.href:'';
+  }catch{return ''}
+ };
  const href=item=>'/konten/?slug='+encodeURIComponent(item.slug||'');
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
  const date=item=>{const raw=item.published_at||item.updated_at;if(!raw)return 'VANNDIK NEWS';const d=new Date(raw);return Number.isNaN(d.getTime())?'VANNDIK NEWS':d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})};
