@@ -1038,9 +1038,9 @@ const pageTitle = 'VANNDIK CMS';
           setMetric('execAffiliate',fmt(clicks.totalClicks),'D1 · '+fmt(clicks.totalClicks)+' klik dalam 30 hari');
           const points=Array.isArray(clicks.days)?clicks.days:[];
           const max=Math.max(1,...points.map(x=>Number(x.clicks||0)));
-          setHtml('execClickChart',points.length?'<div class="exec-bars">'+points.map(x=>'<div class="exec-bar-col" title="'+escapeHTML(x.day)+': '+fmt(x.clicks)+' klik"><i style="height:'+Math.max(3,Number(x.clicks||0)/max*100)+'%"></i><small>'+escapeHTML(String(x.day||'').slice(5))+'</small></div>').join('')+'</div>':'<div class="empty-state">Belum ada klik affiliate yang tercatat pada periode ini.</div>';
-          setText('execClickFreshness','Diperbarui '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB · data klik internal';
-        } catch(e) { setMetric('execAffiliate','—','Pelacakan internal belum dapat dibaca'); setHtml('execClickChart','<div class="empty-state">'+escapeHTML(e.message)+'</div>'; }
+          setHtml('execClickChart',points.length?'<div class="exec-bars">'+points.map(x=>'<div class="exec-bar-col" title="'+escapeHTML(x.day)+': '+fmt(x.clicks)+' klik"><i style="height:'+Math.max(3,Number(x.clicks||0)/max*100)+'%"></i><small>'+escapeHTML(String(x.day||'').slice(5))+'</small></div>').join('')+'</div>':'<div class="empty-state">Belum ada klik affiliate yang tercatat pada periode ini.</div>');
+          setText('execClickFreshness','Diperbarui '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB · data klik internal');
+        } catch(e) { setMetric('execAffiliate','—','Pelacakan internal belum dapat dibaca'); setHtml('execClickChart','<div class="empty-state">'+escapeHTML(e.message)+'</div>'); }
         try {
           const status=await api('google-growth/status');
           integrationRows.push({name:'Google Analytics 4',detail:status.connected?(status.ga4PropertyId?'Akun '+status.email+' · properti '+status.ga4PropertyId:'Akun terhubung · ID properti belum diatur'):'Belum terhubung',state:status.connected?'connected':'disconnected',action:status.configured&&!status.connected?'Hubungkan Google':'Atur koneksi'});
@@ -1092,13 +1092,13 @@ const pageTitle = 'VANNDIK CMS';
           const importedPlatforms=new Set((socialData.lastImports||[]).map(x=>x.platform));
           const platformNames={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',pinterest:'Pinterest',linkedin:'LinkedIn'};
           setHtml('execIntegrations',integrationRows.map(x=>'<div class="exec-integration"><span class="exec-state '+x.state+'"></span><div><b>'+escapeHTML(x.name)+'</b><small>'+escapeHTML(x.detail)+'</small></div><button '+(x.name==='Google AdSense'?'data-adsense-open':'data-google-connect')+'>'+escapeHTML(x.action)+'</button></div>').join('')+
-            Object.entries(platformNames).map(([id,name])=>{const imported=(socialData.lastImports||[]).find(x=>x.platform===id);return '<div class="exec-integration"><span class="exec-state '+(imported?'imported':'pending')+'"></span><div><b>'+name+'</b><small>'+(imported?'CSV terakhir diimpor '+escapeHTML(new Date(imported.last_import).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})):'Belum ada koneksi API atau impor CSV')+'</small></div><span class="exec-pending-label">'+(imported?'DATA DIIMPOR':'BELUM TERHUBUNG')+'</span></div>';}).join('');
+            Object.entries(platformNames).map(([id,name])=>{const imported=(socialData.lastImports||[]).find(x=>x.platform===id);return '<div class="exec-integration"><span class="exec-state '+(imported?'imported':'pending')+'"></span><div><b>'+name+'</b><small>'+(imported?'CSV terakhir diimpor '+escapeHTML(new Date(imported.last_import).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})):'Belum ada koneksi API atau impor CSV')+'</small></div><span class="exec-pending-label">'+(imported?'DATA DIIMPOR':'BELUM TERHUBUNG')+'</span></div>';}).join('')); 
           const socialItems=socialData.items||[];
-          setHtml('execSocialMetrics',socialItems.length?socialItems.map(x=>'<article class="exec-social-card"><small>'+escapeHTML((platformNames[x.platform]||x.platform).toUpperCase())+' · '+escapeHTML(x.metric.replaceAll('_',' '))+'</small><b>'+fmt(x.value)+'</b><span>'+escapeHTML(x.days)+' hari data · terakhir '+escapeHTML(x.latest_date)+'</span></article>').join(''):'<div class="empty-state">Belum ada statistik media sosial yang diimpor. Gunakan template CSV di halaman integrasi. Data impor akan diberi label terpisah dari API resmi.</div>';
+          setHtml('execSocialMetrics',socialItems.length?socialItems.map(x=>'<article class="exec-social-card"><small>'+escapeHTML((platformNames[x.platform]||x.platform).toUpperCase())+' · '+escapeHTML(x.metric.replaceAll('_',' '))+'</small><b>'+fmt(x.value)+'</b><span>'+escapeHTML(x.days)+' hari data · terakhir '+escapeHTML(x.latest_date)+'</span></article>').join(''):'<div class="empty-state">Belum ada statistik media sosial yang diimpor. Gunakan template CSV di halaman integrasi. Data impor akan diberi label terpisah dari API resmi.</div>');
           document.querySelectorAll('[data-google-connect]').forEach(btn=>btn.addEventListener('click',()=>{window.location.href='/admin/growth-settings/';}));
           document.querySelectorAll('[data-adsense-open]').forEach(btn=>btn.addEventListener('click',()=>{window.location.href='/admin/monetization/';}));
         } catch(e) {
-          setHtml('execIntegrations','<div class="empty-state">Status integrasi belum dapat dibaca: '+escapeHTML(e.message)+'</div>';
+          setHtml('execIntegrations','<div class="empty-state">Status integrasi belum dapat dibaca: '+escapeHTML(e.message)+'</div>');
           ['execUsers','execSessions','execViews','execSearchClicks','execImpressions','execShortsViews','execShortsWatch','execShortsSubs','execAdSenseRevenue','execAdSenseClicks','execAdSenseImpressions'].forEach(id=>setMetric(id,'—','Sumber belum tersedia'));
         }
         try {
@@ -1112,7 +1112,7 @@ const pageTitle = 'VANNDIK CMS';
           const roster=Object.entries(agents);
           setHtml('execAgentRoster',roster.length?roster.map(([id,agent])=>{const pending=jobs.find(job=>job.agent_id===id&&['queued','processing','waiting','paused'].includes(job.status));const last=messages.slice().reverse().find(message=>message.agent_id===id&&message.role==='assistant');const state=pending?(pending.status==='paused'?'PAUSED':pending.status==='waiting'?'MENUNGGU SPESIALIS':'ANTREAN'):last?'TERAKHIR AKTIF':'SIAP';const detail=pending?(pending.message||'Menunggu proses cloud'):last?String(last.content||'').slice(0,100):String(agent.role||'Belum ada aktivitas');return '<article class="exec-agent-card"><span class="exec-agent-dot '+(pending?'busy':last?'recent':'idle')+'"></span><div><b>'+escapeHTML(agent.name||id)+'</b><small>'+escapeHTML(agent.role||'Spesialis VANNDIK')+'</small><p>'+escapeHTML(detail)+'</p></div><em>'+state+'</em></article>';}).join(''):'<div class="empty-state">Daftar agen belum tersedia.</div>';
           const openAiButton=$('#execOpenAi'); if(openAiButton) openAiButton.onclick=()=>openView('airoom');
-        } catch(e) { setHtml('execAiJobs','<div class="empty-state">Status AI belum dapat dibaca: '+escapeHTML(e.message)+'</div>'; }
+        } catch(e) { setHtml('execAiJobs','<div class="empty-state">Status AI belum dapat dibaca: '+escapeHTML(e.message)+'</div>'); }
       };
       $('#execRefresh').addEventListener('click',async()=>{ $('#execRefresh').disabled=true; $('#execRefresh').textContent='Memuat…'; await refreshExecutive(); $('#execRefresh').disabled=false; $('#execRefresh').textContent='↻ Perbarui'; });
       await refreshExecutive();
