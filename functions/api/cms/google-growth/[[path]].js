@@ -161,11 +161,10 @@ async function buildAiGrowthInsights(env, report, contentRows) {
   if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') {
     throw new Error('Gemini AI gratis belum dikonfigurasi (GEMINI_API_KEY dan GEMINI_FREE_ONLY=true).');
   }
-  const configured = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const configured = String(env.GEMINI_MODEL || 'gemini-3.8-flash').trim();
   const models = [...new Set([
     configured,
-    String(env.GEMINI_FALLBACK_MODEL || 'gemini-2.5-flash-lite').trim(),
-    String(env.GEMINI_SECONDARY_MODEL || 'gemini-2.0-flash-lite').trim()
+    String(env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite').trim()
   ].filter(Boolean))];
   const input = {
     periodDays: report.periodDays,
