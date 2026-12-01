@@ -26,10 +26,22 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
       const title=document.getElementById('detailTitle'),excerpt=document.getElementById('detailExcerpt'),body=document.getElementById('detailBody');
       if(!slug){title.textContent='Konten tidak ditemukan';body.textContent='Pilih artikel atau berita dari koleksi VANNDIK.';return;}
       try{
-        const response=await fetch('/api/public/content?slug='+encodeURIComponent(slug));
+        const response=await fetch('/api/public/content?slug='+encodeURIComponent(slug),{headers:{accept:'application/json'}});
         const data=await response.json();
-        if(!response.ok||!data.item)throw new Error('Konten tidak ditemukan atau belum dipublikasikan.');
-        const item=data.item;
+        let item=data?.item||data?.content||(Array.isArray(data?.items)?data.items.find(x=>String(x.slug||x.id||x.content_id)===String(slug)):null);
+        // Fallback: some public API deployments expose published records by type, not by slug.
+        if(!item){
+          for(const type of ['news','article']){
+            const listResponse=await fetch('/api/public/content?type='+type,{headers:{accept:'application/json'}});
+            if(!listResponse.ok)continue;
+            const listData=await listResponse.json();
+            const records=Array.isArray(listData?.items)?listData.items:[];
+            item=records.find(x=>String(x.slug||'')===String(slug)||String(x.id||x.content_id||'')===String(slug));
+            if(item)break;
+          }
+        }
+        if(!response.ok&&!item)throw new Error(data?.error||'Konten tidak ditemukan atau belum dipublikasikan.');
+        if(!item)throw new Error('Konten tidak ditemukan. Pastikan berita sudah diterbitkan dan memiliki slug atau ID.');
         const seoTitle=item.seo_title||item.title+' — VANNDIK';
         const seoDescription=item.seo_description||item.excerpt||'Konten terbaru dari VANNDIK.';
         document.title=seoTitle;
