@@ -628,6 +628,53 @@ const pageTitle = 'VANNDIK CMS';
 
   
     .digital-repo-result{margin-top:8px;padding:10px;border:1px solid #2d4666;border-radius:6px;background:#0a1727;color:#8fc7ff;font-size:10px;line-height:1.7;overflow-wrap:anywhere}.digital-repo-result b{color:#54efa0}.digital-repo-result.error{border-color:#75434a;color:#ffabab}
+
+    /* VANNDIK Editorial Studio — compact viewport workspace (UI only) */
+    .modal-backdrop:has(.cms-composer){padding:12px!important;place-items:center!important;overflow:hidden!important}
+    .cms-composer{width:min(1380px,calc(100vw - 32px))!important;height:min(920px,calc(100dvh - 24px))!important;max-height:calc(100dvh - 24px)!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;border-radius:14px!important;box-shadow:0 28px 100px #000b,0 0 0 1px #5a8bc322!important}
+    .cms-composer>.modal-head{flex:0 0 auto!important;min-height:64px!important;padding:13px 22px!important}
+    .cms-composer>.modal-form.composer-form{flex:1 1 auto!important;min-height:0!important;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr) minmax(260px,310px)!important;align-content:start!important;align-items:start!important;gap:14px!important;padding:16px 18px 18px!important;scrollbar-gutter:stable}
+    .cms-composer .composer-main{min-width:0!important;gap:10px!important}
+    .cms-composer .composer-side{position:sticky!important;top:0!important;align-self:start!important;min-width:0!important;max-height:100%!important;overflow-y:auto!important;overscroll-behavior:contain;padding-right:3px;scrollbar-width:thin}
+    .cms-composer .composer-card{gap:8px!important;padding:12px!important}
+    .cms-composer .composer-card h4{padding-bottom:2px!important;font-size:10px!important;letter-spacing:.35px!important}
+    .cms-composer .composer-card .field,.cms-composer .composer-main>.field{gap:5px!important;padding:9px 11px!important}
+    .cms-composer .composer-main .title-field{padding:12px 15px!important}
+    .cms-composer .composer-main .title-field input{font-size:19px!important}
+    .cms-composer .composer-main .field textarea{min-height:58px!important;max-height:110px!important}
+    .cms-composer .body-editor-wrap{min-width:0!important}
+    .cms-composer .body-editor-head{padding:10px 13px!important}
+    .cms-composer .format-toolbar{position:relative!important;gap:6px!important;padding:7px 8px!important}
+    .cms-composer .toolbar-row{gap:4px!important}
+    .cms-composer .format-toolbar button{min-width:27px!important;height:27px!important;padding:0 6px!important}
+    .cms-composer .format-toolbar select{height:27px!important;max-width:125px!important}
+    .cms-composer .rich-body-editor{min-height:300px!important;height:clamp(300px,42vh,520px)!important;max-height:none!important;overflow:auto!important;padding:18px!important;line-height:1.75!important}
+    .cms-composer .cover-preview{min-height:105px!important}
+    .cms-composer .cover-preview img{max-height:145px!important}
+    .cms-composer .upload-drop{padding:11px 8px!important;gap:4px!important}
+    .cms-composer .composer-actions{position:sticky!important;bottom:-18px!important;z-index:3!important;flex-wrap:wrap!important;padding:11px 0 2px!important;background:linear-gradient(180deg,#0b142200 0%,#0b1422 24%)!important}
+    .cms-composer .composer-actions button{min-height:35px!important;padding:9px 12px!important}
+    .cms-composer .field-help,.cms-composer .upload-feedback{line-height:1.45!important}
+    @media(max-width:900px){.cms-composer>.modal-form.composer-form{grid-template-columns:minmax(0,1fr) 270px!important}}
+    @media(max-width:760px){
+      .modal-backdrop:has(.cms-composer){padding:6px!important;align-items:stretch!important}
+      .cms-composer{width:100%!important;height:calc(100dvh - 12px)!important;max-height:calc(100dvh - 12px)!important;border-radius:10px!important}
+      .cms-composer>.modal-head{min-height:56px!important;padding:11px 14px!important}
+      .cms-composer>.modal-form.composer-form{display:flex!important;flex-direction:column!important;gap:12px!important;padding:11px!important}
+      .cms-composer .composer-main,.cms-composer .composer-side{width:100%!important}
+      .cms-composer .composer-side{position:static!important;max-height:none!important;overflow:visible!important;order:2!important}
+      .cms-composer .composer-main{order:1!important}
+      .cms-composer .rich-body-editor{min-height:260px!important;height:38vh!important}
+      .cms-composer .composer-actions{position:sticky!important;bottom:-11px!important;margin-top:2px!important;padding:10px 0 11px!important;background:#0b1422!important}
+      .cms-composer .composer-actions button{flex:1 1 auto!important}
+    }
+    @media(max-height:720px) and (min-width:761px){
+      .cms-composer>.modal-form.composer-form{padding:11px 14px!important}
+      .cms-composer .rich-body-editor{height:34vh!important;min-height:230px!important}
+      .cms-composer .composer-card{gap:6px!important;padding:9px!important}
+      .cms-composer .cover-preview{min-height:80px!important}
+    }
+
 </style>
 
   <script>
