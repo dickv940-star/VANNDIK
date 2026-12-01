@@ -28,6 +28,13 @@ async function ensureTables(env) {
     env.CMS_DB.prepare(`CREATE TABLE IF NOT EXISTS cms_google_growth_snapshots (
       id TEXT PRIMARY KEY, period_days INTEGER NOT NULL DEFAULT 30,
       report_json TEXT NOT NULL, synced_at TEXT NOT NULL
+    )`),
+    env.CMS_DB.prepare(`CREATE TABLE IF NOT EXISTS cms_google_growth_url_inspections (
+      url TEXT PRIMARY KEY, content_id TEXT NOT NULL DEFAULT '', content_type TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '', verdict TEXT NOT NULL DEFAULT 'UNKNOWN', coverage_state TEXT NOT NULL DEFAULT '',
+      indexing_state TEXT NOT NULL DEFAULT '', last_crawl_time TEXT NOT NULL DEFAULT '', page_fetch_state TEXT NOT NULL DEFAULT '',
+      robots_txt_state TEXT NOT NULL DEFAULT '', sitemap TEXT NOT NULL DEFAULT '', inspection_json TEXT NOT NULL DEFAULT '{}',
+      checked_at TEXT NOT NULL
     )`)
   ]);
 }
@@ -81,6 +88,88 @@ async function googlePost(url, token, payload) {
   return data;
 }
 function dateDaysAgo(days) { const d = new Date(); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10); }
+function cleanInspection(item, url) {
+  const x = item?.inspectionResult || {};
+  const verdict = x.indexStatusResult?.verdict || 'UNKNOWN';
+  return {
+    url, verdict,
+    coverageState: x.indexStatusResult?.coverageState || '',
+    indexingState: x.indexStatusResult?.indexingState || '',
+    lastCrawlTime: x.indexStatusResult?.lastCrawlTime || '',
+    pageFetchState: x.indexStatusResult?.pageFetchState || '',
+    robotsTxtState: x.indexStatusResult?.robotsTxtState || '',
+    sitemap: (x.sitemap || []).join(', '),
+    referringUrls: x.indexStatusResult?.referringUrls || []
+  };
+}
+async function inspectPublishedUrls(env, token, siteUrl, limit = 20) {
+  const rows = await env.CMS_DB.prepare(`SELECT c.id,c.type,c.title,c.slug,c.updated_at,c.published_at,s.canonical_url,
+    i.checked_at AS inspected_at
+    FROM cms_content c
+    LEFT JOIN cms_content_seo s ON s.content_id=c.id
+    LEFT JOIN cms_google_growth_url_inspections i ON i.url=CASE
+      WHEN s.canonical_url LIKE 'https://%' THEN s.canonical_url
+      WHEN c.type='product' THEN 'https://vanndik.pages.dev/produk/'||c.slug||'/'
+      ELSE 'https://vanndik.pages.dev/konten/'||c.slug||'/' END
+    WHERE c.status='published' ORDER BY COALESCE(c.published_at,c.updated_at) DESC LIMIT 200`).all();
+  const cutoff = Date.now() - 7 * 86400000;
+  const candidates = (rows.results || []).map(row => {
+    const url = row.canonical_url && /^https:\/\//i.test(row.canonical_url) ? row.canonical_url :
+      'https://vanndik.pages.dev' + (row.type === 'product' ? '/produk/' : '/konten/') + encodeURIComponent(row.slug) + '/';
+    return { ...row, url };
+  }).filter(row => !row.inspected_at || Date.parse(row.inspected_at) < cutoff).slice(0, limit);
+  const errors = [];
+  let checked = 0;
+  for (const row of candidates) {
+    try {
+      const response = await googlePost('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', token, {
+        inspectionUrl: row.url, siteUrl, languageCode: 'id-ID'
+      });
+      const result = cleanInspection(response, row.url);
+      await env.CMS_DB.prepare(`INSERT INTO cms_google_growth_url_inspections
+        (url,content_id,content_type,title,verdict,coverage_state,indexing_state,last_crawl_time,page_fetch_state,robots_txt_state,sitemap,inspection_json,checked_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET
+        content_id=excluded.content_id,content_type=excluded.content_type,title=excluded.title,verdict=excluded.verdict,
+        coverage_state=excluded.coverage_state,indexing_state=excluded.indexing_state,last_crawl_time=excluded.last_crawl_time,
+        page_fetch_state=excluded.page_fetch_state,robots_txt_state=excluded.robots_txt_state,sitemap=excluded.sitemap,
+        inspection_json=excluded.inspection_json,checked_at=excluded.checked_at`)
+        .bind(row.url,row.id,row.type,row.title||'',result.verdict,result.coverageState,result.indexingState,
+          result.lastCrawlTime,result.pageFetchState,result.robotsTxtState,result.sitemap,JSON.stringify(result),new Date().toISOString()).run();
+      checked++;
+    } catch (e) { errors.push(row.url + ': ' + e.message); }
+  }
+  const summary = await env.CMS_DB.prepare(`SELECT verdict,COUNT(*) AS count FROM cms_google_growth_url_inspections GROUP BY verdict`).all();
+  const latest = await env.CMS_DB.prepare(`SELECT url,content_type,title,verdict,coverage_state,indexing_state,last_crawl_time,page_fetch_state,robots_txt_state,sitemap,checked_at
+    FROM cms_google_growth_url_inspections ORDER BY checked_at DESC LIMIT 100`).all();
+  return { checked, due: candidates.length, totals: summary.results || [], items: latest.results || [], warnings: errors };
+}
+async function buildAiGrowthInsights(env, report, contentRows) {
+  if (!env.GEMINI_API_KEY || String(env.GEMINI_FREE_ONLY || '').toLowerCase() !== 'true') {
+    throw new Error('Gemini AI gratis belum dikonfigurasi (GEMINI_API_KEY dan GEMINI_FREE_ONLY=true).');
+  }
+  const model = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const input = {
+    periodDays: report.periodDays,
+    searchConsole: report.searchConsole,
+    analytics: report.analytics,
+    indexing: report.indexing,
+    recentPublishedContent: contentRows
+  };
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(env.GEMINI_API_KEY), {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: 'Anda adalah analis Growth Intelligence VANNDIK. Analisis hanya data yang diberikan. Jangan mengarang angka, status indeks, tren, atau keyword. Jika data tidak cukup, nyatakan belum cukup. Berikan rekomendasi praktis dalam bahasa Indonesia. Kembalikan JSON valid dengan properti summary (string), growingContent (array objek title,url,reason), notIndexed (array objek title,url,status,action), opportunities (array objek topic,reason,action), actions (array string).' }] },
+      contents: [{ role: 'user', parts: [{ text: 'Buat laporan pertumbuhan berdasarkan data berikut. Bedakan fakta, indikasi, dan saran. Prioritaskan tindakan yang paling berdampak.\n' + JSON.stringify(input) }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 1600, responseMimeType: 'application/json' }
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error('Gemini ' + response.status + ': ' + String(data.error?.message || 'gagal membuat laporan').slice(0, 220));
+  const raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+  if (!raw) throw new Error('Gemini tidak mengembalikan laporan.');
+  const clean = raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
+  return { ...JSON.parse(clean), model, generatedAt: new Date().toISOString(), provider: 'gemini-free' };
+}
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
@@ -161,7 +250,7 @@ export async function onRequest({ request, env }) {
       const config = await env.CMS_DB.prepare("SELECT search_console_site,ga4_property_id FROM cms_google_growth_config WHERE id='primary'").first();
       if (!config?.search_console_site || !config?.ga4_property_id) return json({ error: 'Lengkapi properti Search Console dan GA4 di Pengaturan Growth sebelum sinkronisasi otomatis.' }, 400);
       const token = await getAccessToken(env);
-      const result = { periodDays: days, searchConsole: null, analytics: null, youtube: null, warnings: [] };
+      const result = { periodDays: days, searchConsole: null, analytics: null, indexing: null, aiInsights: null, youtube: null, warnings: [] };
       if (config.search_console_site) {
         try {
           const data = await googlePost('https://searchconsole.googleapis.com/webmasters/v3/sites/' + encodeURIComponent(config.search_console_site) + '/searchAnalytics/query', token, {
@@ -206,7 +295,7 @@ export async function onRequest({ request, env }) {
             // Never sum daily distinct users to estimate period-wide unique users.
             // Use Google's own aggregated totals only; daily rows remain chart-only.
             totals: totals?.length ? totals.map((x, i) => ({ metric: metricNames[i], value: Number(x.value || 0) })) : [],
-            topPages: []
+            topPages: [], channels: [], landingPages: []
           };
           if (!totals?.length) result.warnings.push('GA4: Google tidak mengembalikan agregasi total; KPI periode disembunyikan agar tidak menampilkan penjumlahan pengguna harian yang keliru.');
           try {
@@ -252,6 +341,28 @@ export async function onRequest({ request, env }) {
         };
       } catch (e) {
         result.warnings.push('YouTube Analytics: ' + e.message);
+      }
+      if (cronAuthorized && config.search_console_site) {
+        try {
+          result.indexing = await inspectPublishedUrls(env, token, config.search_console_site, 20);
+          if (result.indexing.warnings?.length) result.warnings.push(...result.indexing.warnings.slice(0, 5));
+        } catch (e) { result.warnings.push('URL Inspection: ' + e.message); }
+      } else {
+        try {
+          const summary = await env.CMS_DB.prepare('SELECT verdict,COUNT(*) AS count FROM cms_google_growth_url_inspections GROUP BY verdict').all();
+          const items = await env.CMS_DB.prepare('SELECT url,content_type,title,verdict,coverage_state,indexing_state,last_crawl_time,page_fetch_state,robots_txt_state,sitemap,checked_at FROM cms_google_growth_url_inspections ORDER BY checked_at DESC LIMIT 100').all();
+          result.indexing = { checked: 0, due: 0, totals: summary.results || [], items: items.results || [] };
+        } catch (e) { result.warnings.push('Status indeks tersimpan: ' + e.message); }
+      }
+      if (cronAuthorized) {
+        try {
+          const content = await env.CMS_DB.prepare("SELECT id,type,title,slug,published_at FROM cms_content WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 30").all();
+          const contentRows = (content.results || []).map(row => ({
+            title: row.title, type: row.type, url: 'https://vanndik.pages.dev' + (row.type === 'product' ? '/produk/' : '/konten/') + encodeURIComponent(row.slug) + '/',
+            publishedAt: row.published_at
+          }));
+          result.aiInsights = await buildAiGrowthInsights(env, result, contentRows);
+        } catch (e) { result.warnings.push('AI Growth Intelligence: ' + e.message); }
       }
       const syncedAt = new Date().toISOString();
       // Persist the latest successful/partial Google API snapshot for audit and fallback.
