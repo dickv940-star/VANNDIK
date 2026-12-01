@@ -205,7 +205,7 @@ export async function onRequest({ request, env }) {
       return Response.redirect(new URL('/admin/monetization/?google_connected=1', url.origin).toString(), 302);
     }
 
-    const cronSecret = env.GOOGLE_GROWTH_CRON_TOKEN || '';
+    const cronSecret = env.GOOGLE_GROWTH_CRON_TOKEN || env.AI_JOBS_CRON_TOKEN || '';
     const cronAuthorized = !!cronSecret && request.headers.get('authorization') === 'Bearer ' + cronSecret;
     if (cronAuthorized && path !== 'report') return json({ error: 'Token terjadwal hanya boleh mengakses endpoint laporan.' }, 403);
     const admin = cronAuthorized ? { id: 'scheduled-google-sync', email: 'scheduled@vanndik.internal', role: 'system' } : await adminFor(request, env);
@@ -316,11 +316,12 @@ export async function onRequest({ request, env }) {
             const channels = await googlePost('https://analyticsdata.googleapis.com/v1beta/properties/' + config.ga4_property_id + ':runReport', token, {
               dateRanges: [{ startDate: days + 'daysAgo', endDate: 'yesterday' }],
               metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'engagedSessions' }, { name: 'engagementRate' }],
-              dimensions: [{ name: 'sessionDefaultChannelGroup' }],
+              dimensions: [{ name: 'sessionDefaultChannelGroup' }, { name: 'sessionSourceMedium' }],
               orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 15
             });
             result.analytics.channels = (channels.rows || []).map(row => ({
               channel: row.dimensionValues?.[0]?.value || '(not set)',
+              sourceMedium: row.dimensionValues?.[1]?.value || '(not set)',
               sessions: Number(row.metricValues?.[0]?.value || 0),
               users: Number(row.metricValues?.[1]?.value || 0),
               engagedSessions: Number(row.metricValues?.[2]?.value || 0),
