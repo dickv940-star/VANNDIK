@@ -52,7 +52,7 @@ const languages = [
     <!-- Google AdSense: VANNDIK -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7217622114912432" crossorigin="anonymous"></script>
 </head>
-  <body data-cms-page={active.replaceAll("/", "") || "home"}>
+  <body id="top" data-cms-page={active.replaceAll("/", "") || "home"}>
     <div class="site-shell">
       <header class="site-header inner-header">
         <a class="wordmark" href="/" aria-label="VANNDIK home"><img class="brand-logo" src={vanndikLogo.src} alt="VANNDIK" /></a>
@@ -76,9 +76,23 @@ const languages = [
         <slot />
       </main>
       <footer class="site-footer inner-footer">
-        <a class="wordmark footer-wordmark" href="/" aria-label="VANNDIK home"><img class="brand-logo footer-brand-logo" src={vanndikLogo.src} alt="VANNDIK" /></a>
-        <p>Ruang digital untuk ide, karya, teknologi, dan kemungkinan baru.</p>
-        <div class="footer-meta"><span>© {new Date().getFullYear()} VANNDIK</span><a href="#top">KEMBALI KE ATAS ↑</a></div>
+        <div class="footer-main">
+          <div class="footer-brand">
+            <a class="wordmark footer-wordmark" href="/" aria-label="VANNDIK home"><img class="brand-logo footer-brand-logo" src={vanndikLogo.src} alt="VANNDIK" /></a>
+            <p>Ruang digital untuk ide, karya, teknologi, dan kemungkinan baru.</p>
+            <span class="footer-brand-note">INFORMASI · INOVASI · INSPIRASI</span>
+          </div>
+          <nav class="footer-nav" aria-label="Navigasi footer">
+            <div><span class="footer-nav-title">JELAJAHI</span><a href="/">Beranda</a><a href="/tentang/">Tentang VANNDIK</a></div>
+            <div><span class="footer-nav-title">KONTEN</span><a href="/berita/">Berita terbaru</a><a href="/artikel/">Artikel & wawasan</a></div>
+            <div><span class="footer-nav-title">EKOSISTEM</span><a href="/produk/">Produk</a><a href="/aplikasi/">Aplikasi</a><a href="/game/">Game</a></div>
+          </nav>
+        </div>
+        <div class="footer-bottom">
+          <span>© {new Date().getFullYear()} VANNDIK. Hak cipta dilindungi.</span>
+          <span class="footer-bottom-note">Dibuat untuk terus belajar dan berkembang.</span>
+          <a href="#top">KEMBALI KE ATAS <span aria-hidden="true">↑</span></a>
+        </div>
       </footer>
     </div>
     <script is:inline>
@@ -210,6 +224,7 @@ const languages = [
       .app-icon{border-color:#a855f766;background:#a855f71a;color:#c99aff;box-shadow:0 0 18px #a855f71a}
       .status-soon{border-color:#39ff8855;color:#39ff88;background:#39ff8810}
       .inner-footer{border-color:rgba(143,160,196,.18)}
+      .inner-footer{display:block;width:min(1120px,calc(100% - 48px));padding:42px 0 22px;margin:0 auto;border-top:1px solid rgba(143,160,196,.18)}.footer-main{display:grid;grid-template-columns:minmax(220px,.9fr) 1.5fr;gap:60px;padding-bottom:35px}.footer-brand p{max-width:270px;margin:16px 0 13px;color:#94a2b8;font-size:12px;line-height:1.8}.footer-brand-note{color:#4f8fc8;font-size:8px;font-weight:800;letter-spacing:1.7px}.footer-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:25px}.footer-nav>div{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.footer-nav-title{margin-bottom:5px;color:#5ccfea;font-size:8px;font-weight:800;letter-spacing:1.7px}.footer-nav a{color:#a4b1c4;font-size:11px;transition:color .2s}.footer-nav a:hover{color:#fff}.footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:18px;border-top:1px solid rgba(143,160,196,.13);color:#75849b;font-size:9px}.footer-bottom-note{color:#66768e}.footer-bottom>a{color:#a9bad0;font-size:8px;font-weight:800;letter-spacing:1.2px}.footer-bottom>a span{margin-left:6px;color:#5bd4f0;font-size:13px}@media(max-width:680px){.inner-footer{width:calc(100% - 44px);padding-top:32px}.footer-main{grid-template-columns:1fr;gap:30px;padding-bottom:25px}.footer-nav{gap:12px}.footer-nav>div{gap:10px}.footer-nav a{font-size:10px}.footer-bottom{display:grid;grid-template-columns:1fr auto;gap:9px}.footer-bottom-note{grid-column:1;grid-row:2}.footer-bottom>a{grid-column:2;grid-row:1/3;align-self:center;text-align:right}}
       @media(max-width:680px){.inner-header .desktop-nav.is-open{background:#080b12}}
 \n    </style>
   </body>
