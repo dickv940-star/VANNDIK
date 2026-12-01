@@ -30,12 +30,12 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
         try{
           const u=new URL(String(value),location.origin);
           if(!['https:','http:'].includes(u.protocol))return [];
-          if(/(^|\\.)drive\\.google\\.com$/i.test(u.hostname)){
-            const id=u.searchParams.get('id')||u.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1];
+          if(/(^|\.)drive\.google\.com$/i.test(u.hostname)){
+            const id=u.searchParams.get('id')||u.pathname.match(/\/file\/d\/([^/]+)/)?.[1];
             if(id)return ['https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w1600','https://drive.google.com/uc?export=view&id='+encodeURIComponent(id)];
           }
           if(u.hostname==='commons.wikimedia.org'){
-            const hash=u.hash.match(/\\/media\\/File:([^?]+)/i),filePath=u.pathname.match(/\\/wiki\\/File:(.+)$/i);
+            const hash=u.hash.match(/\/media\/File:([^?]+)/i),filePath=u.pathname.match(/\/wiki\/File:(.+)$/i);
             const file=hash?decodeURIComponent(hash[1]):filePath?decodeURIComponent(filePath[1]):'';
             if(file)return ['https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file)];
           }
