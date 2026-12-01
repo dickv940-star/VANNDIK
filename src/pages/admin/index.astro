@@ -1424,9 +1424,9 @@ const pageTitle = 'VANNDIK CMS';
       input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();if(!busy)void sendMessage();}});
 
       function parsePublishingPaste(raw){
-        const source=String(raw||'').replace(/\\r/g,'').trim();
+        const source=String(raw||'').replace(/\r/g,'').trim();
         if(source.length<120)throw new Error('Naskah terlalu pendek. Tempel artikel lengkap dari ChatGPT.');
-        const lines=source.split('\\n');
+        const lines=source.split('\n');
         const meta={};
         const metadataLabels={
           'seo title':'seo_title','judul seo':'seo_title','url slug':'slug','slug':'slug',
@@ -1438,32 +1438,32 @@ const pageTitle = 'VANNDIK CMS';
           'photo credit':'photo_credit','image credit':'photo_credit','kredit foto':'photo_credit',
           'photo license':'photo_license','image license':'photo_license','lisensi foto':'photo_license'
         };
-        const cleanValue=value=>String(value||'').trim().replace(/^\\*\\*(.*?)\\*\\*$/,'$1').replace(/^["']|["']$/g,'').trim();
+        const cleanValue=value=>String(value||'').trim().replace(/^\*\*(.*?)\*\*$/,'$1').replace(/^["']|["']$/g,'').trim();
         let firstHeading=-1, title='';
-        for(let i=0;i<lines.length;i++){const m=lines[i].match(/^#\\s+(.+?)\\s*#*$/);if(m){firstHeading=i;title=cleanValue(m[1]);break;}}
-        if(!title){const first=lines.find(x=>x.trim());title=cleanValue(first||'').replace(/^#+\\s*/,'');firstHeading=lines.findIndex(x=>x.trim()===first);}
+        for(let i=0;i<lines.length;i++){const m=lines[i].match(/^#\s+(.+?)\s*#*$/);if(m){firstHeading=i;title=cleanValue(m[1]);break;}}
+        if(!title){const first=lines.find(x=>x.trim());title=cleanValue(first||'').replace(/^#+\s*/,'');firstHeading=lines.findIndex(x=>x.trim()===first);}
         if(!title)throw new Error('Judul berita tidak ditemukan.');
         let excerpt='',bodyStart=Math.max(0,firstHeading+1);
         while(bodyStart<lines.length&&!lines[bodyStart].trim())bodyStart++;
-        if(bodyStart<lines.length&&/^\\*\\*.+\\*\\*$/.test(lines[bodyStart].trim())){excerpt=cleanValue(lines[bodyStart].trim());bodyStart++;}
-        else if(bodyStart<lines.length&&!/^#{1,6}\\s/.test(lines[bodyStart].trim())&&lines[bodyStart].trim().length<500){excerpt=cleanValue(lines[bodyStart].trim());bodyStart++;}
+        if(bodyStart<lines.length&&/^\*\*.+\*\*$/.test(lines[bodyStart].trim())){excerpt=cleanValue(lines[bodyStart].trim());bodyStart++;}
+        else if(bodyStart<lines.length&&!/^#{1,6}\s/.test(lines[bodyStart].trim())&&lines[bodyStart].trim().length<500){excerpt=cleanValue(lines[bodyStart].trim());bodyStart++;}
         let metadataStart=lines.length;
         const bodyLines=[];
         for(let i=bodyStart;i<lines.length;i++){
           const line=lines[i],trim=line.trim();
-          if(/^#{1,3}\\s*(pengaturan seo|seo metadata|seo settings|metadata seo)\\s*$/i.test(trim)){metadataStart=Math.min(metadataStart,i);break;}
+          if(/^#{1,3}\s*(pengaturan seo|seo metadata|seo settings|metadata seo)\s*$/i.test(trim)){metadataStart=Math.min(metadataStart,i);break;}
           let matched=false;
-          let m=trim.match(/^\\|?\\s*(SEO Title|Judul SEO|URL Slug|Slug|Meta Description|Deskripsi Meta|Focus Keyword|Kata Kunci Utama|Additional Keywords|SEO Keywords|Keywords|Category|Kategori|Tags|Tag|Image URL|Cover Image URL|Cover URL|Photo URL|URL Foto|Foto Cover|Photo Credit|Image Credit|Kredit Foto|Photo License|Image License|Lisensi Foto)\\s*\\|?\\s*:?\\s*(.*?)\\s*\\|?$/i);
+          let m=trim.match(/^\|?\s*(SEO Title|Judul SEO|URL Slug|Slug|Meta Description|Deskripsi Meta|Focus Keyword|Kata Kunci Utama|Additional Keywords|SEO Keywords|Keywords|Category|Kategori|Tags|Tag|Image URL|Cover Image URL|Cover URL|Photo URL|URL Foto|Foto Cover|Photo Credit|Image Credit|Kredit Foto|Photo License|Image License|Lisensi Foto)\s*\|?\s*:?\s*(.*?)\s*\|?$/i);
           if(m){const key=metadataLabels[m[1].toLowerCase()];if(key&&m[2])meta[key]=cleanValue(m[2]);matched=true;}
           if(!matched)bodyLines.push(line);
         }
-        let body=bodyLines.join('\\n').trim();
+        let body=bodyLines.join('\n').trim();
         if(!body||body.length<100)throw new Error('Isi berita belum terbaca atau kurang dari 100 karakter.');
         const suppliedImage=String($('#aiPasteImage')?.value||'').trim();
         if(suppliedImage)meta.image_url=suppliedImage;
         if(meta.photo_credit||meta.photo_license){
-          body+='\\n\\n---\\n';
-          if(meta.photo_credit)body+='**Photo credit:** '+meta.photo_credit+'\\n';
+          body+='\n\n---\n';
+          if(meta.photo_credit)body+='**Photo credit:** '+meta.photo_credit+'\n';
           if(meta.photo_license)body+='**Photo license:** '+meta.photo_license;
         }
         let imageUrl=String(meta.image_url||'').trim();
@@ -1477,10 +1477,10 @@ const pageTitle = 'VANNDIK CMS';
             if(!/^https?:$/.test(new URL(imageUrl).protocol))imageUrl='';
           }catch{imageUrl='';}
         }
-        const slug=String(meta.slug||title).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
+        const slug=String(meta.slug||title).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90);
         const tags=String(meta.tags||meta.seo_keywords||'').split(/[,;|]/).map(x=>x.trim()).filter(Boolean).slice(0,20);
         const seoTitle=String(meta.seo_title||title).slice(0,70);
-        const seoDescription=String(meta.seo_description||excerpt||body.replace(/[#*_>]/g,' ').replace(/\\s+/g,' ').trim()).slice(0,160);
+        const seoDescription=String(meta.seo_description||excerpt||body.replace(/[#*_>]/g,' ').replace(/\s+/g,' ').trim()).slice(0,160);
         return {type:$('#aiPasteType').value||'news',title,slug,excerpt:excerpt.slice(0,600),body,image_url:imageUrl,category:meta.category||'Sepak Bola Internasional',tags,seo_title:seoTitle,seo_description:seoDescription,seo_keywords:meta.seo_keywords||meta.focus_keyword||tags.join(', '),status:'draft',featured:false,sort_order:0};
       }
       $('#aiPasteCreate').addEventListener('click',async()=>{
