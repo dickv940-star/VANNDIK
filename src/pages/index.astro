@@ -249,13 +249,14 @@ document.addEventListener('click',(event)=>{
   try{const u=new URL(raw,location.origin);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return ''}
  };
  const date=item=>{const d=new Date(item.published_at||item.created_at||Date.now());return Number.isNaN(d.getTime())?'TERBARU':d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});};
+ const setCover=(node,url)=>{if(!node||!url)return;const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.decoding='async';img.onerror=()=>img.remove();img.style.cssText='position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;';node.style.position='relative';node.prepend(img);};
  Promise.all(['article','news'].map(type=>fetch('/api/public/content?type='+type,{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():{items:[]})))
  .then(results=>{
   const items=results.flatMap(result=>Array.isArray(result.items)?result.items:[]).sort((a,b)=>new Date(b.published_at||b.created_at||0)-new Date(a.published_at||a.created_at||0));
   if(!items.length)return;
   const first=items[0],info=lead.querySelector('.story-info'),visual=lead.querySelector('.lead-art');
   lead.href=detail(first);
-  if(visual){const tag=visual.querySelector('.story-tag');if(tag)tag.textContent=text(first.category||first.type||'PILIHAN').toUpperCase()+' / UTAMA';const image=safeImage(first);if(image){visual.style.backgroundImage='linear-gradient(135deg,#10213a88,#10213a55),url("'+image.replace(/"/g,'%22')+'")';visual.style.backgroundSize='cover';visual.style.backgroundPosition='center';}}
+  if(visual){const tag=visual.querySelector('.story-tag');if(tag)tag.textContent=text(first.category||first.type||'PILIHAN').toUpperCase()+' / UTAMA';const image=safeImage(first);if(image)setCover(visual,image);}
   if(info){
    const meta=info.querySelector('.story-meta');if(meta)meta.textContent=text(first.type==='news'?'VANNDIK NEWS':'VANNDIK JOURNAL')+'  •  '+date(first);
    const h=info.querySelector('h3');if(h)h.textContent=text(first.title);
@@ -268,9 +269,9 @@ document.addEventListener('click',(event)=>{
    const meta=card.querySelector('.story-meta');if(meta)meta.textContent=text(item.category||item.type||'VANNDIK').toUpperCase()+'  •  '+date(item);
    const h=card.querySelector('h3');if(h)h.textContent=text(item.title);
    const action=card.querySelector('.continue-link');if(action)action.innerHTML='Baca selengkapnya <b>↗</b>';
-   const image=safeImage(item),art=card.querySelector('.side-art');if(image&&art){art.style.backgroundImage='linear-gradient(135deg,#0d1b2b55,#0d1b2b66),url("'+image.replace(/"/g,'%22')+'")';art.style.backgroundSize='cover';art.style.backgroundPosition='center';}
+   const image=safeImage(item),art=card.querySelector('.side-art');if(image&&art)setCover(art,image);
   });
-  cards.slice(Math.max(0,items.length-1)).forEach(card=>{if(items.length<4)card.hidden=true;});
+  cards.forEach((card,index)=>{card.style.display=index<items.length-1?'grid':'none';});
   const note=document.querySelector('.editorial-note');if(note)note.hidden=true;
  }).catch(error=>console.warn('VANNDIK homepage feed unavailable',error));
 })();
