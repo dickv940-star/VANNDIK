@@ -63,6 +63,39 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
     @media(max-width:650px){.article-intro{min-height:700px;padding:105px 24px 75px}.article-intro h1{font-size:58px;letter-spacing:-3.5px}.article-intro p{max-width:330px}.intro-art{top:auto;bottom:52px;right:50%;transform:translateX(50%) scale(.68);transform-origin:center bottom;opacity:.75}.intro-bottom{left:24px;right:24px;bottom:20px;font-size:6px;letter-spacing:1px}.journal-section{width:calc(100% - 40px);padding-top:58px}.journal-heading h2{font-size:32px}.journal-count{display:none}.journal-tools{align-items:stretch;flex-direction:column}.category-list{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px}.category-chip{white-space:nowrap}.article-search{width:100%}.article-feature{grid-template-columns:1fr}.feature-visual{min-height:245px}.feature-copy{padding:25px}.feature-copy h3{font-size:24px}.latest-heading{margin-top:52px}.latest-note{display:none}.article-grid{grid-template-columns:1fr 1fr;gap:10px}.card-art{height:145px;padding:12px}.art-label,.art-foot{left:12px;font-size:6px}.card-art>b{left:12px;bottom:35px;font-size:25px}.card-copy{padding:13px}.card-meta{font-size:6px;flex-wrap:wrap}.card-copy h3{font-size:14px}.card-copy p{font-size:10px}.card-bottom{font-size:6px}.journal-footer{font-size:6px;letter-spacing:.8px}}
     @media(max-width:390px){.article-grid{grid-template-columns:1fr}.card-art{height:190px}.article-intro h1{font-size:51px}}
     @media(prefers-reduced-motion:reduce){.journal-card{transition:none}}
+
+    /* Editorial polish: consistent spacing, readable cards and responsive controls */
+    .journal-section{color:#edf4ff;font-family:"DM Sans",Inter,system-ui,sans-serif}
+    .article-intro{font-family:"DM Sans",Inter,system-ui,sans-serif}
+    .article-intro h1,.journal-heading h2,.latest-heading h2,.feature-copy h3,.card-copy h3{font-family:Manrope,"DM Sans",sans-serif}
+    .article-intro{border-bottom:1px solid rgba(91,145,220,.18)}
+    .intro-link{border-radius:4px;background:rgba(29,91,164,.12);transition:background .2s,border-color .2s,transform .2s}
+    .intro-link:hover{background:rgba(40,119,220,.2);border-color:#78b7ff;transform:translateY(-2px)}
+    .journal-tools{position:relative}
+    .category-chip{border-radius:4px;min-height:34px}
+    .category-chip.is-active{box-shadow:0 0 18px rgba(43,125,255,.12)}
+    .article-search{min-height:39px;background:#0b121e}
+    .article-feature{overflow:hidden;border-radius:8px;box-shadow:0 16px 42px rgba(0,0,0,.18)}
+    .feature-visual{background-color:#10213a}
+    .feature-copy{background:radial-gradient(ellipse at 100% 0%,rgba(39,105,196,.10),transparent 55%),#0d1522}
+    .read-link{display:inline-flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid rgba(120,170,255,.45);text-decoration:none}
+    .article-grid{align-items:stretch}
+    .journal-card{border-radius:7px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+    .card-art{background-position:center;background-size:cover}
+    .card-copy h3{min-height:46px}
+    .card-copy p{min-height:56px}
+    .journal-card a:focus-visible,.category-chip:focus-visible,.article-search:focus-within,.intro-link:focus-visible{outline:2px solid #71cfe7;outline-offset:3px}
+    @media(max-width:650px){
+      .journal-section{padding-bottom:36px}
+      .article-feature{border-radius:6px}
+      .article-grid{align-items:stretch}
+      .card-copy h3{min-height:0}
+      .card-copy p{min-height:0}
+      .journal-card{min-width:0}
+    }
+    @media(hover:hover){
+      .journal-card:hover{box-shadow:0 14px 34px rgba(0,0,0,.24),0 0 22px rgba(51,131,255,.08)}
+    }
   </style>
   <script is:inline>
     (() => {
@@ -71,7 +104,7 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
       let items=[],selected='Semua Artikel';
       const text=value=>String(value||'');
       const safeUrl=value=>{try{const u=new URL(value,location.origin);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}};
-      const detail=item=>'/konten/?slug='+encodeURIComponent(item.slug||'');
+      const detail=item=>'/konten/?slug='+encodeURIComponent(item.slug||item.id||item.content_id||'');
       function render(){
         const q=search.value.trim().toLocaleLowerCase('id-ID');
         const aliases={Sport:['sport','olahraga'],Politik:['politik','politics'],'Luar Negeri':['luar negeri','internasional','international','world','global'],Teknologi:['teknologi','technology','tech'],'Ekonomi & Bisnis':['ekonomi','bisnis','business','finance'],Hiburan:['hiburan','entertainment'],Cerpen:['cerpen','cerita pendek','short story'],Puisi:['puisi','poetry','poem'],Kreativitas:['kreativitas','creative'],'Bisnis Digital':['bisnis digital','digital business'],'Tips & Panduan':['tips','panduan','tutorial']};
@@ -86,7 +119,7 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
           const card=document.createElement('article');card.className='journal-card';
           const link=document.createElement('a');link.href=detail(item);link.style.cssText='display:block;color:inherit;text-decoration:none';
           const visual=document.createElement('div');visual.className='card-art';visual.style.background='linear-gradient(135deg,#173d6a,#0b1422)';
-          const image=safeUrl(item.image_url);if(image){visual.style.backgroundImage='linear-gradient(0deg,#07101bd9,transparent 75%),url("'+image.replace(/"/g,'%22')+'")';visual.style.backgroundSize='cover';visual.style.backgroundPosition='center'}
+          const rawImage=item.image_url||item.featured_image||item.cover_image||item.thumbnail_url||item.image||item.thumbnail||item.featuredImage||item.coverImage;const image=safeUrl(typeof rawImage==='object'?(rawImage.url||rawImage.src||rawImage.path||rawImage.publicUrl):rawImage);if(image){visual.style.backgroundImage='linear-gradient(0deg,#07101bd9,transparent 75%),url("'+image.replace(/"/g,'%22')+'")';visual.style.backgroundSize='cover';visual.style.backgroundPosition='center'}
           const label=document.createElement('span');label.className='art-label';label.textContent=text(item.category||'ARTIKEL').toUpperCase();
           const headline=document.createElement('b');headline.textContent=text(item.title).slice(0,70);headline.style.cssText='font-size:clamp(18px,2vw,27px);line-height:1.1;max-width:90%;overflow-wrap:anywhere';
           const foot=document.createElement('span');foot.className='art-foot';foot.textContent='VANNDIK JOURNAL';visual.append(label,headline,foot);
@@ -103,7 +136,7 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
       search.addEventListener('input',render);
       fetch('/api/public/content?type=article',{headers:{accept:'application/json'}}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Gagal memuat artikel');return data}).then(data=>{
         items=Array.isArray(data.items)?data.items:[];
-        if(items.length){const first=items[0];featureTitle.textContent=first.title;featureText.textContent=first.excerpt||text(first.body).slice(0,220);featureLink.href=detail(first);featureLink.textContent='Baca artikel ↗';featureVisual?.setAttribute('aria-label','Artikel unggulan: '+first.title);const image=safeUrl(first.image_url);if(image){featureVisual.style.backgroundImage='linear-gradient(0deg,#07101b99,transparent),url("'+image.replace(/"/g,'%22')+'")';featureVisual.style.backgroundSize='cover';featureVisual.style.backgroundPosition='center'}}
+        if(items.length){const first=items[0];featureTitle.textContent=first.title;featureText.textContent=first.excerpt||text(first.body).slice(0,220);featureLink.href=detail(first);featureLink.textContent='Baca artikel ↗';featureVisual?.setAttribute('aria-label','Artikel unggulan: '+first.title);const rawImage=first.image_url||first.featured_image||first.cover_image||first.thumbnail_url||first.image||first.thumbnail||first.featuredImage||first.coverImage;const image=safeUrl(typeof rawImage==='object'?(rawImage.url||rawImage.src||rawImage.path||rawImage.publicUrl):rawImage);if(image){featureVisual.style.backgroundImage='linear-gradient(0deg,#07101b99,transparent),url("'+image.replace(/"/g,'%22')+'")';featureVisual.style.backgroundSize='cover';featureVisual.style.backgroundPosition='center'}}
         else{featureTitle.textContent='Artikel VANNDIK segera hadir';featureText.textContent='Artikel yang disetujui dan diterbitkan melalui CMS akan otomatis tampil di halaman ini.';featureLink.href='#daftar-artikel';featureLink.textContent='Lihat koleksi';}
         render();
       }).catch(error=>{grid.textContent='Artikel belum dapat dimuat: '+error.message;empty.hidden=true});
