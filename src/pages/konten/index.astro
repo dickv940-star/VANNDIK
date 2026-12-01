@@ -79,7 +79,7 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
       };
       if(!slug){title.textContent='Konten tidak ditemukan';body.textContent='Pilih artikel atau berita dari koleksi VANNDIK.';return;}
       try{
-        const lookupParams=new URLSearchParams();if(requestedId)lookupParams.set('id',requestedId);if(slug)lookupParams.set('slug',slug);const response=await fetch('/api/public/content?'+lookupParams.toString(),{headers:{accept:'application/json'}});
+        const lookupParams=new URLSearchParams();if(requestedId)lookupParams.set('id',requestedId);if(slug)lookupParams.set('slug',slug);const response=await fetch('/api/public/content?'+lookupParams.toString(),{cache:'no-store',headers:{accept:'application/json','cache-control':'no-cache'}});
         const data=await response.json();
         let item=data?.item||data?.content||(Array.isArray(data?.items)?data.items.find(x=>String(x.slug||x.id||x.content_id)===String(slug)):null);
         // Fallback: some public API deployments expose published records by type, not by slug.
