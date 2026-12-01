@@ -8,7 +8,9 @@
  */
 export async function onRequest({ request, next }) {
   const url = new URL(request.url);
-  const pathname = url.pathname.replace(/\\/+$/, '') || '/';
+  const pathname = url.pathname.endsWith('/')
+    ? url.pathname.slice(0, -1)
+    : url.pathname;
 
   // The query-based detail URL must be served by Astro's /konten/index.html.
   if (pathname === '/konten') {
@@ -16,7 +18,10 @@ export async function onRequest({ request, next }) {
   }
 
   // Keep legacy slug URLs working, but render them through the shared detail page.
-  const slug = pathname.slice('/konten/'.length).split('/').filter(Boolean).pop();
+  const slug = pathname.startsWith('/konten/')
+    ? pathname.slice('/konten/'.length).split('/').filter(Boolean).pop()
+    : '';
+
   if (!slug) {
     return next();
   }
@@ -24,8 +29,7 @@ export async function onRequest({ request, next }) {
   const target = new URL('/konten/', url.origin);
   target.searchParams.set('slug', decodeURIComponent(slug));
 
-  // Preserve any existing query values (for example campaign parameters),
-  // while ensuring the path slug remains the content lookup key.
+  // Preserve query values such as campaign parameters.
   for (const [key, value] of url.searchParams) {
     if (key !== 'slug') target.searchParams.append(key, value);
   }
