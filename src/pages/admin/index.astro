@@ -762,6 +762,8 @@ const pageTitle = 'VANNDIK CMS';
       sidebarScrim.classList.remove('visible');
       sidebarScrim.hidden = true;
       mobileMenu.setAttribute('aria-expanded', 'false');
+      mobileMenu.setAttribute('aria-label', 'Buka menu navigasi');
+      if (window.innerWidth <= 760) mobileMenu.focus();
     }
     function toggleMobileSidebar() {
       const opening = !sidebar.classList.contains('open');
@@ -769,8 +771,11 @@ const pageTitle = 'VANNDIK CMS';
       sidebarScrim.hidden = !opening;
       sidebarScrim.classList.toggle('visible', opening);
       mobileMenu.setAttribute('aria-expanded', String(opening));
+      mobileMenu.setAttribute('aria-label', opening ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+      if (opening) sidebar.querySelector('button.nav-item')?.focus();
     }
     $( '#mainNav [data-view]' ).forEach(button => button.addEventListener('click',()=>{openView(button.dataset.view);closeMobileSidebar();}));
+    $( '#mainNav a.nav-item' ).forEach(link => link.addEventListener('click',closeMobileSidebar));
     $('#sidebarCreate').addEventListener('click',()=>{openView('article');openEditor('article');closeMobileSidebar();});
     mobileMenu.setAttribute('aria-expanded', 'false');
     mobileMenu.setAttribute('aria-controls', 'sidebar');
