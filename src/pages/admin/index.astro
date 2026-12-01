@@ -959,6 +959,7 @@ const pageTitle = 'VANNDIK CMS';
       } catch {}
     }
     async function renderOverview() {
+      const overviewView = view;
       view.innerHTML = `
         <div class="dash-welcome">
           <div><div class="eyebrow">VANNDIK / CONTROL CENTER</div><h1>Selamat datang, ${escapeHTML(currentAdmin?.display_name || 'Admin')}.</h1><p>Pusat kendali konten, katalog, media, dan performa website Anda.</p></div>
@@ -1023,7 +1024,8 @@ const pageTitle = 'VANNDIK CMS';
             <div class="dash-ai-note"><span class="ai-orbit">✳</span><div><b>AI WORKSPACE</b><small>Ruang kerja AI aktif untuk diskusi, koordinasi spesialis, dan pemantauan pekerjaan melalui data cloud.</small></div><span class="dash-coming">ACTIVE</span></div>
           </section>
         </div>`;
-      $('#dashDate').textContent = new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+      const dashDate = $('#dashDate', overviewView);
+      if (dashDate) dashDate.textContent = new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
       const refreshExecutive = async () => {
         if (!$('#execClock')) return;
         const setHtml = (id, value) => { const el=$('#'+id); if(el) el.innerHTML=value; };
@@ -1116,12 +1118,16 @@ const pageTitle = 'VANNDIK CMS';
       };
       $('#execRefresh').addEventListener('click',async()=>{ $('#execRefresh').disabled=true; $('#execRefresh').textContent='Memuat…'; await refreshExecutive(); $('#execRefresh').disabled=false; $('#execRefresh').textContent='↻ Perbarui'; });
       await refreshExecutive();
+      // Navigasi CMS dapat mengganti isi view saat request dashboard masih berjalan.
+      // Hentikan renderer lama sebelum menyentuh elemen yang sudah dilepas dari DOM.
+      if (!overviewView.isConnected || !overviewView.contains($('#statsGrid', overviewView))) return;
       if(window.__vanndikExecRefresh)clearInterval(window.__vanndikExecRefresh);
       window.__vanndikExecRefresh=setInterval(()=>{if(!document.hidden)refreshExecutive()},300000);
       $('#quickArticle').addEventListener('click',()=>openEditor('article'));
       $$('[data-create]').forEach(button=>button.addEventListener('click',()=>openEditor(button.dataset.create)));
       try {
         const data = await api('stats');
+        if (!overviewView.isConnected || !overviewView.contains($('#statsGrid', overviewView))) return;
         const categories = [
           {label:'Artikel',key:'article',color:'#438bff',icon:'▤'},
           {label:'Berita',key:'news',color:'#35c8f4',icon:'◷'},
@@ -1137,16 +1143,17 @@ const pageTitle = 'VANNDIK CMS';
           {label:'Berita',value:categories[1].value,sub:'Informasi terbaru',icon:'◷'},
           {label:'Katalog',value:catalogue,sub:'Produk, game & aplikasi',icon:'◇'}
         ];
-        $('#statsGrid').innerHTML = cards.map((item,index)=>'<article class="dash-stat '+(item.className||'')+'"><div class="dash-stat-top"><span>'+item.label+'</span><b>'+item.icon+'</b></div><strong>'+item.value.toLocaleString('id-ID')+'</strong><small>'+item.sub+'</small><div class="dash-stat-foot"><span class="dash-dot '+['blue','blue','cyan','violet'][index]+'"></span> '+(index===0?'INVENTARIS WEBSITE':'DATA TERSIMPAN')+'</div></article>').join('');
+        const statsGrid = $('#statsGrid', overviewView);
+        if (statsGrid) statsGrid.innerHTML = cards.map((item,index)=>'<article class="dash-stat '+(item.className||'')+'"><div class="dash-stat-top"><span>'+item.label+'</span><b>'+item.icon+'</b></div><strong>'+item.value.toLocaleString('id-ID')+'</strong><small>'+item.sub+'</small><div class="dash-stat-foot"><span class="dash-dot '+['blue','blue','cyan','violet'][index]+'"></span> '+(index===0?'INVENTARIS WEBSITE':'DATA TERSIMPAN')+'</div></article>').join('');
         let cursor = 0;
         const stops = categories.map(item=>{const from=total?cursor/total*100:0;cursor+=item.value;const to=total?cursor/total*100:0;return item.color+' '+from+'% '+to+'%';});
-        $('#contentTotal').textContent=total.toLocaleString('id-ID');
-        $('#contentDonut').style.background=total?'conic-gradient('+stops.join(',')+')':'conic-gradient(#26364b 0% 100%)';
-        $('#contentBreakdown').innerHTML=categories.map(item=>'<div class="dash-legend-row"><span><i style="background:'+item.color+'"></i>'+item.label+'</span><b>'+item.value.toLocaleString('id-ID')+'</b></div>').join('');
+        const contentTotal = $('#contentTotal', overviewView); if(contentTotal) contentTotal.textContent=total.toLocaleString('id-ID');
+        const contentDonut = $('#contentDonut', overviewView); if(contentDonut) contentDonut.style.background=total?'conic-gradient('+stops.join(',')+')':'conic-gradient(#26364b 0% 100%)';
+        const contentBreakdown = $('#contentBreakdown', overviewView); if(contentBreakdown) contentBreakdown.innerHTML=categories.map(item=>'<div class="dash-legend-row"><span><i style="background:'+item.color+'"></i>'+item.label+'</span><b>'+item.value.toLocaleString('id-ID')+'</b></div>').join('');
         const max=Math.max(1,...categories.map(item=>item.value));
-        $('#contentBars').innerHTML=categories.map(item=>'<div class="dash-bar-row"><span>'+item.label+'</span><div><i style="width:'+Math.max(item.value?3:0,item.value/max*100)+'%;background:'+item.color+'"></i></div><b>'+item.value+'</b></div>').join('');
+        const contentBars = $('#contentBars', overviewView); if(contentBars) contentBars.innerHTML=categories.map(item=>'<div class="dash-bar-row"><span>'+item.label+'</span><div><i style="width:'+Math.max(item.value?3:0,item.value/max*100)+'%;background:'+item.color+'"></i></div><b>'+item.value+'</b></div>').join('');
         const events=Array.isArray(data.activity)?data.activity:[];
-        $('#activityList').innerHTML=events.length?events.slice(0,7).map((a,index)=>'<div class="dash-activity-item"><span class="dash-event-icon">'+(['↗','✎','◈','⌁'][index%4])+'</span><span><b>'+escapeHTML(String(a.action||'Aktivitas').replaceAll('.',' '))+'</b><small>'+escapeHTML(new Date(a.created_at+'Z').toLocaleString('id-ID'))+'</small></span></div>').join(''):'<div class="empty-state">Belum ada aktivitas. Aktivitas admin akan tampil di sini.</div>';
+        const activityList = $('#activityList', overviewView); if(activityList) activityList.innerHTML=events.length?events.slice(0,7).map((a,index)=>'<div class="dash-activity-item"><span class="dash-event-icon">'+(['↗','✎','◈','⌁'][index%4])+'</span><span><b>'+escapeHTML(String(a.action||'Aktivitas').replaceAll('.',' '))+'</b><small>'+escapeHTML(new Date(a.created_at+'Z').toLocaleString('id-ID'))+'</small></span></div>').join(''):'<div class="empty-state">Belum ada aktivitas. Aktivitas admin akan tampil di sini.</div>';
       } catch(error) { notify(error.message,true); }
     }
     function escapeHTML(value) { return String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
