@@ -101,9 +101,13 @@ export async function onRequest({request,env}){
       const who=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+tokenData.access_token}});
       const identity=await who.json();
       if(!who.ok||String(identity.email||'').toLowerCase()!==DRIVE_EMAIL)return redirect(url,{drive_error:'wrong_google_account'});
-      const old=await connection(env);
-      const refresh=tokenData.refresh_token||(old?.refresh_token_enc?await decrypt(old.refresh_token_enc,env):null);
-      if(!refresh)return redirect(url,{drive_error:'refresh_token_missing'});
+      // A reconnect must store a newly issued refresh token. Never silently
+      // reuse the previous token: it may be the exact revoked token being repaired.
+      const refresh=tokenData.refresh_token;
+      if(!refresh){
+        console.error('VANNDIK Google OAuth: Google did not return a new refresh token during consent.');
+        return redirect(url,{drive_error:'refresh_token_missing'});
+      }
       const folderId=await ensureFolder(tokenData.access_token);
       const encrypted=await encrypt(refresh,env);
       await env.CMS_DB.prepare("INSERT INTO cms_drive_connection(id,google_email,refresh_token_enc,folder_id,connected_at) VALUES('primary',?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET google_email=excluded.google_email,refresh_token_enc=excluded.refresh_token_enc,folder_id=excluded.folder_id,connected_at=CURRENT_TIMESTAMP").bind(DRIVE_EMAIL,encrypted,folderId).run();
