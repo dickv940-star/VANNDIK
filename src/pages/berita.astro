@@ -250,5 +250,59 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
  .news-grid{grid-template-columns:1fr}
  .card-photo{aspect-ratio:16/9}
 }
+
+/* Typography pass: improve reading comfort and establish a consistent type scale */
+.vn-news{font-size:15px;line-height:1.6}
+.vn-logo strong{font-size:18px}
+.vn-logo small{font-size:10px}
+.mast-tag{font-size:11px}
+.vn-search input{font-size:14px}
+.nav-topic{font-size:13px}
+.breaking-inner{font-size:12px}
+.breaking-inner>b{font-size:10px}
+.vn-section-label{font-size:11px}
+.hero-copy h1{font-size:clamp(28px,2.8vw,36px);line-height:1.2}
+.article-meta{font-size:11px;letter-spacing:.45px}
+.hero-excerpt{font-size:15px;line-height:1.75}
+.read-more{font-size:13px}
+.panel-heading h2{font-size:19px}
+.panel-heading span{font-size:10px}
+.latest-copy .article-meta{font-size:10px}
+.latest-copy b{font-size:13px;line-height:1.5}
+.latest-copy time{font-size:11px}
+.kicker{font-size:10px}
+.section-heading h2{font-size:25px}
+.card-copy h3{font-size:17px;line-height:1.45}
+.card-copy p{font-size:13px;line-height:1.7}
+.photo-label{font-size:10px}
+.category-links span{font-size:10px}
+.category-links b{font-size:13px}
+.vn-foot p,.vn-foot>a:last-child{font-size:12px}
+.empty-state p,.muted{font-size:13px}
+@media(max-width:600px){
+ .vn-news{font-size:14px}
+ .vn-logo strong{font-size:15px}
+ .vn-logo small{font-size:9px}
+ .nav-topic{font-size:12px}
+ .breaking-inner{font-size:11px}
+ .vn-section-label{font-size:10px}
+ .hero-copy h1{font-size:27px;line-height:1.25}
+ .hero-excerpt{font-size:14px;line-height:1.7}
+ .article-meta{font-size:10px}
+ .read-more{font-size:13px}
+ .panel-heading h2{font-size:18px}
+ .latest-copy b{font-size:13px}
+ .latest-copy time{font-size:10px}
+ .section-heading h2{font-size:21px}
+ .card-copy h3{font-size:15px;line-height:1.45}
+ .card-copy p{font-size:13px}
+ .category-links b{font-size:12px}
+ .vn-foot p,.vn-foot>a:last-child{font-size:11px}
+}
+@media(max-width:360px){
+ .hero-copy h1{font-size:25px}
+ .card-copy h3{font-size:15px}
+}
+
 </style>
 </SecondaryLayout>
