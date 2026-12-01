@@ -88,6 +88,15 @@ async function googlePost(url, token, payload) {
   return data;
 }
 function dateDaysAgo(days) { const d = new Date(); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10); }
+function contentUrl(row) {
+  if (row.canonical_url && /^https:\/\//i.test(row.canonical_url)) return row.canonical_url;
+  const slug = encodeURIComponent(row.slug || '');
+  const path = row.type === 'product' ? '/produk/' + slug + '/' :
+    row.type === 'game' ? '/game/' + slug + '/' :
+    row.type === 'app' ? '/aplikasi/' + slug + '/' :
+    '/konten/?slug=' + slug;
+  return 'https://vanndik.pages.dev' + path;
+}
 function cleanInspection(item, url) {
   const x = item?.inspectionResult || {};
   const verdict = x.indexStatusResult?.verdict || 'UNKNOWN';
@@ -110,12 +119,13 @@ async function inspectPublishedUrls(env, token, siteUrl, limit = 20) {
     LEFT JOIN cms_google_growth_url_inspections i ON i.url=CASE
       WHEN s.canonical_url LIKE 'https://%' THEN s.canonical_url
       WHEN c.type='product' THEN 'https://vanndik.pages.dev/produk/'||c.slug||'/'
-      ELSE 'https://vanndik.pages.dev/konten/'||c.slug||'/' END
+      WHEN c.type='game' THEN 'https://vanndik.pages.dev/game/'||c.slug||'/'
+      WHEN c.type='app' THEN 'https://vanndik.pages.dev/aplikasi/'||c.slug||'/'
+      ELSE 'https://vanndik.pages.dev/konten/?slug='||c.slug END
     WHERE c.status='published' ORDER BY COALESCE(c.published_at,c.updated_at) DESC LIMIT 200`).all();
   const cutoff = Date.now() - 7 * 86400000;
   const candidates = (rows.results || []).map(row => {
-    const url = row.canonical_url && /^https:\/\//i.test(row.canonical_url) ? row.canonical_url :
-      'https://vanndik.pages.dev' + (row.type === 'product' ? '/produk/' : '/konten/') + encodeURIComponent(row.slug) + '/';
+    const url = contentUrl(row);
     return { ...row, url };
   }).filter(row => !row.inspected_at || Date.parse(row.inspected_at) < cutoff).slice(0, limit);
   const errors = [];
@@ -428,9 +438,9 @@ export async function onRequest({ request, env }) {
       }
       if (cronAuthorized) {
         try {
-          const content = await env.CMS_DB.prepare("SELECT id,type,title,slug,published_at FROM cms_content WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 30").all();
+          const content = await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.published_at,s.canonical_url FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.status='published' ORDER BY COALESCE(c.published_at,c.updated_at) DESC LIMIT 30").all();
           const contentRows = (content.results || []).map(row => ({
-            title: row.title, type: row.type, url: 'https://vanndik.pages.dev' + (row.type === 'product' ? '/produk/' : '/konten/') + encodeURIComponent(row.slug) + '/',
+            title: row.title, type: row.type, url: contentUrl(row),
             publishedAt: row.published_at
           }));
           result.aiInsights = await buildAiGrowthInsights(env, result, contentRows);
