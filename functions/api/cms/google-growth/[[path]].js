@@ -179,7 +179,7 @@ async function buildAiGrowthInsights(env, report, contentRows) {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: 'Anda adalah analis Growth Intelligence VANNDIK. Analisis hanya data yang diberikan. Jangan mengarang angka, status indeks, tren, atau keyword. Jika data tidak cukup, nyatakan belum cukup. Berikan rekomendasi praktis dalam bahasa Indonesia. Kembalikan JSON valid dengan properti summary (string), growingContent (array objek title,url,reason), notIndexed (array objek title,url,status,action), opportunities (array objek topic,reason,action), actions (array string).' }] },
-        contents: [{ role: 'user', parts: [{ text: 'Buat laporan pertumbuhan berdasarkan data berikut. Bedakan fakta, indikasi, dan saran. Prioritaskan tindakan yang paling berdampak.\\n' + JSON.stringify(input) }] }],
+        contents: [{ role: 'user', parts: [{ text: 'Buat laporan pertumbuhan berdasarkan data berikut. Bedakan fakta, indikasi, dan saran. Prioritaskan tindakan yang paling berdampak.\n' + JSON.stringify(input) }] }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 1600, responseMimeType: 'application/json' }
       })
     });
@@ -193,7 +193,7 @@ async function buildAiGrowthInsights(env, report, contentRows) {
     const raw = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
     if (!raw) { failures.push(model + ': respons kosong'); continue; }
     try {
-      const clean = raw.replace(/^\`\`\`(?:json)?\\s*/i, '').replace(/\\s*\`\`\`$/, '');
+      const clean = raw.replace(/^\`\`\`(?:json)?\s*/i, '').replace(/\s*\`\`\`$/, '');
       return { ...JSON.parse(clean), model, generatedAt: new Date().toISOString(), provider: 'gemini-free' };
     } catch (e) { failures.push(model + ': JSON tidak valid'); }
   }
