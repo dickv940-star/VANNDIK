@@ -1,4 +1,4 @@
-const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=60, stale-while-revalidate=300'}});
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store, no-cache, must-revalidate'}});
 export async function onRequest({request,env}){
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   if(!env.CMS_DB)return json({error:'CMS database unavailable'},503);
