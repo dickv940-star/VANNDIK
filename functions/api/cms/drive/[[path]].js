@@ -132,8 +132,16 @@ export async function onRequest({request,env}){
       return Response.redirect(auth.toString(),302);
     }
     if(path==='status'&&method==='GET'){
+      const configured=!!(env.GOOGLE_DRIVE_CLIENT_ID&&env.GOOGLE_DRIVE_CLIENT_SECRET&&env.GOOGLE_DRIVE_TOKEN_KEY);
       const conn=await connection(env);
-      return json({configured:!!(env.GOOGLE_DRIVE_CLIENT_ID&&env.GOOGLE_DRIVE_CLIENT_SECRET&&env.GOOGLE_DRIVE_TOKEN_KEY),connected:!!conn?.refresh_token_enc,email:conn?.google_email||null,folderName:'VANNDIK Media'});
+      if(!configured)return json({configured:false,connected:false,email:conn?.google_email||null,folderName:'VANNDIK Media'});
+      if(!conn?.refresh_token_enc)return json({configured:true,connected:false,email:null,folderName:'VANNDIK Media'});
+      try{
+        await accessToken(env,conn);
+        return json({configured:true,connected:true,reauthRequired:false,email:conn.google_email,folderName:'VANNDIK Media'});
+      }catch(error){
+        return json({configured:true,connected:true,reauthRequired:true,reauthMessage:error?.message||'Akses Google Drive perlu dihubungkan ulang.',email:conn.google_email,folderName:'VANNDIK Media'});
+      }
     }
     if(path==='files'&&method==='GET'){
       const conn=await connection(env);if(!conn?.refresh_token_enc)return json({error:'Hubungkan Google Drive terlebih dahulu.'},409);
