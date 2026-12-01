@@ -67,7 +67,7 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
         const source=String(raw||'').trim();
         if(/<\/?(?:p|h[1-6]|ul|ol|li|blockquote|span|strong|em|u|s|a|hr|br|img|font)\b/i.test(source)){
           const parsed=new DOMParser().parseFromString(source,'text/html');
-          const allowed=new Set(['P','H1','H2','H3','H4','H5','H6','UL','OL','LI','BLOCKQUOTE','SPAN','STRONG','B','EM','I','U','S','A','HR','BR','IMG']);
+          const allowed=new Set(['P','H1','H2','H3','H4','H5','H6','UL','OL','LI','BLOCKQUOTE','SPAN','STRONG','B','EM','I','U','S','A','HR','BR','IMG','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','PRE','CODE','SUB','SUP']);
           const cleanNode=node=>{
             if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.nodeValue||'');
             if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
