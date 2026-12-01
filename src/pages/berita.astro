@@ -56,12 +56,12 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
    if(raw.startsWith('//'))raw=location.protocol+raw;
    const u=new URL(raw,location.origin);
    if(!['https:','http:'].includes(u.protocol))return '';
-   if(/(^|\\.)drive\\.google\\.com$/i.test(u.hostname)){
-    const id=u.searchParams.get('id')||u.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1];
+   if(/(^|\.)drive\.google\.com$/i.test(u.hostname)){
+    const id=u.searchParams.get('id')||u.pathname.match(/\/file\/d\/([^/]+)/)?.[1];
     if(id)return 'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w1600';
    }
    if(u.hostname==='commons.wikimedia.org'){
-    const hash=u.hash.match(/\\/media\\/File:([^?]+)/i),filePath=u.pathname.match(/\\/wiki\\/File:(.+)$/i);
+    const hash=u.hash.match(/\/media\/File:([^?]+)/i),filePath=u.pathname.match(/\/wiki\/File:(.+)$/i);
     const file=hash?decodeURIComponent(hash[1]):filePath?decodeURIComponent(filePath[1]):'';
     if(file)return 'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(file);
    }
