@@ -333,7 +333,7 @@ async function loadGoogleReport(days,force){
  if(!force&&String(days)==='30'){
   try{const snapshot=await requestJson('/api/cms/google-growth/snapshot');if(snapshot.available&&Number(snapshot.periodDays)===30)return {...snapshot.report,syncedAt:snapshot.syncedAt};}catch{}
  }
- return requestJson('/api/cms/google-growth/report?days='+days);
+ return requestJson('/api/cms/google-growth/report?days='+days+(force?'&includeAi=1':''));
 }
 async function load(forceGoogle=false){
  const days=$('range').value,states=[];
