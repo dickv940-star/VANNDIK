@@ -2458,7 +2458,7 @@ export async function onRequest({ request, env }) {
       if(String(item.body||'').trim().length<100)return json({error:'Lengkapi naskah minimal 100 karakter sebelum meminta AI menyempurnakan.'},400);
       const enhanced=await callPublishingEnhancer(env,item);
       const seo=makeSeo({...item,...enhanced,canonical_url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(enhanced.slug),og_image:item.image_url});
-      const tags=enhanced.tags;
+      const tags=JSON.stringify(editorialDiscovery({...item,...enhanced}).tags);
       const update=await env.CMS_DB.prepare("UPDATE cms_content SET title=?,slug=?,excerpt=?,body=?,category=?,tags=?,status='draft',published_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(enhanced.title,enhanced.slug,enhanced.excerpt,enhanced.body,enhanced.category,tags,id).run();
       if(!Number(update.meta?.changes||0))return json({error:'Draft berubah selama proses AI. Muat ulang sebelum mencoba lagi.'},409);
       await saveSeo(env,id,seo);
