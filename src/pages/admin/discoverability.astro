@@ -1,0 +1,116 @@
+---
+---
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080c14">
+  <title>Discoverability — VANNDIK CMS</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#060a12;color:#edf4ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% 0%,#1769ff22,transparent 35%),#060a12}
+    a{color:#8bc8ff;text-decoration:none}a:hover{color:#fff}.wrap{max-width:1180px;margin:auto;padding:28px 22px 70px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:34px}.brand{font-size:12px;font-weight:900;letter-spacing:2px}.brand span{color:#48dfff}
+    .eyebrow{font-size:9px;letter-spacing:2px;color:#58c9ff;font-weight:800}.heading{font-size:clamp(29px,4vw,42px);letter-spacing:-1.6px;margin:10px 0}.sub{max-width:760px;color:#91a2ba;font-size:13px;line-height:1.8}
+    .actions{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0}.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid #2b527f;border-radius:7px;padding:10px 14px;background:#10213a;color:#dceeff;font-size:11px;font-weight:700;cursor:pointer}.btn.primary{background:#1769ff;border-color:#3985ff;color:#fff}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:18px}.card{min-width:0;padding:18px;border:1px solid #24364d;border-radius:10px;background:linear-gradient(145deg,#101a2a,#0a111d)}
+    .card h2{font-size:13px;margin:0 0 12px}.check{display:flex;align-items:flex-start;gap:11px;padding:12px 0;border-top:1px solid #1e2c40}.check:first-of-type{border-top:0}
+    .dot{flex:none;width:8px;height:8px;margin-top:4px;border-radius:50%;background:#7e8ea5}.dot.ok{background:#38d996;box-shadow:0 0 10px #38d99666}.dot.warn{background:#f0bb63}.check b{display:block;font-size:11px}.check small{display:block;margin-top:4px;color:#8194ad;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+    .status{margin-left:auto;color:#8b9db4;font-size:9px;white-space:nowrap}.status.ok{color:#69e7ae}.status.warn{color:#f0c47d}.notice{margin-top:16px;padding:15px 17px;border:1px solid #29415e;border-left:3px solid #39bdf4;border-radius:8px;background:#0b1727;color:#9bb0c9;font-size:11px;line-height:1.8}
+    .footer{margin-top:25px;color:#647891;font-size:9px;letter-spacing:1px}.loading{color:#91a2ba;font-size:11px}
+    @media(max-width:700px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.wrap{padding:22px 15px 50px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top"><div class="brand">VANNDIK<span>.</span> CONTROL CENTER</div><nav><a href="/admin/">← Kembali ke CMS</a></nav></header>
+  <div class="eyebrow">SEARCH VISIBILITY / TECHNICAL HEALTH</div>
+  <h1 class="heading">Discoverability Center</h1>
+  <p class="sub">Pusat pemeriksaan teknis agar VANNDIK lebih mudah ditemukan melalui mesin pencari dan sistem penemuan konten. Pemeriksaan ini membaca halaman publik website; status indeks Google tetap harus dipastikan melalui Search Console.</p>
+  <div class="actions">
+    <button class="btn primary" id="runCheck" type="button">↻ Periksa ulang</button>
+    <a class="btn" href="/sitemap.xml" target="_blank" rel="noopener">Buka Sitemap ↗</a>
+    <a class="btn" href="/robots.txt" target="_blank" rel="noopener">Buka Robots.txt ↗</a>
+    <a class="btn" href="/llms.txt" target="_blank" rel="noopener">Buka llms.txt ↗</a>
+  </div>
+  <div id="lastRun" class="loading" aria-live="polite">Menyiapkan pemeriksaan…</div>
+  <div class="grid">
+    <section class="card"><h2>1. Fondasi crawling & sitemap</h2><div id="crawlChecks"><p class="loading">Menunggu pemeriksaan…</p></div></section>
+    <section class="card"><h2>2. Identitas & metadata website</h2><div id="siteChecks"><p class="loading">Menunggu pemeriksaan…</p></div></section>
+  </div>
+  <section class="card" style="margin-top:13px">
+    <h2>3. Pengelolaan performa & indeks</h2>
+    <div class="check"><span class="dot ok"></span><div><b>SEO konten di Admin CMS</b><small>Gunakan SEO Title, Meta Description, Focus Keyword, Canonical URL, tag, dan skor SEO pada editor artikel atau berita.</small></div><a class="status" href="/admin/">Buka editor ↗</a></div>
+    <div class="check"><span class="dot ok"></span><div><b>Growth Intelligence</b><small>Pantau impresi, klik, posisi pencarian, pengunjung, sumber trafik, dan halaman populer setelah koneksi Google aktif.</small></div><a class="status" href="/admin/growth/">Buka dashboard ↗</a></div>
+    <div class="check"><span class="dot warn"></span><div><b>Google Search Console</b><small>Pastikan properti https://vanndik.pages.dev/ sudah diverifikasi, kirim sitemap.xml, lalu gunakan URL Inspection untuk meminta pengindeksan halaman penting.</small></div><a class="status" href="/admin/growth-settings/">Pengaturan ↗</a></div>
+    <div class="check"><span class="dot warn"></span><div><b>Google Analytics 4</b><small>Pastikan GA4 Property ID sudah diatur pada Growth Settings dan data real-time masuk setelah kunjungan pengujian.</small></div><a class="status" href="/admin/growth-settings/">Pengaturan ↗</a></div>
+  </section>
+  <div class="notice"><b>Catatan penting:</b> Sitemap membantu Google menemukan URL, tetapi tidak menjamin semua halaman akan diindeks atau mendapat peringkat. Google Indexing API tidak digunakan untuk mengirim artikel berita umum; pengiriman sitemap dan pemantauan URL dilakukan melalui Search Console sesuai dukungan resmi Google.</div>
+  <div class="actions"><a class="btn primary" href="https://search.google.com/search-console" target="_blank" rel="noopener">Google Search Console ↗</a><a class="btn" href="https://analytics.google.com/" target="_blank" rel="noopener">Google Analytics ↗</a><a class="btn" href="/admin/growth/">Growth Intelligence ↗</a></div>
+  <footer class="footer">VANNDIK DISCOVERABILITY · TECHNICAL CHECKS · NO PAID API REQUIRED</footer>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function row(label,detail,state='ok'){
+  const status=state==='ok'?'OK':state==='warn'?'PERLU CEK':'GAGAL';
+  return '<div class="check"><span class="dot '+state+'"></span><div><b>'+esc(label)+'</b><small>'+esc(detail)+'</small></div><span class="status '+state+'">'+status+'</span></div>';
+ }
+ async function get(path){
+  const response=await fetch(path,{cache:'no-store',headers:{accept:path.endsWith('.xml')?'application/xml':'text/plain,text/html'}});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  return response.text();
+ }
+ async function check(){
+  $('runCheck').disabled=true;$('runCheck').textContent='Memeriksa…';
+  $('crawlChecks').innerHTML='<p class="loading">Memeriksa sitemap, robots, dan llms.txt…</p>';
+  $('siteChecks').innerHTML='<p class="loading">Memeriksa metadata dan schema website…</p>';
+  const crawl=[],site=[];
+  try{
+   const text=await get('/robots.txt');
+   crawl.push(row('Robots.txt dapat diakses','HTTP 200 · '+text.length+' karakter'));
+   crawl.push(row('Sitemap tercantum di robots.txt',/Sitemap:\s*https:\/\/vanndik\.pages\.dev\/sitemap\.xml/i.test(text)?'Alamat sitemap ditemukan.':'Deklarasi sitemap belum ditemukan.',/Sitemap:\s*https:\/\/vanndik\.pages\.dev\/sitemap\.xml/i.test(text)?'ok':'warn'));
+   crawl.push(row('Area privat dilindungi',/Disallow:\s*\/admin\//i.test(text)&&/Disallow:\s*\/api\//i.test(text)?'Admin dan API tidak diarahkan untuk crawling.':'Aturan perlindungan admin/API perlu diperiksa.',/Disallow:\s*\/admin\//i.test(text)&&/Disallow:\s*\/api\//i.test(text)?'ok':'warn'));
+  }catch(e){crawl.push(row('Robots.txt',e.message,'warn'))}
+  try{
+   const xml=await get('/sitemap.xml'),doc=new DOMParser().parseFromString(xml,'application/xml');
+   const locs=[...doc.getElementsByTagName('loc')].map(x=>x.textContent||'').filter(Boolean);
+   const valid=doc.documentElement.localName==='urlset'&&!doc.querySelector('parsererror');
+   crawl.push(row('Sitemap XML',valid?'XML valid · '+locs.length+' URL ditemukan.':'Format XML tidak valid.',valid?'ok':'warn'));
+   const sameOrigin=locs.every(x=>{try{return new URL(x).origin===location.origin}catch{return false}});
+   crawl.push(row('Canonical URL sitemap',sameOrigin?'Semua URL sitemap mengarah ke domain VANNDIK.':'Ada URL yang perlu ditinjau. ',sameOrigin?'ok':'warn'));
+   const images=doc.getElementsByTagName('image:loc').length;
+   crawl.push(row('Image sitemap',images+' URL gambar ditemukan pada sitemap.',images?'ok':'warn'));
+  }catch(e){crawl.push(row('Sitemap XML',e.message,'warn'))}
+  try{
+   const text=await get('/llms.txt');
+   crawl.push(row('llms.txt dapat diakses',text.includes('VANNDIK')?'File ditemukan dan memuat identitas VANNDIK.':'Isi file perlu diperiksa.',text.includes('VANNDIK')?'ok':'warn'));
+  }catch(e){crawl.push(row('llms.txt',e.message,'warn'))}
+  try{
+   const html=await get('/'),doc=new DOMParser().parseFromString(html,'text/html');
+   const canonical=doc.querySelector('link[rel="canonical"]')?.getAttribute('href')||'';
+   let canonicalOk=false;try{canonicalOk=new URL(canonical,location.origin).origin===location.origin&&!!canonical}catch{}
+   site.push(row('Homepage dapat diakses','HTTP 200 · '+(doc.title||'Judul belum tersedia')));
+   site.push(row('Canonical homepage',canonicalOk?canonical:'Canonical belum valid atau tidak ditemukan.',canonicalOk?'ok':'warn'));
+   const description=doc.querySelector('meta[name="description"]')?.content||'';
+   site.push(row('Meta description',description.length+' karakter · '+(description||'Belum tersedia'),description.length>=50?'ok':'warn'));
+   let graph=[];
+   for(const node of doc.querySelectorAll('script[type="application/ld+json"]')){try{const data=JSON.parse(node.textContent||'{}');graph.push(...(Array.isArray(data['@graph'])?data['@graph']:[data]));}catch{}}
+   const hasOrg=graph.some(x=>x['@type']==='Organization'&&x.name==='VANNDIK');
+   const hasSite=graph.some(x=>x['@type']==='WebSite'&&x.name==='VANNDIK');
+   const hasPerson=graph.some(x=>x['@type']==='Person'&&x.name==='Ibrahim William Vanndik');
+   site.push(row('Schema Organization & WebSite',hasOrg&&hasSite?'Organization dan WebSite terdeteksi.':'Schema organisasi/website belum lengkap.',hasOrg&&hasSite?'ok':'warn'));
+   site.push(row('Schema founder',hasPerson?'Profil founder terdeteksi pada structured data.':'Schema founder belum ditemukan. ',hasPerson?'ok':'warn'));
+  }catch(e){site.push(row('Homepage metadata',e.message,'warn'))}
+  $('crawlChecks').innerHTML=crawl.join('');
+  $('siteChecks').innerHTML=site.join('');
+  $('lastRun').textContent='Pemeriksaan terakhir: '+new Date().toLocaleString('id-ID')+' · '+(crawl.length+site.length)+' pemeriksaan teknis';
+  $('runCheck').disabled=false;$('runCheck').textContent='↻ Periksa ulang';
+ }
+ $('runCheck').addEventListener('click',check);check();
+})();
+</script>
+</body>
+</html>
