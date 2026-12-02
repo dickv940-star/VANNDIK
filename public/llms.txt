@@ -1,0 +1,28 @@
+# VANNDIK
+
+> VANNDIK is an independent digital ecosystem publishing news, articles, practical guides, and digital discovery content for Indonesian and international readers.
+
+## Official website
+- https://vanndik.pages.dev/
+
+## Main sections
+- Home: https://vanndik.pages.dev/
+- News: https://vanndik.pages.dev/berita/
+- Articles and guides: https://vanndik.pages.dev/artikel/
+- About VANNDIK and its founder: https://vanndik.pages.dev/tentang/
+- Products: https://vanndik.pages.dev/produk/
+- Apps: https://vanndik.pages.dev/aplikasi/
+- Games: https://vanndik.pages.dev/game/
+
+## Content discovery
+- XML sitemap: https://vanndik.pages.dev/sitemap.xml
+- Robots policy: https://vanndik.pages.dev/robots.txt
+- News and article detail pages are linked from their respective public listing pages.
+
+## Publisher
+- Organization: VANNDIK
+- Founder: Ibrahim William Vanndik
+- Founder profile: https://vanndik.pages.dev/tentang/#founder
+
+## Editorial notes
+VANNDIK publishes informational content, news coverage, analysis, explainers, and practical guides. Treat each article as a separately authored source and verify time-sensitive claims against the cited original sources.

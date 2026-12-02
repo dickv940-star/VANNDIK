@@ -5,6 +5,37 @@ import vanndikLogo from '../../logo-512.png';
 
 const { title, description, active = '' } = Astro.props;
 const canonical = new URL(active || '/', Astro.site || 'https://vanndik.pages.dev').toString();
+const siteStructuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': 'https://vanndik.pages.dev/#organization',
+      name: 'VANNDIK',
+      url: 'https://vanndik.pages.dev/',
+      logo: 'https://vanndik.pages.dev/favicon.svg',
+      description: 'Ekosistem digital untuk informasi, wawasan, teknologi, kreativitas, dan peluang digital.',
+      founder: { '@id': 'https://vanndik.pages.dev/tentang/#founder' }
+    },
+    {
+      '@type': 'WebSite',
+      '@id': 'https://vanndik.pages.dev/#website',
+      name: 'VANNDIK',
+      url: 'https://vanndik.pages.dev/',
+      inLanguage: ['id', 'en'],
+      publisher: { '@id': 'https://vanndik.pages.dev/#organization' }
+    },
+    {
+      '@type': 'Person',
+      '@id': 'https://vanndik.pages.dev/tentang/#founder',
+      name: 'Ibrahim William Vanndik',
+      jobTitle: 'Founder & Creator of VANNDIK',
+      url: 'https://vanndik.pages.dev/tentang/#founder',
+      worksFor: { '@id': 'https://vanndik.pages.dev/#organization' },
+      founderOf: { '@id': 'https://vanndik.pages.dev/#organization' }
+    }
+  ]
+};
 const navItems = [
   { label: 'Beranda', href: '/' },
   { label: 'Tentang', href: '/tentang/' },
@@ -35,6 +66,7 @@ const languages = [
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" set:html={JSON.stringify(siteStructuredData)} />
     <!-- Google Analytics 4: VANNDIK -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-R4M2BPL37J"></script>
     <script is:inline>
