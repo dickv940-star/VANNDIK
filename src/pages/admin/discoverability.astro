@@ -131,9 +131,9 @@
    const reportResponse=await fetch('/api/cms/google-growth/report?days=30',{cache:'no-store',credentials:'same-origin'});
    const report=await reportResponse.json().catch(()=>({}));
    if(!reportResponse.ok)throw new Error(report.error||'Google API gagal membaca laporan.');
-   if(report.searchConsole){
+   if(report.searchConsole&&Array.isArray(report.searchConsole.rows)){
     rows.push(row('Search Console API','Berhasil · '+Number(report.searchConsole.clicks||0).toLocaleString('id-ID')+' klik · '+Number(report.searchConsole.impressions||0).toLocaleString('id-ID')+' impresi','ok'));
-   }else rows.push(row('Search Console API','Belum ada data laporan atau izin perlu diperiksa.','warn'));
+   }else rows.push(row('Search Console API','Data performa belum berhasil dibaca. Periksa izin dan peringatan API.','warn'));
    const sitemap=(report.searchConsole?.sitemaps||[]).find(item=>item.path==='https://vanndik.pages.dev/sitemap.xml');
    if(sitemap){
     const issue=Number(sitemap.errors||0)>0||Number(sitemap.warnings||0)>0;
