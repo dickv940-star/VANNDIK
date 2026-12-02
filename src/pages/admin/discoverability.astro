@@ -38,6 +38,7 @@
   <div class="grid">
     <section class="card"><h2>1. Fondasi crawling & sitemap</h2><div id="crawlChecks"><p class="loading">Menunggu pemeriksaan…</p></div></section>
     <section class="card"><h2>2. Identitas & metadata website</h2><div id="siteChecks"><p class="loading">Menunggu pemeriksaan…</p></div></section>
+    <section class="card"><h2>3. Uji koneksi Google</h2><div id="googleChecks"><p class="loading">Pemeriksaan Google dilakukan saat tombol ditekan.</p></div><div class="actions"><button class="btn primary" id="googleCheck" type="button">Uji Search Console & GA4</button><a class="btn" href="/admin/growth-settings/">Pengaturan ↗</a></div></section>
   </div>
   <section class="card" style="margin-top:13px">
     <h2>3. Pengelolaan performa & indeks</h2>
@@ -81,6 +82,8 @@
    crawl.push(row('Sitemap XML',valid?'XML valid · '+locs.length+' URL ditemukan.':'Format XML tidak valid.',valid?'ok':'warn'));
    const sameOrigin=locs.every(x=>{try{return new URL(x).origin===location.origin}catch{return false}});
    crawl.push(row('Canonical URL sitemap',sameOrigin?'Semua URL sitemap mengarah ke domain VANNDIK.':'Ada URL yang perlu ditinjau. ',sameOrigin?'ok':'warn'));
+   const uniqueLocs=new Set(locs).size;
+   crawl.push(row('URL sitemap tidak duplikat',uniqueLocs===locs.length?locs.length+' URL unik tanpa duplikasi.':(locs.length-uniqueLocs)+' URL duplikat ditemukan.',uniqueLocs===locs.length?'ok':'warn'));
    const images=doc.getElementsByTagName('image:loc').length;
    crawl.push(row('Image sitemap',images+' URL gambar ditemukan pada sitemap.',images?'ok':'warn'));
   }catch(e){crawl.push(row('Sitemap XML',e.message,'warn'))}
@@ -109,7 +112,42 @@
   $('lastRun').textContent='Pemeriksaan terakhir: '+new Date().toLocaleString('id-ID')+' · '+(crawl.length+site.length)+' pemeriksaan teknis';
   $('runCheck').disabled=false;$('runCheck').textContent='↻ Periksa ulang';
  }
- $('runCheck').addEventListener('click',check);check();
+ async function checkGoogle(){
+  const root=$('googleChecks'),button=$('googleCheck');
+  button.disabled=true;button.textContent='Menguji koneksi…';
+  root.innerHTML='<p class="loading">Memeriksa status akun dan meminta laporan langsung ke Google…</p>';
+  try{
+   const statusResponse=await fetch('/api/cms/google-growth/status',{cache:'no-store',credentials:'same-origin'});
+   const status=await statusResponse.json().catch(()=>({}));
+   if(statusResponse.status===401)throw new Error('Login Admin diperlukan. Buka Admin CMS terlebih dahulu, lalu ulangi pengujian.');
+   if(!statusResponse.ok)throw new Error(status.error||'Status integrasi Google tidak dapat dibaca.');
+   const rows=[];
+   if(!status.configured)throw new Error('OAuth Google belum lengkap di Cloudflare Pages.');
+   if(!status.connected)throw new Error('OAuth tersedia, tetapi akun Google belum terhubung. Buka Pengaturan Growth.');
+   rows.push(row('Akun Google',status.email||'Akun terhubung','ok'));
+   rows.push(row('Search Console property',status.searchConsoleSite||'Properti belum diatur',status.searchConsoleSite?'ok':'warn'));
+   rows.push(row('GA4 Property ID',status.ga4PropertyId||'Property ID belum diatur',status.ga4PropertyId?'ok':'warn'));
+   if(!status.searchConsoleSite||!status.ga4PropertyId){root.innerHTML=rows.join('');return;}
+   const reportResponse=await fetch('/api/cms/google-growth/report?days=30',{cache:'no-store',credentials:'same-origin'});
+   const report=await reportResponse.json().catch(()=>({}));
+   if(!reportResponse.ok)throw new Error(report.error||'Google API gagal membaca laporan.');
+   if(report.searchConsole){
+    rows.push(row('Search Console API','Berhasil · '+Number(report.searchConsole.clicks||0).toLocaleString('id-ID')+' klik · '+Number(report.searchConsole.impressions||0).toLocaleString('id-ID')+' impresi','ok'));
+   }else rows.push(row('Search Console API','Belum ada data laporan atau izin perlu diperiksa.','warn'));
+   if(report.analytics){
+    const totals=report.analytics.totals||[];
+    const val=name=>Number(totals.find(x=>x.metric===name)?.value||0).toLocaleString('id-ID');
+    rows.push(row('Google Analytics Data API','Berhasil · '+val('users')+' pengguna · '+val('sessions')+' sesi · '+val('pageViews')+' tampilan','ok'));
+   }else rows.push(row('Google Analytics Data API','Belum ada data laporan atau izin perlu diperiksa.','warn'));
+   if(report.syncedAt)rows.push(row('Sinkronisasi laporan','Terakhir diperbarui '+new Date(report.syncedAt).toLocaleString('id-ID'),'ok'));
+   if(report.warnings?.length)rows.push(row('Peringatan tambahan',report.warnings.join(' · '),'warn'));
+   root.innerHTML=rows.join('');
+  }catch(error){root.innerHTML=row('Pengujian Google',error.message,'warn');}
+  finally{button.disabled=false;button.textContent='Uji ulang Search Console & GA4';}
+ }
+ $('runCheck').addEventListener('click',check);
+ $('googleCheck').addEventListener('click',checkGoogle);
+ check();
 })();
 </script>
 </body>

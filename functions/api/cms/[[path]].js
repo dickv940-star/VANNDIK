@@ -98,7 +98,11 @@ function makeSeo(data) {
     game: '/game/' + encodeURIComponent(slug) + '/',
     app: '/aplikasi/' + encodeURIComponent(slug) + '/'
   }[data.type] || '') : '';
-  const canonicalUrl = String(data.canonical_url || (canonicalPath ? new URL(canonicalPath, 'https://vanndik.pages.dev').href : '')).slice(0, 500);
+  let canonicalUrl = String(data.canonical_url || (canonicalPath ? new URL(canonicalPath, 'https://vanndik.pages.dev').href : '')).slice(0, 500);
+  // Reject the common AI/editor placeholder "?slug=url"; it would collapse unrelated articles into one canonical URL.
+  if (canonicalPath && /[?&]slug=url(?:&|$)/i.test(canonicalUrl)) {
+    canonicalUrl = new URL(canonicalPath, 'https://vanndik.pages.dev').href;
+  }
   return { seo_title: seoTitle, seo_description: description, seo_keywords: (discovery.keywords.join(', ')).slice(0, 500), canonical_url: canonicalUrl, og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
 }
 async function ensureSeoTable(env) { await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY, seo_title TEXT NOT NULL DEFAULT '', seo_description TEXT NOT NULL DEFAULT '', seo_keywords TEXT NOT NULL DEFAULT '', canonical_url TEXT NOT NULL DEFAULT '', og_image TEXT NOT NULL DEFAULT '', seo_score INTEGER NOT NULL DEFAULT 0, seo_checks TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run(); }
