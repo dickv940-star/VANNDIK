@@ -134,6 +134,17 @@
    if(report.searchConsole){
     rows.push(row('Search Console API','Berhasil · '+Number(report.searchConsole.clicks||0).toLocaleString('id-ID')+' klik · '+Number(report.searchConsole.impressions||0).toLocaleString('id-ID')+' impresi','ok'));
    }else rows.push(row('Search Console API','Belum ada data laporan atau izin perlu diperiksa.','warn'));
+   const sitemap=(report.searchConsole?.sitemaps||[]).find(item=>item.path==='https://vanndik.pages.dev/sitemap.xml');
+   if(sitemap){
+    const issue=Number(sitemap.errors||0)>0||Number(sitemap.warnings||0)>0;
+    const detail='Terdaftar di Search Console'+(sitemap.lastSubmitted?' · dikirim '+new Date(sitemap.lastSubmitted).toLocaleDateString('id-ID'):'')+(sitemap.lastDownloaded?' · terakhir diambil '+new Date(sitemap.lastDownloaded).toLocaleDateString('id-ID'):' · menunggu Google mengambil');
+    rows.push(row('Sitemap Search Console',detail,issue?'warn':'ok'));
+    if(issue)rows.push(row('Peringatan sitemap',Number(sitemap.errors||0)+' error · '+Number(sitemap.warnings||0)+' peringatan','warn'));
+   }else if(report.searchConsole?.sitemaps){
+    rows.push(row('Sitemap Search Console','Sitemap VANNDIK belum tercatat pada daftar Search Console. Kirim melalui menu Sitemaps di Search Console.','warn'));
+   }else{
+    rows.push(row('Sitemap Search Console','Daftar sitemap belum dapat dibaca dari API.','warn'));
+   }
    if(report.analytics){
     const totals=report.analytics.totals||[];
     const val=name=>Number(totals.find(x=>x.metric===name)?.value||0).toLocaleString('id-ID');

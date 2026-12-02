@@ -336,6 +336,19 @@ export async function onRequest({ request, env }) {
             } catch (e) { result.warnings.push('Search Console page comparison: ' + e.message); }
           } catch (e) { result.warnings.push('Search Console pages: ' + e.message); }
         } catch (e) { result.warnings.push('Search Console: ' + e.message); }
+        try {
+          const sitemapData = await googleGet('https://www.googleapis.com/webmasters/v3/sites/' + encodeURIComponent(config.search_console_site) + '/sitemaps', token);
+          result.searchConsole = result.searchConsole || {};
+          result.searchConsole.sitemaps = (sitemapData.sitemap || []).map(item => ({
+            path: item.path || '',
+            lastSubmitted: item.lastSubmitted || '',
+            isPending: !!item.isPending,
+            isSitemapsIndex: !!item.isSitemapsIndex,
+            lastDownloaded: item.lastDownloaded || '',
+            warnings: item.warnings || 0,
+            errors: item.errors || 0
+          }));
+        } catch (e) { result.warnings.push('Search Console sitemaps: ' + e.message); }
       }
       if (config.ga4_property_id) {
         try {
