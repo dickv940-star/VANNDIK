@@ -160,6 +160,16 @@ const languages = [
   @media(max-width:700px){.editorial-header{height:70px;padding:0 20px}.brand img{height:27px;max-width:125px}.main-nav{display:none;position:absolute;left:0;right:0;top:69px;padding:20px 24px;background:#fff;border-bottom:1px solid var(--hair);box-shadow:0 15px 25px #0000000b;flex-direction:column;align-items:flex-start;gap:18px}.main-nav.open{display:flex}.main-nav a{font-size:13px}.main-nav a.active:after{display:none}.mobile-toggle{display:block}.header-tools{gap:10px}.welcome{width:calc(100% - 40px);padding:57px 0 48px;grid-template-columns:1fr;gap:32px}.welcome h1{font-size:52px;letter-spacing:-3px}.welcome-copy>p{font-size:13px}.feature-image{height:300px}.feature-image-caption b{font-size:49px}.quick-strip{justify-content:flex-start;overflow-x:auto;gap:22px;white-space:nowrap;padding:15px 20px}.strip-label{display:none}.quick-strip a{font-size:10px}.content-section{width:calc(100% - 40px);padding:62px 0}.section-heading{align-items:flex-start;flex-direction:column;gap:17px}.section-heading h2{font-size:32px}.story-layout{grid-template-columns:1fr;gap:30px}.lead-art{height:260px}.lead-art>b{font-size:43px}.side-story{grid-template-columns:115px 1fr}.side-art{height:98px}.explore-section{padding-top:5px;padding-bottom:65px}.explore-grid{grid-template-columns:1fr;gap:13px}.explore-visual{height:165px}.explore-copy p{min-height:0}.about-band{padding:65px 20px}.about-band-inner{grid-template-columns:1fr;gap:20px}.about-mark{font-size:60px}.about-copy h2{font-size:39px}.about-aside{max-width:390px}.closing-section{width:calc(100% - 40px);padding:60px 0;align-items:flex-start;flex-direction:column}.closing-section h2{font-size:38px}.editorial-footer{padding:35px 20px 18px}.footer-main{grid-template-columns:1fr 1fr;gap:18px}.footer-main p{grid-column:1/-1;grid-row:2}.footer-links{grid-column:1/-1;justify-content:flex-start;grid-row:3}.footer-bottom{font-size:7px;letter-spacing:.4px}}
   @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
+  /* Real editorial photos take priority over decorative placeholder artwork. */
+  .lead-art.has-cover{background:#080d17}
+  .lead-art.has-cover::before,.lead-art.has-cover .lead-art-orbit,
+  .lead-art.has-cover>b,.lead-art.has-cover>small{display:none!important;animation:none!important}
+  .lead-art.has-cover .story-tag{z-index:2;padding:7px 9px;border-radius:3px;background:#05060acc;color:#fff}
+  .side-art.has-cover{background:#080d17}
+  .side-art.has-cover::after,.side-art.has-cover>b{display:none!important;animation:none!important}
+  .side-art.has-cover>span{z-index:2;padding:4px 6px;border-radius:3px;background:#05060acc;color:#fff}
+  .lead-art.has-cover>img,.side-art.has-cover>img{opacity:1!important;filter:none!important;mix-blend-mode:normal!important}
+
   /* VANNDIK — dark neon editorial theme */
   :root{color-scheme:dark;--ink:#f4f6fb;--muted:#9ba7bb;--hair:rgba(143,160,196,.19);--blue:#1769ff;--cyan:#42d9ff;--purple:#a855f7;--green:#39ff88}
   body{background:#05060a;color:var(--ink)}
@@ -249,7 +259,7 @@ document.addEventListener('click',(event)=>{
   try{const u=new URL(raw,location.origin);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return ''}
  };
  const date=item=>{const d=new Date(item.published_at||item.created_at||Date.now());return Number.isNaN(d.getTime())?'TERBARU':d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});};
- const setCover=(node,url)=>{if(!node||!url)return;const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.decoding='async';img.onerror=()=>img.remove();img.style.cssText='position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover;opacity:.42;';node.style.position='relative';node.prepend(img);};
+ const setCover=(node,url)=>{if(!node||!url)return;const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';img.decoding='async';img.onerror=()=>{img.remove();node.classList.remove('has-cover');};img.style.cssText='position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:1;filter:none;';node.style.position='relative';node.classList.add('has-cover');node.prepend(img);};
  Promise.all(['article','news'].map(type=>fetch('/api/public/content?type='+type,{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():{items:[]})))
  .then(results=>{
   const items=results.flatMap(result=>Array.isArray(result.items)?result.items:[]).sort((a,b)=>new Date(b.published_at||b.created_at||0)-new Date(a.published_at||a.created_at||0));
