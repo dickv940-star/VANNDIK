@@ -2,6 +2,14 @@ import { buildPushPayload } from '@block65/webcrypto-web-push';
 
 const json = (value, status=200) => new Response(JSON.stringify(value), { status, headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'} });
 const uid = () => crypto.randomUUID();
+const validPushEndpoint = value => {
+  try {
+    const u=new URL(String(value||''));
+    if(u.protocol!=='https:') return false;
+    const h=u.hostname.toLowerCase();
+    return h==='fcm.googleapis.com' || h==='fcmregistrations.googleapis.com' || h==='updates.push.services.mozilla.com' || h.endsWith('.push.services.mozilla.com') || h==='web.push.apple.com' || h.endsWith('.push.apple.com') || h.endsWith('.notify.windows.com');
+  } catch { return false; }
+};
 
 export async function ensureDistributionTables(env) {
   await env.CMS_DB.prepare(`CREATE TABLE IF NOT EXISTS cms_push_subscriptions (
@@ -34,8 +42,8 @@ export async function dispatchContentPush(env, item) {
   const vapid = { subject:env.VAPID_SUBJECT, publicKey:env.VAPID_PUBLIC_KEY, privateKey:env.VAPID_PRIVATE_KEY };
   let sent=0, failed=0;
   for (const row of rows.results || []) {
-    const prior = await env.CMS_DB.prepare('SELECT id FROM cms_push_deliveries WHERE content_id=? AND subscription_id=?').bind(item.id,row.id).first();
-    if (prior) continue;
+    const prior = await env.CMS_DB.prepare('SELECT id,status FROM cms_push_deliveries WHERE content_id=? AND subscription_id=?').bind(item.id,row.id).first();
+    if (prior?.status==='sent') continue;
     let status='failed', responseCode=0;
     try {
       const subscription=JSON.parse(row.subscription_json);
@@ -50,7 +58,7 @@ export async function dispatchContentPush(env, item) {
         }
       }
     } catch (error) { failed++; console.error('VANNDIK push delivery failed',String(error?.message||error).slice(0,160)); }
-    await env.CMS_DB.prepare('INSERT OR IGNORE INTO cms_push_deliveries(id,content_id,subscription_id,status,response_code) VALUES(?,?,?,?,?)')
+    await env.CMS_DB.prepare('INSERT INTO cms_push_deliveries(id,content_id,subscription_id,status,response_code) VALUES(?,?,?,?,?) ON CONFLICT(content_id,subscription_id) DO UPDATE SET status=excluded.status,response_code=excluded.response_code,created_at=CURRENT_TIMESTAMP')
       .bind(uid(),item.id,row.id,status,responseCode).run();
   }
   return { sent, failed, total:(rows.results||[]).length, skipped:false };
@@ -69,7 +77,7 @@ export async function onRequest({request,env}) {
       if (origin && origin!==url.origin) return json({error:'Origin tidak diizinkan.'},403);
       const data=await request.json();
       const sub=data.subscription;
-      if (!sub || typeof sub.endpoint!=='string' || !sub.endpoint.startsWith('https://') ||
+      if (!sub || typeof sub.endpoint!=='string' || !validPushEndpoint(sub.endpoint) ||
           !sub.keys || typeof sub.keys.p256dh!=='string' || typeof sub.keys.auth!=='string') return json({error:'Data langganan tidak valid.'},400);
       const categories=Array.isArray(data.categories)?data.categories.map(x=>String(x).slice(0,40)).slice(0,20):[];
       await env.CMS_DB.prepare(`INSERT INTO cms_push_subscriptions(id,endpoint,subscription_json,categories,last_seen_at)
@@ -80,7 +88,7 @@ export async function onRequest({request,env}) {
     }
     if (request.method==='POST' && path==='unsubscribe') {
       const data=await request.json(), endpoint=String(data.endpoint||'');
-      if (!endpoint.startsWith('https://')) return json({error:'Endpoint tidak valid.'},400);
+      if (!validPushEndpoint(endpoint)) return json({error:'Endpoint tidak valid.'},400);
       await env.CMS_DB.prepare('DELETE FROM cms_push_subscriptions WHERE endpoint=?').bind(endpoint).run();
       return json({ok:true});
     }
