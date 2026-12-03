@@ -58,7 +58,7 @@ export async function dispatchContentPush(env, item) {
 
 export async function onRequest({request,env}) {
   if (!env.CMS_DB) return json({error:'Database CMS belum tersedia.'},503);
-  const url=new URL(request.url), path=url.pathname.replace(/^\\/api\\/push\\/?/,'').replace(/\\/$/,'');
+  const url=new URL(request.url), path=url.pathname.slice('/api/push/'.length).replace(/\/$/,'');
   try {
     await ensureDistributionTables(env);
     if (request.method==='GET' && path==='config') {
