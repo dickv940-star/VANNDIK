@@ -31,6 +31,10 @@ const languages = [
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Google AdSense: VANNDIK -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7217622114912432" crossorigin="anonymous"></script>
+
+<style>
+.vd-audience-invite{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:36px clamp(22px,6vw,90px);margin:0 auto 50px;width:min(1240px,100%);border:1px solid rgba(91,151,224,.28);border-radius:12px;background:radial-gradient(ellipse at 85% 15%,rgba(28,102,194,.2),transparent 48%),linear-gradient(120deg,#0d1726,#0a101b);box-sizing:border-box}.vd-audience-invite h2{margin:8px 0;color:#f0f5fc;font:800 clamp(23px,3vw,34px)/1.2 Manrope,sans-serif;letter-spacing:-1px}.vd-audience-invite h2 span{color:#58c8f2}.vd-audience-invite p{max-width:620px;margin:0;color:#9aabc1;font-size:13px;line-height:1.75}.vd-audience-invite .primary-link{flex:none;white-space:nowrap;cursor:pointer}@media(max-width:650px){.vd-audience-invite{align-items:flex-start;flex-direction:column;margin-bottom:34px;padding:25px 21px}.vd-audience-invite .primary-link{width:100%;justify-content:center}}
+</style>
 </head>
 <body data-cms-page="home">
 <div class="editorial-site">
@@ -121,6 +125,10 @@ const languages = [
     </section>
   </main>
 
+    <section class="vd-audience-invite" aria-label="Ikuti publikasi VANNDIK">
+      <div><span class="eyebrow blue">STAY IN THE LOOP</span><h2>Jangan lewatkan cerita berikutnya<span>.</span></h2><p>Ikuti publikasi terbaru VANNDIK langsung melalui notifikasi browser. Gratis dan dapat dihentikan kapan saja.</p></div>
+      <button id="vanndikPushButton" class="primary-link" type="button">Ikuti VANNDIK <span aria-hidden="true">↗</span></button>
+    </section>
   <footer class="editorial-footer">
     <div class="footer-main"><a href="/" class="footer-brand"><img src={vanndikLogo.src} alt="VANNDIK" /></a><p>Ruang digital untuk ide, wawasan,<br />karya, dan kemungkinan baru.</p><div class="footer-links"><a href="/tentang/">Tentang</a><a href="/artikel/">Artikel</a><a href="/berita/">Berita</a><a href="/produk/">Produk</a><a href="/aplikasi/">Aplikasi</a></div></div>
     <div class="footer-bottom"><span>© {new Date().getFullYear()} VANNDIK. ALL RIGHTS RESERVED.</span><a href="#top">KEMBALI KE ATAS ↑</a></div>
@@ -286,5 +294,7 @@ document.addEventListener('click',(event)=>{
  }).catch(error=>console.warn('VANNDIK homepage feed unavailable',error));
 })();
 </script>
+<script is:inline src="/discovery-marketing.js" defer></script>
+<script is:inline src="/push-client.js" defer></script>
 </body>
 </html>
