@@ -1,4 +1,5 @@
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
+import { dispatchContentPush } from '../../_lib/push.js';
 
 const COOKIE = 'vanndik_cms_session';
 const TTL = 43200;
@@ -2521,7 +2522,12 @@ export async function onRequest({ request, env }) {
       const verified=await env.CMS_DB.prepare('SELECT id,type,title,slug,status,published_at FROM cms_content WHERE id=?').bind(id).first();
       if(!verified||verified.status!=='published')throw new Error('Status publikasi belum dapat diverifikasi.');
       await audit(env,admin,'content.approved_and_published',item.type,id,{title:item.title,slug:item.slug,approval:'explicit_admin_action'});
-      return json({ok:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug)});
+      let distribution=null;
+      if(['news','article'].includes(item.type)){
+        try{distribution=await dispatchContentPush(env,{...verified,excerpt:item.excerpt||''});}
+        catch(error){console.error('VANNDIK post-publish push dispatch failed',String(error?.message||error).slice(0,180));distribution={sent:0,failed:0,skipped:true,reason:'DISPATCH_ERROR'};}
+      }
+      return json({ok:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug),distribution});
     }
     if (path.startsWith('content/') && method === 'PUT') {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw);
