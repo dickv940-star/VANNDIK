@@ -18,11 +18,11 @@ const contentPath = row => {
   if (!slug) return '';
   const encoded = encodeURIComponent(slug);
   if (row.type === 'product') return '/produk/' + encoded + '/';
-  if (row.type === 'game') return '/game/' + encoded + '/';
-  if (row.type === 'app') return '/aplikasi/' + encoded + '/';
+  // Articles, news, apps, and games use the shared server-rendered content detail route.
   return '/konten/?slug=' + encoded;
 };
-const canonicalFor = (value, fallback) => {
+const canonicalFor = (value, fallback, type) => {
+  if (['app', 'game'].includes(type)) return fallback ? new URL(fallback, BASE).href : '';
   if (value) {
     try {
       const url = new URL(value);
@@ -43,7 +43,7 @@ export async function onRequest({ env }) {
       ).all();
       for (const row of result.results || []) {
         const fallback = contentPath(row);
-        const loc = canonicalFor(row.canonical_url, fallback);
+        const loc = canonicalFor(row.canonical_url, fallback, row.type);
         if (!loc) continue;
         entries.set(loc, {
           loc,

@@ -216,7 +216,7 @@ export async function onRequest({ request, env, next }) {
     }
 
     const canonicalFallback = BASE + '/konten/?slug=' + encodeURIComponent(item.slug || slug);
-    const canonical = safeCanonical(item.canonical_url, canonicalFallback);
+    const canonical = safeCanonical(['app','game'].includes(item.type) ? '' : item.canonical_url, canonicalFallback);
     const title = String(item.seo_title || (item.title + ' — VANNDIK'));
     const description = String(item.seo_description || item.excerpt || 'Konten terbaru dari VANNDIK.').replace(/\s+/g, ' ').trim().slice(0, 300);
     const bodyHtml = renderContent(item.body || item.excerpt);

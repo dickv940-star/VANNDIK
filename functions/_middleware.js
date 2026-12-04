@@ -93,6 +93,78 @@ const newsCard = item => {
       '<h3><a href="' + esc(href) + '">' + title + '</a></h3><p>' + excerpt + '</p></div></article>';
 };
 
+
+const homeLead = item => {
+  const href = contentUrl(item);
+  const image = imageUrl(item.image_url || item.featured_image || item.cover_image || item.thumbnail_url);
+  const title = esc(item.title);
+  const category = esc(item.category || (item.type === 'news' ? 'BERITA' : 'ARTIKEL')).toUpperCase();
+  const typeLabel = item.type === 'news' ? 'VANNDIK NEWS' : 'VANNDIK JOURNAL';
+  const excerpt = esc(plain(item.excerpt || item.body).slice(0, 190));
+  const imageMarkup = image
+    ? '<img src="' + esc(image) + '" alt="' + title + '" loading="eager" decoding="async" style="position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:1;filter:none" referrerpolicy="no-referrer" />'
+    : '';
+  return '<a class="lead-story" id="homeLeadStory" href="' + esc(href) + '">' +
+    '<div class="story-art lead-art' + (image ? ' has-cover' : '') + '">' + imageMarkup +
+      '<span class="story-tag">' + category + ' / UTAMA</span><div class="lead-art-orbit"></div>' +
+      '<b>THINK<br />BEYOND.</b><small>IDEAS START HERE</small></div>' +
+    '<div class="story-info"><div class="story-meta"><span>' + typeLabel + '</span><span>•</span><span>' +
+      esc(dateText(item.published_at || item.created_at || item.updated_at)) + '</span></div>' +
+      '<h3>' + title + '</h3><p>' + excerpt + '</p>' +
+      '<span class="continue-link">Baca selengkapnya <b>↗</b></span></div></a>';
+};
+
+const homeSide = (item, index) => {
+  const href = contentUrl(item);
+  const image = imageUrl(item.image_url || item.featured_image || item.cover_image || item.thumbnail_url);
+  const title = esc(item.title);
+  const category = esc(item.category || (item.type === 'news' ? 'BERITA' : 'ARTIKEL')).toUpperCase();
+  const typeLabel = item.type === 'news' ? 'VANNDIK NEWS' : 'VANNDIK JOURNAL';
+  const classes = ['side-tech', 'side-create', 'side-growth'];
+  const labels = ['AI<br />& TECH', 'MAKE<br />IDEAS.', 'GROW<br />SMART.'];
+  const imageMarkup = image
+    ? '<img src="' + esc(image) + '" alt="' + title + '" loading="lazy" decoding="async" style="position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:1;filter:none" referrerpolicy="no-referrer" />'
+    : '';
+  return '<a class="side-story" href="' + esc(href) + '">' +
+    '<div class="side-art ' + classes[index] + (image ? ' has-cover' : '') + '">' + imageMarkup +
+      '<span>0' + (index + 1) + '</span><b>' + labels[index] + '</b></div>' +
+    '<div><span class="story-meta">' + category + ' · ' + typeLabel + ' · ' +
+      esc(dateText(item.published_at || item.created_at || item.updated_at)) + '</span>' +
+      '<h3>' + title + '</h3><span class="continue-link">Baca selengkapnya <b>↗</b></span></div></a>';
+};
+
+async function renderHomepage(response, env) {
+  if (!response.ok || !env.CMS_DB) return response;
+  try {
+    const result = await env.CMS_DB.prepare(
+      "SELECT id,type,title,slug,excerpt,body,image_url,category,published_at,created_at,updated_at FROM cms_content WHERE type IN ('article','news') AND (status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP)) ORDER BY COALESCE(published_at,created_at,updated_at) DESC LIMIT 4"
+    ).all();
+    const items = result.results || [];
+    if (!items.length) return response;
+
+    let updated = await response.text();
+    updated = updated.replace(
+      /(<a class="lead-story" id="homeLeadStory"[^>]*>)[\s\S]*?(<\/a>)/,
+      () => homeLead(items[0])
+    );
+    updated = updated.replace(
+      /(<div class="side-stories" id="homeSideStories">)[\s\S]*?(<\/div>)\s*<\/div>\s*<div class="editorial-note">/,
+      (_match, opening, closing) => opening + items.slice(1, 4).map(homeSide).join('') + closing + '</div><div class="editorial-note" hidden>'
+    );
+
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    headers.delete('content-encoding');
+    headers.delete('etag');
+    headers.set('cache-control', 'public, max-age=60, stale-while-revalidate=300');
+    headers.set('x-vanndik-content-render', 'server');
+    return new Response(updated, { status: response.status, statusText: response.statusText, headers });
+  } catch (error) {
+    console.error('VANNDIK server-rendered homepage failed:', error);
+    return response;
+  }
+}
+
 async function renderListing(response, env, type) {
   if (!response.ok || !env.CMS_DB) return response;
   try {
@@ -154,6 +226,8 @@ async function renderListing(response, env, type) {
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');
+    headers.delete('content-encoding');
+    headers.delete('etag');
     headers.set('cache-control', 'public, max-age=60, stale-while-revalidate=300');
     headers.set('x-vanndik-content-render', 'server');
     return new Response(updated, { status: response.status, statusText: response.statusText, headers });
@@ -166,6 +240,7 @@ async function renderListing(response, env, type) {
 export async function onRequest(context) {
   const response = await context.next();
   const pathname = new URL(context.request.url).pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/') return renderHomepage(response, context.env);
   if (pathname === '/artikel') return renderListing(response, context.env, 'article');
   if (pathname === '/berita') return renderListing(response, context.env, 'news');
   return response;
