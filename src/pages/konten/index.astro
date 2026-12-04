@@ -55,20 +55,16 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
     .detail-body img,
     .detail-figure img {
       display: block !important;
-      width: auto !important;
+      width: 300px !important;
       max-width: 100% !important;
       height: auto !important;
+      max-height: 450px !important;
       object-fit: contain !important;
       margin: 1.5em auto !important;
       box-sizing: border-box !important;
     }
-    .detail-figure img {
-      max-height: min(68vh, 620px) !important;
-      margin: 0 auto !important;
-      border-radius: 10px;
-    }
+    .detail-figure img,
     .detail-body img {
-      max-height: min(72vh, 640px) !important;
       border-radius: 9px;
     }
     .detail-body figure,
@@ -92,8 +88,11 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
     }
     @media (max-width: 650px) {
       .detail-content img,
-      .detail-body img {
-        max-height: 60vh !important;
+      .detail-body img,
+      .detail-figure img {
+        width: 300px !important;
+        max-width: 100% !important;
+        max-height: 450px !important;
       }
     }
   </style>
