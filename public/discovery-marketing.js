@@ -69,8 +69,12 @@
         .catch(() => [])
     )).then(groups => {
       const seen = new Set();
-      items = groups.flat().filter(item => item.slug && !seen.has(item.slug) && seen.add(item.slug))
-        .sort((a,b) => dateValue(b)-dateValue(a));
+      items = groups.flat().filter(item => {
+        const key = item.type + ':' + item.slug;
+        if (!item.slug || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).sort((a,b) => dateValue(b)-dateValue(a));
       loaded = true;
       return items;
     }).finally(() => { loading = null; });
