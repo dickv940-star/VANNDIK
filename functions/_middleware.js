@@ -108,47 +108,47 @@ async function renderListing(response, env, type) {
       const cards = items.slice(0, 24).map(articleCard).join('');
       updated = updated.replace(
         /(<div class="article-grid" id="articleGrid"[^>]*>)[\s\S]*?(<\/div>)/,
-        '$1' + cards + '$2'
+        (_match, opening, closing) => opening + cards + closing
       );
       const first = items[0];
       const title = esc(first.title);
       const excerpt = esc(plain(first.excerpt || first.body).slice(0, 220));
       updated = updated.replace(
         /<h3>Temukan wawasan dan inspirasi digital pilihan<\/h3>/,
-        '<h3>' + title + '</h3>'
+        () => '<h3>' + title + '</h3>'
       );
       updated = updated.replace(
         /<p>Halaman artikel VANNDIK dirancang sebagai ruang editorial untuk berbagi pengetahuan, ide, dan panduan yang relevan\.<\/p>/,
-        '<p>' + excerpt + '</p>'
+        () => '<p>' + excerpt + '</p>'
       );
       updated = updated.replace(
         /<a href="#daftar-artikel" class="read-link">Jelajahi koleksi <span>↗<\/span><\/a>/,
-        '<a href="' + esc(contentUrl(first)) + '" class="read-link">Baca artikel <span>↗</span></a>'
+        () => '<a href="' + esc(contentUrl(first)) + '" class="read-link">Baca artikel <span>↗</span></a>'
       );
       const image = imageUrl(first.image_url || first.featured_image || first.cover_image || first.thumbnail_url);
       if (image) {
         updated = updated.replace(
           /(<div class="feature-visual" aria-hidden="true">)/,
-          '$1<img class="feature-cover" src="' + esc(image) + '" alt="' + title + '" loading="eager" decoding="async" referrerpolicy="no-referrer" />'
+          (_match, opening) => opening + '<img class="feature-cover" src="' + esc(image) + '" alt="' + title + '" loading="eager" decoding="async" referrerpolicy="no-referrer" />'
         );
       }
     } else {
       const first = items[0];
       updated = updated.replace(
         /(<div class="main-feature" id="newsLead">)[\s\S]*?(<\/div>)<\/div>/,
-        '$1' + newsHero(first) + '$2'
+        (_match, opening, closing) => opening + newsHero(first) + closing
       );
       updated = updated.replace(
         /(<div id="latestList" class="latest-list"[^>]*>)[\s\S]*?(<\/div>)/,
-        '$1' + items.slice(1, 7).map(newsLatest).join('') + '$2'
+        (_match, opening, closing) => opening + items.slice(1, 7).map(newsLatest).join('') + closing
       );
       updated = updated.replace(
         /(<div id="newsGrid" class="news-grid"[^>]*>)[\s\S]*?(<\/div>)/,
-        '$1' + items.slice(1, 24).map(newsCard).join('') + '$2'
+        (_match, opening, closing) => opening + items.slice(1, 24).map(newsCard).join('') + closing
       );
       updated = updated.replace(
         /(<div id="breakingText">)[\s\S]*?(<\/div>)/,
-        '$1' + esc(items.slice(0, 4).map(item => item.title).join(' • ')) + '$2'
+        (_match, opening, closing) => opening + esc(items.slice(0, 4).map(item => item.title).join(' • ')) + closing
       );
     }
 
