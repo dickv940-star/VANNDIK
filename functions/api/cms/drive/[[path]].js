@@ -206,6 +206,7 @@ export async function onRequest({request,env}){
     }
 
     if(path==='upload'&&method==='POST'){
+      if(Number(request.headers.get('content-length')||0)>9*1024*1024)return json({error:'Permintaan upload melebihi batas 8 MB.'},413);
       const conn=await connection(env);if(!conn?.refresh_token_enc)return json({error:'Hubungkan Google Drive terlebih dahulu.'},409);
       const form=await request.formData(),file=form.get('file');
       if(!file||typeof file.arrayBuffer!=='function')return json({error:'Pilih file gambar terlebih dahulu.'},400);
