@@ -23,9 +23,24 @@ const contentUrl = item => {
 
 const imageUrl = value => {
   if (!value) return '';
+  const raw = typeof value === 'string'
+    ? value.trim()
+    : String(value.url || value.src || value.path || value.publicUrl || '').trim();
+  if (!raw) return '';
   try {
-    const url = new URL(String(value), BASE);
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+    const url = new URL(raw, BASE);
+    if (!['https:', 'http:'].includes(url.protocol)) return '';
+    if (/^(?:www\.)?drive\.google\.com$/i.test(url.hostname)) {
+      const id = url.searchParams.get('id') || url.pathname.match(/\/file\/d\/([^/]+)/)?.[1];
+      if (id) return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1600';
+    }
+    if (url.hostname === 'commons.wikimedia.org') {
+      const hash = url.hash.match(/\/media\/File:([^?]+)/i);
+      const filePath = url.pathname.match(/\/wiki\/File:(.+)$/i);
+      const file = hash ? decodeURIComponent(hash[1]) : filePath ? decodeURIComponent(filePath[1]) : '';
+      if (file) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file);
+    }
+    return url.href;
   } catch {
     return '';
   }
@@ -42,7 +57,7 @@ const articleCard = item => {
     '<a href="' + esc(href) + '" style="display:block;color:inherit;text-decoration:none">' +
       '<div class="card-art"' + (image ? ' style="position:relative"' : '') + '>' +
         (image ? '<img class="card-cover" src="' + esc(image) + '" alt="' + title + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" />' : '') +
-        '<span class="art-label">' + category + '</span><b>' + title.slice(0, 70) + '</b><span class="art-foot">VANNDIK JOURNAL</span>' +
+        '<span class="art-label">' + category + '</span><b style="font-size:clamp(18px,2vw,27px);line-height:1.1;max-width:90%;overflow-wrap:anywhere">' + title.slice(0, 70) + '</b><span class="art-foot">VANNDIK JOURNAL</span>' +
       '</div>' +
       '<div class="card-copy"><div class="card-meta"><span>' + category + '</span><span>' + date + '</span></div>' +
         '<h3>' + title + '</h3><p>' + excerpt + '</p>' +
@@ -177,7 +192,7 @@ async function renderListing(response, env, type) {
     const html = await response.text();
     let updated = html;
     if (type === 'article') {
-      const cards = items.slice(0, 24).map(articleCard).join('');
+      const cards = items.map(articleCard).join('');
       updated = updated.replace(
         /(<div class="article-grid" id="articleGrid"[^>]*>)[\s\S]*?(<\/div>)/,
         (_match, opening, closing) => opening + cards + closing
@@ -216,7 +231,7 @@ async function renderListing(response, env, type) {
       );
       updated = updated.replace(
         /(<div id="newsGrid" class="news-grid"[^>]*>)[\s\S]*?(<\/div>)/,
-        (_match, opening, closing) => opening + items.slice(1, 24).map(newsCard).join('') + closing
+        (_match, opening, closing) => opening + items.slice(1).map(newsCard).join('') + closing
       );
       updated = updated.replace(
         /(<div id="breakingText">)[\s\S]*?(<\/div>)/,
