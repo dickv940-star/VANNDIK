@@ -38,6 +38,65 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
     @media(max-width:900px){.related-section{width:min(1000px,calc(100vw - 56px))}.related-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),340px));gap:18px}}@media(max-width:650px){.detail-hero{padding:66px 22px 35px}.detail-hero h1{font-size:38px;letter-spacing:-1.5px}.detail-content{width:calc(100% - 40px);padding-top:28px}.detail-body{font-size:14px;line-height:1.9}.related-section{width:calc(100vw - 40px);margin-top:62px;padding-top:29px}.related-heading{align-items:flex-start;flex-direction:column;gap:17px;margin-bottom:21px}.related-heading h2{font-size:29px}.related-heading p{font-size:13px}.related-grid{grid-template-columns:1fr;gap:14px}.related-card{display:grid;grid-template-columns: minmax(112px,34%) minmax(0,1fr);min-height:140px}.related-card-media{height:100%;min-height:140px;aspect-ratio:auto}.related-card-content{padding:14px}.related-card b{font-size:13px;line-height:1.4;margin:9px 0}.related-card-excerpt{display:none}.related-card-link{font-size:10px;padding-top:10px}.related-card-meta{font-size:9px}.related-card-meta small{font-size:8px}.related-all{padding:10px 13px}.detail-actions>span{width:100%}}
   </style>
   <style is:global>
+    /* Article content is injected from the CMS at runtime and has no Astro scope attribute.
+       These global constraints override oversized inline image dimensions from rich-text content. */
+    .detail-content,
+    .detail-body {
+      width: min(760px, calc(100% - 48px));
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+    .detail-content img,
+    .detail-body img,
+    .detail-figure img {
+      display: block !important;
+      width: auto !important;
+      max-width: 100% !important;
+      height: auto !important;
+      object-fit: contain !important;
+      margin: 1.5em auto !important;
+      box-sizing: border-box !important;
+    }
+    .detail-figure img {
+      max-height: min(68vh, 620px) !important;
+      margin: 0 auto !important;
+      border-radius: 10px;
+    }
+    .detail-body img {
+      max-height: min(72vh, 640px) !important;
+      border-radius: 9px;
+    }
+    .detail-body figure,
+    .detail-body picture {
+      display: block;
+      max-width: 100% !important;
+      margin: 1.8em auto;
+      text-align: center;
+    }
+    .detail-body table {
+      display: block;
+      width: 100% !important;
+      max-width: 100% !important;
+      overflow-x: auto;
+      box-sizing: border-box;
+    }
+    .detail-body pre {
+      max-width: 100%;
+      overflow-x: auto;
+      box-sizing: border-box;
+    }
+    @media (max-width: 650px) {
+      .detail-content {
+        width: calc(100% - 40px);
+      }
+      .detail-content img,
+      .detail-body img {
+        max-height: 60vh !important;
+      }
+    }
+  </style>
+  <style is:global>
     /* Related cards are created dynamically by JavaScript, so their styles must be global. */
     .related-section{position:relative;left:50%;width:min(1120px,calc(100vw - 72px));max-width:1120px;margin:88px 0 0;transform:translateX(-50%);padding:46px 0 18px;border-top:1px solid rgba(125,153,196,.22);box-sizing:border-box}
     .related-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin:0 0 30px}
