@@ -159,7 +159,6 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
             if(item)break;
           }
         }
-        if(!response.ok&&!item)throw new Error(data?.error||'Konten tidak ditemukan atau belum dipublikasikan.');
         if(!item)throw new Error('Konten tidak ditemukan. Pastikan berita sudah diterbitkan dan memiliki slug atau ID.');
         const seoTitle=item.seo_title||item.title+' — VANNDIK';
         const seoDescription=item.seo_description||item.excerpt||'Konten terbaru dari VANNDIK.';
