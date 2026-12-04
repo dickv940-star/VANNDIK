@@ -52,7 +52,7 @@
   const dateValue = item => new Date(item.published_at || item.updated_at || item.created_at || 0).getTime() || 0;
   const contentUrl = item => {
     const slug = String(item.slug || '').trim();
-    const routes = { product: '/produk/', game: '/game/', app: '/aplikasi/' };
+    const routes = { product: '/produk/' };
     return routes[item.type] && slug
       ? routes[item.type] + encodeURIComponent(slug) + '/'
       : '/konten/?slug=' + encodeURIComponent(slug);
