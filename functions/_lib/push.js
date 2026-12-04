@@ -5,7 +5,7 @@ const uid = () => crypto.randomUUID();
 const validPushEndpoint = value => {
   try {
     const u=new URL(String(value||''));
-    if(u.protocol!=='https:') return false;
+    if(u.protocol!=='https:'||u.username||u.password||u.port||u.href.length>2048) return false;
     const h=u.hostname.toLowerCase();
     return h==='fcm.googleapis.com' || h==='fcmregistrations.googleapis.com' || h==='updates.push.services.mozilla.com' || h.endsWith('.push.services.mozilla.com') || h==='web.push.apple.com' || h.endsWith('.push.apple.com') || h.endsWith('.notify.windows.com');
   } catch { return false; }
@@ -48,7 +48,7 @@ export async function dispatchContentPush(env, item) {
     try {
       const subscription=JSON.parse(row.subscription_json);
       const request=await buildPushPayload({data:JSON.stringify(payloadData),options:{ttl:3600,urgency:'high'}},subscription,vapid);
-      const response=await fetch(subscription.endpoint,request);
+      const response=await fetch(subscription.endpoint,{...request,redirect:'error'});
       responseCode=response.status;
       if (response.ok || response.status===201 || response.status===202) { status='sent'; sent++; }
       else {
@@ -73,12 +73,15 @@ export async function onRequest({request,env}) {
       return json({publicKey:env.VAPID_PUBLIC_KEY||'',enabled:!!(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT)});
     }
     if (request.method==='POST' && path==='subscribe') {
-      const origin=request.headers.get('origin');
-      if (origin && origin!==url.origin) return json({error:'Origin tidak diizinkan.'},403);
-      const data=await request.json();
+      if (request.headers.get('origin')!==url.origin) return json({error:'Origin tidak diizinkan.'},403);
+      if (Number(request.headers.get('content-length')||0)>16384) return json({error:'Permintaan terlalu besar.'},413);
+      const raw=await request.text();
+      if (new TextEncoder().encode(raw).byteLength>16384) return json({error:'Permintaan terlalu besar.'},413);
+      let data;try{data=JSON.parse(raw)}catch{return json({error:'Format data tidak valid.'},400);}
       const sub=data.subscription;
       if (!sub || typeof sub.endpoint!=='string' || !validPushEndpoint(sub.endpoint) ||
-          !sub.keys || typeof sub.keys.p256dh!=='string' || typeof sub.keys.auth!=='string') return json({error:'Data langganan tidak valid.'},400);
+          !sub.keys || typeof sub.keys.p256dh!=='string' || sub.keys.p256dh.length>256 ||
+          typeof sub.keys.auth!=='string' || sub.keys.auth.length>128) return json({error:'Data langganan tidak valid.'},400);
       const categories=Array.isArray(data.categories)?data.categories.map(x=>String(x).slice(0,40)).slice(0,20):[];
       await env.CMS_DB.prepare(`INSERT INTO cms_push_subscriptions(id,endpoint,subscription_json,categories,last_seen_at)
         VALUES(?,?,?,?,CURRENT_TIMESTAMP)
@@ -87,14 +90,18 @@ export async function onRequest({request,env}) {
       return json({ok:true});
     }
     if (request.method==='POST' && path==='unsubscribe') {
-      const data=await request.json(), endpoint=String(data.endpoint||'');
+      if (request.headers.get('origin')!==url.origin) return json({error:'Origin tidak diizinkan.'},403);
+      if (Number(request.headers.get('content-length')||0)>8192) return json({error:'Permintaan terlalu besar.'},413);
+      const raw=await request.text();
+      if (new TextEncoder().encode(raw).byteLength>8192) return json({error:'Permintaan terlalu besar.'},413);
+      let data;try{data=JSON.parse(raw)}catch{return json({error:'Format data tidak valid.'},400);}
+      const endpoint=String(data.endpoint||'');
       if (!validPushEndpoint(endpoint)) return json({error:'Endpoint tidak valid.'},400);
       await env.CMS_DB.prepare('DELETE FROM cms_push_subscriptions WHERE endpoint=?').bind(endpoint).run();
       return json({ok:true});
     }
     if (request.method==='POST' && path==='dispatch') {
-      const origin=request.headers.get('origin');
-      if (origin && origin!==url.origin) return json({error:'Origin tidak diizinkan.'},403);
+      if (request.headers.get('origin')!==url.origin) return json({error:'Origin tidak diizinkan.'},403);
       const token=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_cms_session='))?.slice('vanndik_cms_session='.length)||'';
       if (!token) return json({error:'Sesi admin diperlukan.'},401);
       const decoded=decodeURIComponent(token);
@@ -103,7 +110,11 @@ export async function onRequest({request,env}) {
       const admin=await env.CMS_DB.prepare('SELECT a.id FROM cms_sessions s JOIN cms_admins a ON a.id=s.admin_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1')
         .bind(tokenHash,new Date().toISOString()).first();
       if (!admin) return json({error:'Sesi admin tidak valid.'},401);
-      const data=await request.json(), id=String(data.contentId||'');
+      if (Number(request.headers.get('content-length')||0)>8192) return json({error:'Permintaan terlalu besar.'},413);
+      const raw=await request.text();
+      if (new TextEncoder().encode(raw).byteLength>8192) return json({error:'Permintaan terlalu besar.'},413);
+      let data;try{data=JSON.parse(raw)}catch{return json({error:'Format data tidak valid.'},400);}
+      const id=String(data.contentId||'');
       const item=await env.CMS_DB.prepare("SELECT id,type,title,slug,excerpt,status FROM cms_content WHERE id=? AND status='published' AND type IN ('news','article')").bind(id).first();
       if (!item) return json({error:'Berita/artikel tayang tidak ditemukan.'},404);
       const result=await dispatchContentPush(env,item);
