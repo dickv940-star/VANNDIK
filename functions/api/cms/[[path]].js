@@ -2636,6 +2636,40 @@ export async function onRequest({ request, env }) {
       }
       await audit(env,admin,'settings.updated','settings','',{keys:Object.keys(data.settings||{})}); return json({ok:true});
     }
+    if (path === 'security/password' && method === 'POST') {
+      const data = await body(request);
+      const currentPassword = String(data.currentPassword || '');
+      const newPassword = String(data.newPassword || '');
+      const confirmPassword = String(data.confirmPassword || '');
+      if (currentPassword.length < 1 || currentPassword.length > 128) return json({error:'Password saat ini tidak valid.'},400);
+      if (newPassword.length < 14 || newPassword.length > 128) return json({error:'Password baru harus terdiri dari 14–128 karakter.'},400);
+      if (newPassword !== confirmPassword) return json({error:'Konfirmasi password baru tidak cocok.'},400);
+      if (newPassword === currentPassword) return json({error:'Gunakan password baru yang berbeda.'},400);
+      const row = await env.CMS_DB.prepare('SELECT password_hash,password_salt FROM cms_admins WHERE id=? AND active=1').bind(admin.id).first();
+      if (!row || !equal(await pbkdf(currentPassword,row.password_salt),row.password_hash)) return json({error:'Password saat ini tidak cocok.'},401);
+      const salt = to64(crypto.getRandomValues(new Uint8Array(16)));
+      const passwordHash = await pbkdf(newPassword,salt);
+      await env.CMS_DB.prepare('UPDATE cms_admins SET password_hash=?,password_salt=? WHERE id=? AND active=1').bind(passwordHash,salt,admin.id).run();
+      const rawToken = cookie(request);
+      let sessionToken; try { sessionToken = decodeURIComponent(rawToken); } catch { return json({error:'Sesi admin tidak valid. Login kembali.'},401); }
+      const tokenHash = await sha(sessionToken);
+      const revoked = await env.CMS_DB.prepare('DELETE FROM cms_sessions WHERE admin_id=? AND token_hash<>?').bind(admin.id,tokenHash).run();
+      await audit(env,admin,'auth.password_changed','admin',admin.id,{other_sessions_revoked:Number(revoked.meta?.changes||0)});
+      return json({ok:true,otherSessionsRevoked:Number(revoked.meta?.changes||0)});
+    }
+    if (path === 'security/sessions/revoke' && method === 'POST') {
+      const data = await body(request);
+      const currentPassword = String(data.currentPassword || '');
+      if (!currentPassword || currentPassword.length > 128) return json({error:'Password saat ini wajib diisi.'},400);
+      const row = await env.CMS_DB.prepare('SELECT password_hash,password_salt FROM cms_admins WHERE id=? AND active=1').bind(admin.id).first();
+      if (!row || !equal(await pbkdf(currentPassword,row.password_salt),row.password_hash)) return json({error:'Password saat ini tidak cocok.'},401);
+      const rawToken = cookie(request);
+      let sessionToken; try { sessionToken = decodeURIComponent(rawToken); } catch { return json({error:'Sesi admin tidak valid. Login kembali.'},401); }
+      const tokenHash = await sha(sessionToken);
+      const revoked = await env.CMS_DB.prepare('DELETE FROM cms_sessions WHERE admin_id=? AND token_hash<>?').bind(admin.id,tokenHash).run();
+      await audit(env,admin,'auth.other_sessions_revoked','admin',admin.id,{other_sessions_revoked:Number(revoked.meta?.changes||0)});
+      return json({ok:true,otherSessionsRevoked:Number(revoked.meta?.changes||0)});
+    }
     if (path === 'passkey/register/options' && method === 'POST') {
       const rows=await env.CMS_DB.prepare('SELECT credential_id,transports FROM cms_passkeys WHERE admin_id=?').bind(admin.id).all();
       const options=await generateRegistrationOptions({rpName:'VANNDIK CMS',rpID:url.hostname,userID:new TextEncoder().encode(admin.id),userName:admin.email,userDisplayName:admin.display_name,attestationType:'none',excludeCredentials:(rows.results||[]).map(x=>({id:x.credential_id,transports:JSON.parse(x.transports||'[]')})),authenticatorSelection:{residentKey:'required',userVerification:'required',authenticatorAttachment:'platform'},supportedAlgorithmIDs:[-7,-257]});
