@@ -151,9 +151,8 @@ const replaceElement = (html, id, tag, content) => {
   return html.replace(pattern, (_, open, close) => open + content + close);
 };
 
-const replaceMeta = (html, selector, tag) => {
-  const escaped = selector.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp('<meta\\b(?=[^>]*' + escaped + ')[^>]*>\\s*', 'gi');
+const removeMeta = (html, attribute, prefix) => {
+  const pattern = new RegExp(`<meta\\b(?=[^>]*\\b${attribute}=["']${prefix}[^"']*["'])[^>]*>\\s*`, 'gi');
   return html.replace(pattern, '');
 };
 
@@ -181,7 +180,7 @@ export async function onRequest({ request, env, next }) {
   try {
     await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY,seo_title TEXT NOT NULL DEFAULT '',seo_description TEXT NOT NULL DEFAULT '',seo_keywords TEXT NOT NULL DEFAULT '',canonical_url TEXT NOT NULL DEFAULT '',og_image TEXT NOT NULL DEFAULT '',seo_score INTEGER NOT NULL DEFAULT 0,seo_checks TEXT NOT NULL DEFAULT '{}',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     const item = await env.CMS_DB.prepare(
-      "SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.body,c.image_url,c.category,c.tags,c.author,c.author_name,c.status,c.affiliate_url,c.target_url,c.price,c.published_at,c.created_at,c.updated_at,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE ((?<>'' AND LOWER(c.id)=LOWER(?)) OR (?<>'' AND LOWER(c.slug)=LOWER(?))) AND (c.status='published' OR (c.status='scheduled' AND c.published_at IS NOT NULL AND datetime(c.published_at)<=CURRENT_TIMESTAMP)) ORDER BY CASE WHEN c.id=? THEN 0 ELSE 1 END LIMIT 1"
+      "SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.body,c.image_url,c.category,c.tags,c.status,c.affiliate_url,c.target_url,c.price,c.published_at,c.created_at,c.updated_at,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE ((?<>'' AND LOWER(c.id)=LOWER(?)) OR (?<>'' AND LOWER(c.slug)=LOWER(?))) AND (c.status='published' OR (c.status='scheduled' AND c.published_at IS NOT NULL AND datetime(c.published_at)<=CURRENT_TIMESTAMP)) ORDER BY CASE WHEN c.id=? THEN 0 ELSE 1 END LIMIT 1"
     ).bind(requestedId, requestedId, slug, slug, requestedId).first();
 
     if (!item) {
