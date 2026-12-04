@@ -68,7 +68,10 @@ export async function onRequest({ request, env }) {
       const admin = await requireAdmin(request, env);
       if (!admin) return json({ error: 'Silakan login ke CMS terlebih dahulu.' }, 401);
       if (Number(request.headers.get('content-length') || 0) > 2 * 1024 * 1024) return json({ error: 'File CSV terlalu besar. Pecah menjadi beberapa file.' }, 413);
-      const data = await request.json();
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 2 * 1024 * 1024) return json({ error: 'File CSV terlalu besar. Pecah menjadi beberapa file.' }, 413);
+      let data; try { data = JSON.parse(raw); } catch { return json({ error: 'Format data tidak valid.' }, 400); }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'Format data tidak valid.' }, 400);
       const rows = Array.isArray(data.rows) ? data.rows : [];
       const platforms = new Set(['youtube','instagram','facebook','tiktok','pinterest','linkedin']);
       const metrics = new Set(['views','video_views','reach','impressions','likes','comments','shares','followers','subscribers','profile_visits','clicks','watch_minutes','sessions','users','page_views']);
