@@ -26,7 +26,8 @@ const canonicalFor = (value, fallback) => {
   if (value) {
     try {
       const url = new URL(value);
-      if (url.protocol === 'https:' && url.origin === BASE) return url.href;
+      if (url.protocol === 'https:' && url.origin === BASE &&
+          !(url.pathname === '/konten/' && !url.searchParams.has('slug'))) return url.href;
     } catch {}
   }
   return fallback ? new URL(fallback, BASE).href : '';

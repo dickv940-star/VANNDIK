@@ -73,6 +73,8 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
     (async()=>{
       const params=new URLSearchParams(location.search);const requestedId=(params.get('id')||params.get('content_id')||'').trim();let slug=(params.get('slug')||requestedId||'').trim();if(!slug){const parts=location.pathname.split('/').filter(Boolean);const last=parts[parts.length-1]||'';if(last&&last.toLowerCase()!=='konten'&&last.toLowerCase()!=='index.html')slug=decodeURIComponent(last);}
       const title=document.getElementById('detailTitle'),excerpt=document.getElementById('detailExcerpt'),body=document.getElementById('detailBody');
+      const readJson=async response=>{const raw=await response.text();if(!raw)return {};try{return JSON.parse(raw);}catch{return {};}};
+
       const imageCandidates=value=>{
         if(!value)return [];
         try{
@@ -139,15 +141,19 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
       };
       if(!slug){title.textContent='Konten tidak ditemukan';body.textContent='Pilih artikel atau berita dari koleksi VANNDIK.';return;}
       try{
-        const lookupParams=new URLSearchParams();if(requestedId)lookupParams.set('id',requestedId);if(slug)lookupParams.set('slug',slug);const response=await fetch('/api/public/content?'+lookupParams.toString(),{cache:'no-store',headers:{accept:'application/json','cache-control':'no-cache'}});
-        const data=await response.json();
-        let item=data?.item||data?.content||(Array.isArray(data?.items)?data.items.find(x=>String(x.slug||x.id||x.content_id)===String(slug)):null);
+        let item=window.__VANNDIK_CONTENT__||null;
+        if(!item){
+          const lookupParams=new URLSearchParams();if(requestedId)lookupParams.set('id',requestedId);if(slug)lookupParams.set('slug',slug);
+          const response=await fetch('/api/public/content?'+lookupParams.toString(),{cache:'no-store',headers:{accept:'application/json','cache-control':'no-cache'}});
+          const data=await readJson(response);
+          item=data?.item||data?.content||(Array.isArray(data?.items)?data.items.find(x=>String(x.slug||x.id||x.content_id)===String(slug)):null);
+        }
         // Fallback: some public API deployments expose published records by type, not by slug.
         if(!item){
           for(const type of ['news','article']){
             const listResponse=await fetch('/api/public/content?type='+type,{headers:{accept:'application/json'}});
             if(!listResponse.ok)continue;
-            const listData=await listResponse.json();
+            const listData=await readJson(listResponse);
             const records=Array.isArray(listData?.items)?listData.items:[];
             item=records.find(x=>(requestedId&&String(x.id||x.content_id||'')===requestedId)||String(x.slug||'')===String(slug)||String(x.id||x.content_id||'')===String(slug));
             if(item)break;
@@ -203,7 +209,7 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
         shareButton.addEventListener('click',async()=>{const payload={title:item.title,text:item.excerpt||seoDescription,url:location.href};try{if(navigator.share)await navigator.share(payload);else{await navigator.clipboard.writeText(location.href);shareButton.textContent='Tautan tersalin ✓';}}catch(error){if(error?.name!=='AbortError')shareButton.textContent='Bagikan tidak tersedia';}});
         try{
           const relatedResponse=await fetch('/api/public/content?type='+encodeURIComponent(item.type==='news'?'news':'article'),{headers:{accept:'application/json'}});
-          const relatedData=await relatedResponse.json(),records=Array.isArray(relatedData.items)?relatedData.items:[];
+          const relatedData=await readJson(relatedResponse),records=Array.isArray(relatedData.items)?relatedData.items:[];
           const related=records.filter(record=>String(record.id)!==String(item.id)).sort((a,b)=>{
             const sameA=String(a.category||'').toLowerCase()===String(item.category||'').toLowerCase()?1:0;
             const sameB=String(b.category||'').toLowerCase()===String(item.category||'').toLowerCase()?1:0;
