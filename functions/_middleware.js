@@ -147,17 +147,10 @@ async function renderHomepage(response, env) {
       /(<a class="lead-story" id="homeLeadStory"[^>]*>)[\s\S]*?(<\/a>)/,
       () => homeLead(items[0])
     );
-    if (items.length > 1) {
-      updated = updated.replace(
-        /(<div class="side-stories" id="homeSideStories">)[\s\S]*?(<\/div>)\s*<\/div>\s*<div class="editorial-note">/,
-        (_match, opening, closing) => opening + items.slice(1, 4).map(homeSide).join('') + closing + '</div><div class="editorial-note" hidden>'
-      );
-    } else {
-      updated = updated.replace(
-        /<div class="editorial-note">[\s\S]*?<\/div>/,
-        '<div class="editorial-note" hidden>KONTEN EDITORIAL TELAH DIPERBARUI.</div>'
-      );
-    }
+    updated = updated.replace(
+      /(<div class="side-stories" id="homeSideStories">)[\s\S]*?(<\/div>)\s*<\/div>\s*<div class="editorial-note">/,
+      (_match, opening, closing) => opening + items.slice(1, 4).map(homeSide).join('') + closing + '</div><div class="editorial-note" hidden>'
+    );
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');
