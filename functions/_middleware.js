@@ -30,13 +30,13 @@ const imageUrl = value => {
   try {
     const url = new URL(raw, BASE);
     if (!['https:', 'http:'].includes(url.protocol)) return '';
-    if (/^(?:www\\.)?drive\\.google\\.com$/i.test(url.hostname)) {
-      const id = url.searchParams.get('id') || url.pathname.match(/\\/file\\/d\\/([^/]+)/)?.[1];
+    if (/^(?:www\.)?drive\.google\.com$/i.test(url.hostname)) {
+      const id = url.searchParams.get('id') || url.pathname.match(/\/file\/d\/([^/]+)/)?.[1];
       if (id) return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1600';
     }
     if (url.hostname === 'commons.wikimedia.org') {
-      const hash = url.hash.match(/\\/media\\/File:([^?]+)/i);
-      const filePath = url.pathname.match(/\\/wiki\\/File:(.+)$/i);
+      const hash = url.hash.match(/\/media\/File:([^?]+)/i);
+      const filePath = url.pathname.match(/\/wiki\/File:(.+)$/i);
       const file = hash ? decodeURIComponent(hash[1]) : filePath ? decodeURIComponent(filePath[1]) : '';
       if (file) return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file);
     }
