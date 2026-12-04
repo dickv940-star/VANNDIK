@@ -1847,7 +1847,17 @@ export async function onRequest({ request, env }) {
         const update=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='scheduled'").bind(item.id).run();
         if(Number(update.meta?.changes||0)) {
           await audit(env,null,'content.scheduled_published',item.type,item.id,{title:item.title,slug:item.slug,source:'cloudflare_cron'});
-          scheduledPublished.push({id:item.id,type:item.type,title:item.title});
+          let distribution=null;
+          if(['news','article'].includes(item.type)) {
+            try {
+              const publishedItem=await env.CMS_DB.prepare('SELECT id,type,title,slug,excerpt FROM cms_content WHERE id=?').bind(item.id).first();
+              if(publishedItem) distribution=await dispatchContentPush(env,publishedItem);
+            } catch(error) {
+              console.error('VANNDIK scheduled push dispatch failed',String(error?.message||error).slice(0,180));
+              distribution={sent:0,failed:0,skipped:true,reason:'DISPATCH_ERROR'};
+            }
+          }
+          scheduledPublished.push({id:item.id,type:item.type,title:item.title,distribution});
         }
       }
       await env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='queued',stage='Memulihkan proses yang terputus',progress=0,next_retry_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE status='processing' AND heartbeat_at < datetime('now','-10 minutes')").run();
