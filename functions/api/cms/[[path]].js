@@ -17,11 +17,29 @@ const equal = (a, b) => {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i); return diff === 0;
 };
-const body = async req => { if (Number(req.headers.get('content-length') || 0) > 1024 * 1024) throw new Error('Permintaan terlalu besar.'); return req.json(); };
+const body = async req => {
+  const declared = Number(req.headers.get('content-length') || 0);
+  if (declared > 1024 * 1024) throw new Error('Permintaan terlalu besar.');
+  const raw = await req.text();
+  if (new TextEncoder().encode(raw).byteLength > 1024 * 1024) throw new Error('Permintaan terlalu besar.');
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Format JSON tidak valid.');
+    return value;
+  } catch {
+    throw new Error('Format JSON tidak valid.');
+  }
+};
 const cookie = req => (req.headers.get('cookie') || '').split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
 const setCookie = token => COOKIE + '=' + encodeURIComponent(token) + '; HttpOnly; Secure; SameSite=Lax; Path=/api/cms; Max-Age=' + TTL;
 const clearCookie = COOKIE + '=; HttpOnly; Secure; SameSite=Lax; Path=/api/cms; Max-Age=0';
-const originCheck = req => { const origin = req.headers.get('origin'); if (origin && origin !== new URL(req.url).origin) throw new Error('Origin tidak diizinkan.'); };
+const originCheck = (req, env) => {
+  const origin = req.headers.get('origin');
+  if (origin === new URL(req.url).origin) return;
+  const schedulerToken = env.AI_JOBS_CRON_TOKEN || env.VANNDIK_CRON_TOKEN;
+  if (!origin && schedulerToken && req.headers.get('authorization') === 'Bearer ' + schedulerToken) return;
+  throw new Error('Origin tidak diizinkan.');
+};
 const audit = (env, admin, action, target = '', id = '', details = {}) => env.CMS_DB.prepare('INSERT INTO cms_audit_logs(id,admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?,?)').bind(uid(), admin?.id || null, action, target, id, JSON.stringify(details)).run();
 const session = async (admin, env) => {
   const token = random(32);
@@ -29,13 +47,23 @@ const session = async (admin, env) => {
   return token;
 };
 const currentAdmin = async (req, env) => {
-  const token = cookie(req); if (!token) return null;
-  return await env.CMS_DB.prepare('SELECT a.id,a.email,a.display_name,a.role FROM cms_sessions s JOIN cms_admins a ON a.id=s.admin_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1').bind(await sha(decodeURIComponent(token)), new Date().toISOString()).first();
+  const raw = cookie(req); if (!raw) return null;
+  let token; try { token = decodeURIComponent(raw); } catch { return null; }
+  return await env.CMS_DB.prepare('SELECT a.id,a.email,a.display_name,a.role FROM cms_sessions s JOIN cms_admins a ON a.id=s.admin_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1').bind(await sha(token), new Date().toISOString()).first();
 };
 const saveChallenge = async (env, challenge, email, purpose) => {
-  await env.CMS_DB.prepare('DELETE FROM cms_challenges WHERE expires_at<?').bind(new Date().toISOString()).run();
+  const now = new Date().toISOString();
+  await env.CMS_DB.prepare('DELETE FROM cms_challenges WHERE expires_at<? OR (email=? AND purpose=?)').bind(now, email, purpose).run();
   await env.CMS_DB.prepare('INSERT INTO cms_challenges(id,challenge,email,purpose,expires_at) VALUES(?,?,?,?,?)').bind(uid(), challenge, email, purpose, new Date(Date.now() + 300000).toISOString()).run();
 };
+async function ensureAuthThrottle(env) {
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_auth_throttle (id TEXT PRIMARY KEY, ip_hash TEXT NOT NULL, email_hash TEXT NOT NULL, event_type TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.CMS_DB.prepare('CREATE INDEX IF NOT EXISTS idx_cms_auth_throttle_ip_time ON cms_auth_throttle(ip_hash,event_type,created_at)').run();
+  await env.CMS_DB.prepare('CREATE INDEX IF NOT EXISTS idx_cms_auth_throttle_email_time ON cms_auth_throttle(ip_hash,email_hash,event_type,created_at)').run();
+}
+async function recordAuthEvent(env, ipHash, emailHash, eventType) {
+  await env.CMS_DB.prepare('INSERT INTO cms_auth_throttle(id,ip_hash,email_hash,event_type,created_at) VALUES(?,?,?,?,?)').bind(uid(),ipHash,emailHash,eventType,new Date().toISOString()).run();
+}
 const getChallenge = (env, email, purpose) => env.CMS_DB.prepare('SELECT id,challenge FROM cms_challenges WHERE email=? AND purpose=? AND expires_at>? ORDER BY rowid DESC LIMIT 1').bind(email, purpose, new Date().toISOString()).first();
 const clean = data => ({
   type: String(data.type || ''), title: String(data.title || '').trim().slice(0,180),
@@ -1722,7 +1750,7 @@ export async function onRequest({ request, env }) {
   const method = request.method.toUpperCase();
   try {
     if (!env.CMS_DB) return json({ error: 'Database CMS belum terhubung.' }, 503);
-    if (method !== 'GET') originCheck(request);
+    if (method !== 'GET') originCheck(request, env);
     await ensureSeoTable(env);
     await ensureProductAiTable(env);
     await ensureDigitalCatalogTable(env);
@@ -1733,29 +1761,44 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'setup' && method === 'POST') {
       const data = await body(request);
-      const count = await env.CMS_DB.prepare('SELECT COUNT(*) total FROM cms_admins').first();
-      if (Number(count.total) > 0) return json({ error: 'Pendaftaran admin utama telah ditutup.' }, 409);
       if (!env.CMS_SETUP_TOKEN || !equal(String(data.setupToken || ''), env.CMS_SETUP_TOKEN)) return json({ error: 'Kode aktivasi tidak valid.' }, 403);
       const email = String(data.email || '').trim().toLowerCase(), password = String(data.password || '');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Email tidak valid.' }, 400);
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Email tidak valid.' }, 400);
       if (password.length < 12 || password.length > 128) return json({ error: 'Password minimal 12 karakter.' }, 400);
-      const salt = to64(crypto.getRandomValues(new Uint8Array(16)));
-      const admin = { id: uid(), email, display_name: String(data.displayName || 'Administrator').trim().slice(0,80), role: 'owner' };
-      await env.CMS_DB.prepare('INSERT INTO cms_admins(id,email,display_name,password_hash,password_salt,role) VALUES(?,?,?,?,?,?)').bind(admin.id,email,admin.display_name,await pbkdf(password,salt),salt,'owner').run();
-      const token = await session(admin, env); await audit(env,admin,'admin.initialized','admin',admin.id);
-      return json({ ok:true, admin },201,{ 'set-cookie':setCookie(token) });
+      const count = await env.CMS_DB.prepare('SELECT COUNT(*) total FROM cms_admins').first();
+      if (Number(count.total) > 0) return json({ error: 'Pendaftaran admin utama telah ditutup.' }, 409);
+      await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_admin_setup_lock (id TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const lock = await env.CMS_DB.prepare("INSERT OR IGNORE INTO cms_admin_setup_lock(id) VALUES('owner')").run();
+      if (Number(lock.meta?.changes || 0) !== 1) return json({ error: 'Inisialisasi admin sedang diproses atau telah ditutup.' }, 409);
+      try {
+        const salt = to64(crypto.getRandomValues(new Uint8Array(16)));
+        const admin = { id: uid(), email, display_name: String(data.displayName || 'Administrator').trim().slice(0,80), role: 'owner' };
+        await env.CMS_DB.prepare('INSERT INTO cms_admins(id,email,display_name,password_hash,password_salt,role) VALUES(?,?,?,?,?,?)').bind(admin.id,email,admin.display_name,await pbkdf(password,salt),salt,'owner').run();
+        const token = await session(admin, env); await audit(env,admin,'admin.initialized','admin',admin.id);
+        return json({ ok:true, admin },201,{ 'set-cookie':setCookie(token) });
+      } catch (error) {
+        await env.CMS_DB.prepare("DELETE FROM cms_admin_setup_lock WHERE id='owner'").run();
+        throw error;
+      }
     }
     if (path === 'login' && method === 'POST') {
-      const data = await body(request), email = String(data.email || '').trim().toLowerCase();
+      const data = await body(request), email = String(data.email || '').trim().toLowerCase(), password = String(data.password || '');
+      if (email.length > 254 || password.length > 128) return json({ error:'Email atau password tidak cocok.' },401);
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-      const attempts = await env.CMS_DB.prepare("SELECT COUNT(*) total FROM cms_login_attempts WHERE ip=? AND created_at>datetime('now','-15 minutes')").bind(ip).first();
-      if (Number(attempts?.total || 0) >= 10) return json({ error:'Terlalu banyak percobaan. Coba lagi 15 menit.' },429);
+      await ensureAuthThrottle(env);
+      const ipHash = await sha(ip), emailHash = await sha(email);
+      await env.CMS_DB.prepare("DELETE FROM cms_auth_throttle WHERE created_at<datetime('now','-1 day')").run();
+      const throttle = await env.CMS_DB.prepare("SELECT COUNT(*) AS ip_total, SUM(CASE WHEN email_hash=? THEN 1 ELSE 0 END) AS pair_total FROM cms_auth_throttle WHERE ip_hash=? AND event_type='password-failure' AND created_at>datetime('now','-15 minutes')").bind(emailHash,ipHash).first();
+      const legacy = await env.CMS_DB.prepare("SELECT COUNT(*) total FROM cms_login_attempts WHERE ip=? AND created_at>datetime('now','-15 minutes')").bind(ip).first();
+      if (Number(throttle?.ip_total || 0) >= 10 || Number(throttle?.pair_total || 0) >= 6 || Number(legacy?.total || 0) >= 10) return json({ error:'Terlalu banyak percobaan. Coba lagi 15 menit.' },429);
       const row = await env.CMS_DB.prepare('SELECT * FROM cms_admins WHERE email=? COLLATE NOCASE AND active=1').bind(email).first();
-      const check = row ? await pbkdf(String(data.password || ''),row.password_salt) : '';
+      const check = await pbkdf(password,row?.password_salt || to64(new Uint8Array(16)));
       if (!row || !equal(check,row.password_hash)) {
+        await recordAuthEvent(env,ipHash,emailHash,'password-failure');
         await env.CMS_DB.prepare('INSERT INTO cms_login_attempts(id,ip) VALUES(?,?)').bind(uid(),ip).run();
         return json({ error:'Email atau password tidak cocok.' },401);
       }
+      await env.CMS_DB.prepare('DELETE FROM cms_auth_throttle WHERE ip_hash=? AND email_hash=? AND event_type=\'password-failure\'').bind(ipHash,emailHash).run();
       await env.CMS_DB.prepare('DELETE FROM cms_login_attempts WHERE ip=?').bind(ip).run();
       const admin = { id:row.id,email:row.email,display_name:row.display_name,role:row.role };
       const token = await session(admin,env); await audit(env,admin,'auth.password_login');
@@ -1763,6 +1806,13 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'passkey/login/options' && method === 'POST') {
       const data = await body(request), email = String(data.email || '').trim().toLowerCase();
+      if (email.length > 254) return json({ error:'Akun atau passkey tidak ditemukan.' },404);
+      await ensureAuthThrottle(env);
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const ipHash = await sha(ip), emailHash = await sha(email);
+      const requests = await env.CMS_DB.prepare("SELECT COUNT(*) total FROM cms_auth_throttle WHERE ip_hash=? AND event_type='passkey-options' AND created_at>datetime('now','-15 minutes')").bind(ipHash).first();
+      if (Number(requests?.total || 0) >= 20) return json({ error:'Terlalu banyak permintaan passkey. Coba lagi 15 menit.' },429);
+      await recordAuthEvent(env,ipHash,emailHash,'passkey-options');
       const admin = await env.CMS_DB.prepare('SELECT id,email FROM cms_admins WHERE email=? COLLATE NOCASE AND active=1').bind(email).first();
       if (!admin) return json({ error:'Akun atau passkey tidak ditemukan.' },404);
       const rows = await env.CMS_DB.prepare('SELECT credential_id,transports FROM cms_passkeys WHERE admin_id=?').bind(admin.id).all();
