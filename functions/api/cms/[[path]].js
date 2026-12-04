@@ -37,7 +37,9 @@ const originCheck = (req, env) => {
   const origin = req.headers.get('origin');
   if (origin === new URL(req.url).origin) return;
   const schedulerToken = env.AI_JOBS_CRON_TOKEN || env.VANNDIK_CRON_TOKEN;
-  if (!origin && schedulerToken && req.headers.get('authorization') === 'Bearer ' + schedulerToken) return;
+  const path = new URL(req.url).pathname;
+  const schedulerPath = path === '/api/cms/ai-room/daily-targets/process' || path === '/api/cms/ai-room/jobs/process';
+  if (!origin && schedulerPath && schedulerToken && req.headers.get('authorization') === 'Bearer ' + schedulerToken) return;
   throw new Error('Origin tidak diizinkan.');
 };
 const audit = (env, admin, action, target = '', id = '', details = {}) => env.CMS_DB.prepare('INSERT INTO cms_audit_logs(id,admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?,?)').bind(uid(), admin?.id || null, action, target, id, JSON.stringify(details)).run();
@@ -1768,6 +1770,7 @@ export async function onRequest({ request, env }) {
       const count = await env.CMS_DB.prepare('SELECT COUNT(*) total FROM cms_admins').first();
       if (Number(count.total) > 0) return json({ error: 'Pendaftaran admin utama telah ditutup.' }, 409);
       await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_admin_setup_lock (id TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.CMS_DB.prepare("DELETE FROM cms_admin_setup_lock WHERE id='owner' AND created_at<datetime('now','-5 minutes')").run();
       const lock = await env.CMS_DB.prepare("INSERT OR IGNORE INTO cms_admin_setup_lock(id) VALUES('owner')").run();
       if (Number(lock.meta?.changes || 0) !== 1) return json({ error: 'Inisialisasi admin sedang diproses atau telah ditutup.' }, 409);
       try {
@@ -1810,6 +1813,7 @@ export async function onRequest({ request, env }) {
       await ensureAuthThrottle(env);
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
       const ipHash = await sha(ip), emailHash = await sha(email);
+      await env.CMS_DB.prepare("DELETE FROM cms_auth_throttle WHERE created_at<datetime('now','-1 day')").run();
       const requests = await env.CMS_DB.prepare("SELECT COUNT(*) total FROM cms_auth_throttle WHERE ip_hash=? AND event_type='passkey-options' AND created_at>datetime('now','-15 minutes')").bind(ipHash).first();
       if (Number(requests?.total || 0) >= 20) return json({ error:'Terlalu banyak permintaan passkey. Coba lagi 15 menit.' },429);
       await recordAuthEvent(env,ipHash,emailHash,'passkey-options');
@@ -1837,7 +1841,10 @@ export async function onRequest({ request, env }) {
     }
 
     if (path === 'logout' && method === 'POST') {
-      const token = cookie(request); if(token) await env.CMS_DB.prepare('DELETE FROM cms_sessions WHERE token_hash=?').bind(await sha(decodeURIComponent(token))).run();
+      const raw = cookie(request);
+      if (raw) {
+        try { await env.CMS_DB.prepare('DELETE FROM cms_sessions WHERE token_hash=?').bind(await sha(decodeURIComponent(raw))).run(); } catch {}
+      }
       return json({ok:true},200,{'set-cookie':clearCookie});
     }
     if (path === 'ai-room/daily-targets/process' && method === 'POST') {
