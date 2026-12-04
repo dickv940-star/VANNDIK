@@ -40,9 +40,13 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
   <style is:global>
     /* Article content is injected from the CMS at runtime and has no Astro scope attribute.
        These global constraints override oversized inline image dimensions from rich-text content. */
-    .detail-content,
+    .detail-content {
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+    }
     .detail-body {
-      width: min(760px, calc(100% - 48px));
+      width: auto;
       max-width: 100%;
       min-width: 0;
       box-sizing: border-box;
@@ -87,9 +91,6 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
       box-sizing: border-box;
     }
     @media (max-width: 650px) {
-      .detail-content {
-        width: calc(100% - 40px);
-      }
       .detail-content img,
       .detail-body img {
         max-height: 60vh !important;
