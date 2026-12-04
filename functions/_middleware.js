@@ -135,7 +135,7 @@ async function renderListing(response, env, type) {
     } else {
       const first = items[0];
       updated = updated.replace(
-        /(<div class="main-feature" id="newsLead">)[\s\S]*?(<\/div>)/,
+        /(<div class="main-feature" id="newsLead">)[\s\S]*?(<\/div>)<\/div>/,
         '$1' + newsHero(first) + '$2'
       );
       updated = updated.replace(
