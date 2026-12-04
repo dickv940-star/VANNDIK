@@ -113,7 +113,7 @@ const sanitizeHtml = raw => {
       continue;
     }
     const attr = name => {
-      const match = attrs.match(new RegExp('\\b' + name + '\\s*=\\s*["\\']([^"\\']*)["\\']', 'i'));
+      const match = attrs.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, 'i'));
       return match ? match[1] : '';
     };
     let rendered = '<' + tag.toLowerCase();
@@ -147,7 +147,7 @@ const renderContent = raw => {
 };
 
 const replaceElement = (html, id, tag, content) => {
-  const pattern = new RegExp('(<' + tag + '\\b(?=[^>]*\\bid=["\\']' + id + '["\\'])[^>]*>)[\\s\\S]*?(<\\/' + tag + '>)', 'i');
+  const pattern = new RegExp(`(<${tag}\\b(?=[^>]*\\bid=["']${id}["'])[^>]*>)[\\s\\S]*?(<\\/${tag}>)`, 'i');
   return html.replace(pattern, (_, open, close) => open + content + close);
 };
 
