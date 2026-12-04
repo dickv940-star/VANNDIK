@@ -7,6 +7,15 @@ const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[ch]));
 
+const decodeEntities = value => String(value ?? '').replace(/&(#x[\\da-f]+|#\\d+|amp|lt|gt|quot|apos|nbsp|copy|reg|trade|mdash|ndash|hellip|bull|rsquo|lsquo|rdquo|ldquo);/gi, (match, entity) => {
+  const key = entity.toLowerCase();
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', copy: '©', reg: '®', trade: '™', mdash: '—', ndash: '–', hellip: '…', bull: '•', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
+  if (Object.prototype.hasOwnProperty.call(named, key)) return named[key];
+  const code = key.startsWith('#x') ? parseInt(key.slice(2), 16) : parseInt(key.slice(1), 10);
+  return Number.isInteger(code) && code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : match;
+});
+const escapeText = value => escapeHtml(decodeEntities(value));
+
 const safeCanonical = (value, fallback) => {
   if (value) {
     try {
@@ -32,7 +41,7 @@ const safeUrl = (value, allowRelative = true) => {
   } catch { return ''; }
 };
 
-const inlineMarkdown = value => escapeHtml(value)
+const inlineMarkdown = value => escapeText(value)
   .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_, label, href) =>
     '<a href="' + escapeHtml(href) + '" rel="noopener noreferrer">' + label + '</a>')
   .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
@@ -95,7 +104,7 @@ const sanitizeHtml = raw => {
   for (const token of tokens) {
     const tagMatch = token.match(/^<\s*(\/?)\s*([a-zA-Z0-9-]+)([^>]*)>$/);
     if (!tagMatch) {
-      if (!suppressed) output.push(escapeHtml(token));
+      if (!suppressed) output.push(escapeText(token));
       continue;
     }
     const closing = !!tagMatch[1], tag = tagMatch[2].toUpperCase(), attrs = tagMatch[3] || '';
@@ -167,6 +176,9 @@ const markNoindex = async response => {
     ? html.replace('</head>', '<meta name="robots" content="noindex,follow"></head>')
     : html;
   const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  headers.delete('etag');
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.set('cache-control', 'no-store');
   return new Response(output, { status: response.status, headers });
@@ -270,6 +282,9 @@ export async function onRequest({ request, env, next }) {
       html = html.replace(/<figure\b(?=[^>]*\bid=["']detailFigure["'])[^>]*>[\s\S]*?<\/figure>/i, figure);
     }
     const headers = new Headers(shell.headers);
+    headers.delete('content-length');
+    headers.delete('content-encoding');
+    headers.delete('etag');
     headers.set('content-type', 'text/html; charset=utf-8');
     headers.set('cache-control', 'public, max-age=60, stale-while-revalidate=300');
     return new Response(html, { status: shell.status, headers });
