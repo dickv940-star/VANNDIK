@@ -4,7 +4,7 @@ export async function onRequest({env}) {
   let rows=[];
   try {
     if(env.CMS_DB){
-      const result=await env.CMS_DB.prepare("SELECT title,slug,published_at FROM cms_content WHERE type='news' AND (status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP)) AND datetime(COALESCE(published_at,updated_at))>=datetime('now','-2 days') ORDER BY published_at DESC LIMIT 1000").all();
+      const result=await env.CMS_DB.prepare("SELECT title,slug,COALESCE(published_at,updated_at) AS published_at FROM cms_content WHERE type='news' AND (status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP)) AND datetime(COALESCE(published_at,updated_at))>=datetime('now','-2 days') ORDER BY published_at DESC LIMIT 1000").all();
       rows=result.results||[];
     }
   } catch(error){console.error('VANNDIK news sitemap',error);}

@@ -307,7 +307,7 @@ document.addEventListener('click',(event)=>{
  const lead=document.getElementById('homeLeadStory'),side=document.getElementById('homeSideStories');
  if(!lead||!side)return;
  const text=value=>String(value??'');
- const detail=item=>'/konten/?id='+encodeURIComponent(item.id||item.content_id||'')+'&slug='+encodeURIComponent(item.slug||item.id||item.content_id||'');
+ const detail=item=>{const slug=String(item.slug||'').trim();const id=String(item.id||item.content_id||'').trim();return slug?'/konten/?slug='+encodeURIComponent(slug):id?'/konten/?id='+encodeURIComponent(id):'/konten/';};
  const safeImage=item=>{
   const raw=item.image_url||item.featured_image||item.cover_image||item.thumbnail_url||'';
   if(typeof raw!=='string'||!raw.trim())return '';
