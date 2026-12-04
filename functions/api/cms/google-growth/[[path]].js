@@ -208,7 +208,7 @@ export async function onRequest({ request, env }) {
     if (!env.CMS_DB) return json({ error: 'Database CMS belum terhubung.' }, 503);
     if (method !== 'GET') {
       const origin = request.headers.get('origin');
-      if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+      if (origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     }
     await ensureTables(env);
 
@@ -268,7 +268,11 @@ export async function onRequest({ request, env }) {
       return json({ configured: !!(clientId(env) && clientSecret(env) && tokenKey(env)), connected: !!conn, email: conn?.google_email || null, connectedAt: conn?.connected_at || null, searchConsoleSite: config?.search_console_site || '', ga4PropertyId: config?.ga4_property_id || '' });
     }
     if (path === 'config' && method === 'POST') {
-      const data = await request.json();
+      if (Number(request.headers.get('content-length') || 0) > 16384) return json({ error: 'Permintaan terlalu besar.' }, 413);
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 16384) return json({ error: 'Permintaan terlalu besar.' }, 413);
+      let data; try { data = JSON.parse(raw); } catch { return json({ error: 'Format data tidak valid.' }, 400); }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'Format data tidak valid.' }, 400);
       const site = String(data.searchConsoleSite || '').trim().slice(0, 500);
       const property = String(data.ga4PropertyId || '').trim().replace(/^properties\//, '').slice(0, 40);
       if (site && !/^(sc-domain:[A-Za-z0-9.-]+|https?:\/\/.+)$/i.test(site)) return json({ error: 'Format properti Search Console tidak valid. Gunakan sc-domain:domain.com atau URL prefix lengkap.' }, 400);

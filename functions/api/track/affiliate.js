@@ -5,12 +5,22 @@ export async function onRequest({ request, env }) {
   if (!['POST','GET'].includes(request.method)) return json({ error: 'Method tidak diizinkan.' }, 405);
   if (!env.CMS_DB) return json({ error: 'Tracking belum tersedia.' }, 503);
   const origin = request.headers.get('origin');
-  if (request.method === 'POST' && origin && origin !== new URL(request.url).origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+  const url = new URL(request.url);
+  if (request.method === 'POST' && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
   try {
-    const url = new URL(request.url);
-    const data = request.method === 'GET' ? Object.fromEntries(url.searchParams.entries()) : await request.json();
+    let data;
+    if (request.method === 'GET') data = Object.fromEntries(url.searchParams.entries());
+    else {
+      if (Number(request.headers.get('content-length') || 0) > 16384) return json({ error: 'Permintaan terlalu besar.' }, 413);
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 16384) return json({ error: 'Permintaan terlalu besar.' }, 413);
+      try { data = JSON.parse(raw); } catch { return json({ error: 'Format data tidak valid.' }, 400); }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'Format data tidak valid.' }, 400);
+    }
     const destination = clean(data.destination, 2000);
-    if (!/^https?:\/\//i.test(destination)) return json({ error: 'Tujuan tautan tidak valid.' }, 400);
+    let destinationUrl;
+    try { destinationUrl = new URL(destination); } catch { return json({ error: 'Tujuan tautan tidak valid.' }, 400); }
+    if (destinationUrl.protocol !== 'https:' || destinationUrl.username || destinationUrl.password) return json({ error: 'Tujuan tautan harus menggunakan HTTPS yang aman.' }, 400);
     if (request.method === 'GET') {
       const destinationHost = host(destination);
       const allowed = ['shopee.co.id','shopee.com','shope.ee','tiktok.com','tokopedia.com','lazada.co.id','lazada.com','amazon.com','amazon.co.uk','amazon.de','aliexpress.com','etsy.com','ebay.com'];

@@ -86,7 +86,7 @@ export async function onRequest({ request, env }) {
     await ensureConnectionTable(env);
     if (request.method !== 'GET') {
       const origin = request.headers.get('origin');
-      if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+      if (origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     }
     const admin = await adminFor(request, env);
     if (!admin) return json({ error: 'Silakan login sebagai admin VANNDIK.' }, 401);
@@ -98,7 +98,11 @@ export async function onRequest({ request, env }) {
       return json(await affiliateSummary(env));
     }
     if (path === 'affiliate-import' && request.method === 'POST') {
-      const body = await request.json();
+      if (Number(request.headers.get('content-length') || 0) > 1024 * 1024) return json({ error: 'Permintaan terlalu besar.' }, 413);
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > 1024 * 1024) return json({ error: 'Permintaan terlalu besar.' }, 413);
+      let body; try { body = JSON.parse(raw); } catch { return json({ error: 'Format data tidak valid.' }, 400); }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Format data tidak valid.' }, 400);
       const rows = Array.isArray(body.rows) ? body.rows : [];
       if (!rows.length || rows.length > 200) return json({ error: 'Unggah 1–200 baris komisi per proses.' }, 400);
       await ensureCommissionTable(env);
