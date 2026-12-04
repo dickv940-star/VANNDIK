@@ -216,7 +216,7 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
           }).slice(0,3);
           const relatedGrid=document.getElementById('relatedGrid'),relatedSection=document.getElementById('relatedSection');
           related.forEach(record=>{
-            const card=document.createElement('a');card.className='related-card';card.href='/konten/?id='+encodeURIComponent(record.id||record.content_id||'')+'&slug='+encodeURIComponent(record.slug||record.id||'');
+            const card=document.createElement('a');card.className='related-card';const relatedSlug=String(record.slug||'').trim(),relatedId=String(record.id||record.content_id||'').trim();card.href=relatedSlug?'/konten/?slug='+encodeURIComponent(relatedSlug):relatedId?'/konten/?id='+encodeURIComponent(relatedId):'/konten/';
             card.setAttribute('aria-label','Baca: '+(record.title||'Konten terkait'));
             const media=document.createElement('span');media.className='related-card-media';
             if(record.image_url){
