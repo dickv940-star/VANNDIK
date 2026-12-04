@@ -7,6 +7,42 @@ const languages = [
   ['su','🇮🇩','Basa Sunda'],['ms','🇲🇾','Bahasa Melayu'],['ja','🇯🇵','日本語'],
   ['ko','🇰🇷','한국어'],['zh','🇨🇳','简体中文'],['ar','🇸🇦','العربية']
 ];
+const canonicalUrl = new URL('/', Astro.site || 'https://vanndik.pages.dev').toString();
+const homeDescription = 'VANNDIK adalah media digital Indonesia yang menyajikan berita terkini, artikel, teknologi, bisnis, olahraga, hiburan, dan panduan digital.';
+const homeStructuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': 'https://vanndik.pages.dev/#organization',
+      name: 'VANNDIK',
+      url: 'https://vanndik.pages.dev/',
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://vanndik.pages.dev/favicon.svg'
+      },
+      description: homeDescription
+    },
+    {
+      '@type': 'WebSite',
+      '@id': 'https://vanndik.pages.dev/#website',
+      name: 'VANNDIK',
+      url: 'https://vanndik.pages.dev/',
+      inLanguage: ['id', 'en'],
+      publisher: { '@id': 'https://vanndik.pages.dev/#organization' }
+    },
+    {
+      '@type': 'WebPage',
+      '@id': 'https://vanndik.pages.dev/#webpage',
+      url: canonicalUrl,
+      name: 'VANNDIK — Berita, Artikel & Wawasan Digital',
+      description: homeDescription,
+      isPartOf: { '@id': 'https://vanndik.pages.dev/#website' },
+      about: { '@id': 'https://vanndik.pages.dev/#organization' },
+      inLanguage: 'id-ID'
+    }
+  ]
+};
 ---
 <!doctype html>
 <html lang="id">
@@ -14,7 +50,18 @@ const languages = [
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#05060a" />
-  <meta name="description" content="VANNDIK — wawasan, artikel, teknologi, kreativitas, dan rekomendasi pilihan dalam satu ruang digital." />
+  <meta name="description" content={homeDescription} />
+  <link rel="canonical" href={canonicalUrl} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="VANNDIK" />
+  <meta property="og:title" content="VANNDIK — Berita, Artikel & Wawasan Digital" />
+  <meta property="og:description" content={homeDescription} />
+  <meta property="og:url" content={canonicalUrl} />
+  <meta property="og:locale" content="id_ID" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="VANNDIK — Berita, Artikel & Wawasan Digital" />
+  <meta name="twitter:description" content={homeDescription} />
+  <script type="application/ld+json" set:html={JSON.stringify(homeStructuredData)} />
   <meta name="google-site-verification" content="ezb5oQ5XgcF7V2WokHB_4XdHf_Kv0LMr6X6P_jqpNvY" />
     <!-- Google Analytics 4: VANNDIK -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-R4M2BPL37J"></script>
@@ -24,7 +71,7 @@ const languages = [
       gtag('js', new Date());
       gtag('config', 'G-R4M2BPL37J');
     </script>
-  <title>VANNDIK — Ide, Wawasan & Inspirasi</title>
+  <title>VANNDIK — Berita, Artikel & Wawasan Digital</title>
   <link rel="icon" type="image/png" href={vanndikLogo.src} />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
