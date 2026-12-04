@@ -73,6 +73,16 @@ function redirect(url,query){
   for(const [k,v] of Object.entries(query))target.searchParams.set(k,v);
   return Response.redirect(target.toString(),302);
 }
+function validImageSignature(bytes,mime){
+  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+  const ascii=(start,end)=>String.fromCharCode(...b.slice(start,end));
+  if(mime==='image/jpeg')return b.length>=3&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff;
+  if(mime==='image/png')return b.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
+  if(mime==='image/gif')return b.length>=6&&['GIF87a','GIF89a'].includes(ascii(0,6));
+  if(mime==='image/webp')return b.length>=12&&ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP';
+  if(mime==='image/avif')return b.length>=12&&ascii(4,8)==='ftyp'&&['avif','avis'].includes(ascii(8,12));
+  return false;
+}
 
 export async function onRequest({request,env}){
   const url=new URL(request.url),path=url.pathname.replace(/^\/api\/cms\/drive\/?/,'').replace(/\/$/,'');
@@ -81,7 +91,7 @@ export async function onRequest({request,env}){
     if(!env.CMS_DB)return json({error:'Database CMS belum terhubung.'},503);
     if(method!=='GET'){
       const origin=request.headers.get('origin');
-      if(origin&&origin!==url.origin)return json({error:'Origin tidak diizinkan.'},403);
+      if(origin!==url.origin)return json({error:'Origin tidak diizinkan.'},403);
     }
 
     // OAuth callback uses a one-time, expiring state value; no admin session is needed on this redirect.
@@ -174,6 +184,7 @@ export async function onRequest({request,env}){
       catch{try{await reader.cancel()}catch{}return json({error:'Pengunduhan foto produk terputus.'},502);}
       if(!total)return json({error:'Foto produk kosong.'},422);
       const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+      if(!validImageSignature(bytes,mime))return json({error:'Isi file tidak cocok dengan format gambar yang dinyatakan.'},415);
       const token=await accessToken(env,conn);
       const base=String(data.fileName||'produk-vanndik').normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,70)||'produk-vanndik';
       const metadata={name:base+'.'+extensions[mime],mimeType:mime,parents:[conn.folder_id]};
@@ -204,6 +215,7 @@ export async function onRequest({request,env}){
       const head='--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: '+file.type+'\r\n\r\n';
       const tail='\r\n--'+boundary+'--';
       const bytes=await file.arrayBuffer();
+      if(!validImageSignature(bytes,file.type))return json({error:'Isi file tidak cocok dengan format gambar yang dipilih.'},415);
       const payload=new Blob([head,new Uint8Array(bytes),tail],{type:'multipart/related; boundary='+boundary});
       const response=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,size,createdTime,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body:payload});
       const uploaded=await response.json().catch(()=>({}));
