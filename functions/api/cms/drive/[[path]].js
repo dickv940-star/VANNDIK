@@ -167,7 +167,11 @@ export async function onRequest({request,env}){
     }
 
     if(path==='import-image'&&method==='POST'){
-      const data=await request.json(),raw=String(data.url||'');
+      if(Number(request.headers.get('content-length')||0)>16384)return json({error:'Permintaan terlalu besar.'},413);
+      const rawBody=await request.text();
+      if(new TextEncoder().encode(rawBody).byteLength>16384)return json({error:'Permintaan terlalu besar.'},413);
+      let data;try{data=JSON.parse(rawBody)}catch{return json({error:'Format JSON tidak valid.'},400);}
+      const raw=String(data.url||'');
       let imageUrl;try{imageUrl=new URL(raw)}catch{return json({error:'URL foto produk tidak valid.'},400);}
       const allowedHosts=['down-id.img.susercontent.com','down-id.img.shopee.com','cf.shopee.co.id','cf.shopee.com'];
       if(imageUrl.protocol!=='https:'||imageUrl.username||imageUrl.password||!imageUrl.pathname.startsWith('/file/')||!allowedHosts.includes(imageUrl.hostname.toLowerCase()))return json({error:'Sumber foto belum didukung. Hanya URL file CDN gambar Shopee Indonesia yang diizinkan.'},400);
