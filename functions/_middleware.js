@@ -154,6 +154,8 @@ async function renderHomepage(response, env) {
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');
+    headers.delete('content-encoding');
+    headers.delete('etag');
     headers.set('cache-control', 'public, max-age=60, stale-while-revalidate=300');
     headers.set('x-vanndik-content-render', 'server');
     return new Response(updated, { status: response.status, statusText: response.statusText, headers });
@@ -224,6 +226,8 @@ async function renderListing(response, env, type) {
 
     const headers = new Headers(response.headers);
     headers.delete('content-length');
+    headers.delete('content-encoding');
+    headers.delete('etag');
     headers.set('cache-control', 'public, max-age=60, stale-while-revalidate=300');
     headers.set('x-vanndik-content-render', 'server');
     return new Response(updated, { status: response.status, statusText: response.statusText, headers });
