@@ -50,13 +50,19 @@
 
   const plain = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const dateValue = item => new Date(item.published_at || item.updated_at || item.created_at || 0).getTime() || 0;
-  const contentUrl = item => '/konten/?slug=' + encodeURIComponent(item.slug || '');
+  const contentUrl = item => {
+    const slug = String(item.slug || '').trim();
+    const routes = { product: '/produk/', game: '/game/', app: '/aplikasi/' };
+    return routes[item.type] && slug
+      ? routes[item.type] + encodeURIComponent(slug) + '/'
+      : '/konten/?slug=' + encodeURIComponent(slug);
+  };
   const escapeAttr = value => String(value || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 
   async function loadItems() {
     if (loaded) return items;
     if (loading) return loading;
-    loading = Promise.all(['article','news'].map(type =>
+    loading = Promise.all(['article','news','product','app','game'].map(type =>
       fetch('/api/public/content?type=' + type, { headers: { Accept: 'application/json' } })
         .then(response => response.ok ? response.json() : { items: [] })
         .then(data => data.items || [])
@@ -97,12 +103,13 @@
         img.alt = '';
         img.loading = 'lazy';
         thumb.appendChild(img);
-      } else thumb.textContent = item.type === 'news' ? 'N.' : 'V.';
+      } else thumb.textContent = ({ news: 'N.', article: 'A.', product: 'P.', app: 'A.', game: 'G.' })[item.type] || 'V.';
       const copy = document.createElement('span');
       copy.className = 'vd-discovery-copy';
       const meta = document.createElement('span');
       meta.className = 'vd-discovery-meta';
-      meta.textContent = (item.type === 'news' ? 'Berita' : 'Artikel') + (item.category ? ' · ' + item.category : '');
+      const typeNames = { news: 'Berita', article: 'Artikel', product: 'Produk', app: 'Aplikasi', game: 'Game' };
+      meta.textContent = (typeNames[item.type] || 'VANNDIK') + (item.category ? ' · ' + item.category : '');
       const title = document.createElement('strong');
       title.textContent = item.title || 'Publikasi VANNDIK';
       const excerpt = document.createElement('small');
