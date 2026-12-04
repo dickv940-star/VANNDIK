@@ -208,7 +208,7 @@ export async function onRequest({ request, env }) {
     if (!env.CMS_DB) return json({ error: 'Database CMS belum terhubung.' }, 503);
     if (method !== 'GET') {
       const origin = request.headers.get('origin');
-      if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+      if (origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     }
     await ensureTables(env);
 
