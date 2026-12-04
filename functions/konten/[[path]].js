@@ -161,6 +161,17 @@ const metaTag = (name, value, property = false) =>
 
 const jsonForHtml = value => JSON.stringify(value).replace(/</g, '\\u003c');
 
+const markNoindex = async response => {
+  const html = await response.text();
+  const output = html.includes('</head>')
+    ? html.replace('</head>', '<meta name="robots" content="noindex,follow"></head>')
+    : html;
+  const headers = new Headers(response.headers);
+  headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('cache-control', 'no-store');
+  return new Response(output, { status: response.status, headers });
+};
+
 export async function onRequest({ request, env, next }) {
   const url = new URL(request.url);
   const pathname = url.pathname.replace(/\/$/, '') || '/';
@@ -174,9 +185,10 @@ export async function onRequest({ request, env, next }) {
   }
 
   if (pathname !== '/konten' && !pathname.startsWith('/konten/')) return next();
-  if (!slug && !requestedId) return next();
-  if (!env.CMS_DB) return next();
+  if (!slug && !requestedId) return markNoindex(await next());
+  if (!env.CMS_DB) return markNoindex(await next());
 
+  let fallbackShell;
   try {
     await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY,seo_title TEXT NOT NULL DEFAULT '',seo_description TEXT NOT NULL DEFAULT '',seo_keywords TEXT NOT NULL DEFAULT '',canonical_url TEXT NOT NULL DEFAULT '',og_image TEXT NOT NULL DEFAULT '',seo_score INTEGER NOT NULL DEFAULT 0,seo_checks TEXT NOT NULL DEFAULT '{}',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     const item = await env.CMS_DB.prepare(
@@ -221,6 +233,7 @@ export async function onRequest({ request, env, next }) {
     const preloaded = { ...item, canonical_url: canonical };
 
     const shell = await next();
+    fallbackShell = shell;
     let html = await shell.text();
     html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
     html = replaceMeta(html, 'name=["\\']description', '');
@@ -262,6 +275,6 @@ export async function onRequest({ request, env, next }) {
     return new Response(html, { status: shell.status, headers });
   } catch (error) {
     console.error('VANNDIK server-rendered content page failed', error);
-    return next();
+    return markNoindex(fallbackShell || await next());
   }
 }
