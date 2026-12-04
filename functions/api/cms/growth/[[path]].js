@@ -36,6 +36,7 @@ export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/cms\/growth\/?/, '').replace(/\/$/, '');
   try {
+    if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     await ensureSchema(env.CMS_DB);
     if (path === 'stats' && request.method === 'GET') {
       const admin = await requireAdmin(request, env);
