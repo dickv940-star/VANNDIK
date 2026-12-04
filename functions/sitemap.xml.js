@@ -18,8 +18,8 @@ const contentPath = row => {
   if (!slug) return '';
   const encoded = encodeURIComponent(slug);
   if (row.type === 'product') return '/produk/' + encoded + '/';
-  if (row.type === 'game') return '/game/' + encoded + '/';
-  if (row.type === 'app') return '/aplikasi/' + encoded + '/';
+  // Apps and games use the shared server-rendered content detail route.
+  if (row.type === 'game' || row.type === 'app') return '/konten/?slug=' + encoded;
   return '/konten/?slug=' + encoded;
 };
 const canonicalFor = (value, fallback) => {
