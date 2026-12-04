@@ -236,9 +236,9 @@ export async function onRequest({ request, env, next }) {
     fallbackShell = shell;
     let html = await shell.text();
     html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
-    html = replaceMeta(html, 'name=["\\']description', '');
-    html = replaceMeta(html, 'property=["\\']og:', '');
-    html = replaceMeta(html, 'name=["\\']twitter:', '');
+    html = removeMeta(html, 'name', 'description');
+    html = removeMeta(html, 'property', 'og:');
+    html = removeMeta(html, 'name', 'twitter:');
     html = html.replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*>\s*/i, '');
     const headTags = [
       '<link rel="canonical" href="' + escapeHtml(canonical) + '">',
