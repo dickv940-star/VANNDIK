@@ -86,7 +86,7 @@ export async function onRequest({ request, env }) {
     await ensureConnectionTable(env);
     if (request.method !== 'GET') {
       const origin = request.headers.get('origin');
-      if (origin && origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
+      if (origin !== url.origin) return json({ error: 'Origin tidak diizinkan.' }, 403);
     }
     const admin = await adminFor(request, env);
     if (!admin) return json({ error: 'Silakan login sebagai admin VANNDIK.' }, 401);
