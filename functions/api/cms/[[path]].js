@@ -2671,6 +2671,10 @@ export async function onRequest({ request, env }) {
       return json({ok:true,otherSessionsRevoked:Number(revoked.meta?.changes||0)});
     }
     if (path === 'passkey/register/options' && method === 'POST') {
+      const data = await body(request), currentPassword = String(data.currentPassword || '');
+      if (!currentPassword || currentPassword.length > 128) return json({error:'Password admin saat ini wajib diisi.'},400);
+      const passwordRow = await env.CMS_DB.prepare('SELECT password_hash,password_salt FROM cms_admins WHERE id=? AND active=1').bind(admin.id).first();
+      if (!passwordRow || !equal(await pbkdf(currentPassword,passwordRow.password_salt),passwordRow.password_hash)) return json({error:'Password admin tidak cocok.'},401);
       const rows=await env.CMS_DB.prepare('SELECT credential_id,transports FROM cms_passkeys WHERE admin_id=?').bind(admin.id).all();
       const options=await generateRegistrationOptions({rpName:'VANNDIK CMS',rpID:url.hostname,userID:new TextEncoder().encode(admin.id),userName:admin.email,userDisplayName:admin.display_name,attestationType:'none',excludeCredentials:(rows.results||[]).map(x=>({id:x.credential_id,transports:JSON.parse(x.transports||'[]')})),authenticatorSelection:{residentKey:'required',userVerification:'required',authenticatorAttachment:'platform'},supportedAlgorithmIDs:[-7,-257]});
       await saveChallenge(env,options.challenge,admin.email,'passkey-register'); return json(options);
@@ -2689,6 +2693,10 @@ export async function onRequest({ request, env }) {
       const rows=await env.CMS_DB.prepare('SELECT id,device_name,created_at,last_used_at FROM cms_passkeys WHERE admin_id=? ORDER BY created_at DESC').bind(admin.id).all(); return json({items:rows.results||[]});
     }
     if (path.startsWith('passkeys/') && method === 'DELETE') {
+      const data = await body(request), currentPassword = String(data.currentPassword || '');
+      if (!currentPassword || currentPassword.length > 128) return json({error:'Password admin saat ini wajib diisi.'},400);
+      const passwordRow = await env.CMS_DB.prepare('SELECT password_hash,password_salt FROM cms_admins WHERE id=? AND active=1').bind(admin.id).first();
+      if (!passwordRow || !equal(await pbkdf(currentPassword,passwordRow.password_salt),passwordRow.password_hash)) return json({error:'Password admin tidak cocok.'},401);
       const id=path.split('/')[1], count=await env.CMS_DB.prepare('SELECT COUNT(*) total FROM cms_passkeys WHERE admin_id=?').bind(admin.id).first();
       if(Number(count.total)<=1)return json({error:'Simpan minimal satu passkey agar tidak terkunci.'},400);
       await env.CMS_DB.prepare('DELETE FROM cms_passkeys WHERE id=? AND admin_id=?').bind(id,admin.id).run(); await audit(env,admin,'passkey.deleted','passkey',id); return json({ok:true});
