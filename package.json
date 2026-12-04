@@ -10,7 +10,7 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^5.0.0",
+    "astro": "^7.4.13",
     "@simplewebauthn/server": "^14.1.0",
     "@simplewebauthn/browser": "^14.0.0",
     "@block65/webcrypto-web-push": "^2.0.0"
