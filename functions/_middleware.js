@@ -42,7 +42,7 @@ const articleCard = item => {
     '<a href="' + esc(href) + '" style="display:block;color:inherit;text-decoration:none">' +
       '<div class="card-art"' + (image ? ' style="position:relative"' : '') + '>' +
         (image ? '<img class="card-cover" src="' + esc(image) + '" alt="' + title + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" />' : '') +
-        '<span class="art-label">' + category + '</span><b>' + title.slice(0, 70) + '</b><span class="art-foot">VANNDIK JOURNAL</span>' +
+        '<span class="art-label">' + category + '</span><b style="font-size:clamp(18px,2vw,27px);line-height:1.1;max-width:90%;overflow-wrap:anywhere">' + title.slice(0, 70) + '</b><span class="art-foot">VANNDIK JOURNAL</span>' +
       '</div>' +
       '<div class="card-copy"><div class="card-meta"><span>' + category + '</span><span>' + date + '</span></div>' +
         '<h3>' + title + '</h3><p>' + excerpt + '</p>' +
