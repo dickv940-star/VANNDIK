@@ -792,8 +792,8 @@ function editorialExternalLinks(raw) {
   const source = String(raw || '');
   const urls = [];
   const patterns = [
-    /\\]\\((https:\\/\\/[^)\\s]+)\\)/gi,
-    /<a\\b[^>]*\\bhref\\s*=\\s*["'](https:\\/\\/[^"']+)["']/gi
+    /\]\((https:\/\/[^)\s]+)\)/gi,
+    /<a\b[^>]*\bhref\s*=\s*["'](https:\/\/[^"']+)["']/gi
   ];
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) {
@@ -816,7 +816,7 @@ function validEditorialImage(value) {
     const url = new URL(raw, 'https://vanndik.pages.dev');
     if (url.protocol !== 'https:') return false;
     if (url.origin === 'https://vanndik.pages.dev') return raw.startsWith('/') && !raw.startsWith('//');
-    return /^https:\\/\\//i.test(raw);
+    return /^https:\/\//i.test(raw);
   } catch {
     return false;
   }
@@ -842,12 +842,12 @@ async function publicationSeoError(env, item) {
 function editorialPublishError(item, plainBody) {
   const excerpt = seoClean(item.excerpt);
   const category = seoClean(item.category);
-  const wordCount = String(plainBody || '').split(/\\s+/).filter(Boolean).length;
-  const internalLabel = /^\\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Target pembaca|Subkategori|Salin(?:\\s+(?:slug|meta description))?)\\s*:?\\s*$/im;
-  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi|\\bKeyword pendukung\\b|\\bSalin(?:\\s+(?:slug|meta description))?\\b|\\bTarget pembaca\\s*:)/i;
+  const wordCount = String(plainBody || '').split(/\s+/).filter(Boolean).length;
+  const internalLabel = /^\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Target pembaca|Subkategori|Salin(?:\s+(?:slug|meta description))?)\s*:?\s*$/im;
+  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi|\bKeyword pendukung\b|\bSalin(?:\s+(?:slug|meta description))?\b|\bTarget pembaca\s*:)/i;
   if (internalLabel.test(String(item.body || '')) || internalPrompt.test(String(item.body || ''))) return 'Isi masih memuat catatan SEO atau instruksi internal. Bersihkan seluruh metadata dan prompt sebelum publikasi.';
-  if (!category || /^[#*]/.test(category) || /\\bdan tag\\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
-  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
+  if (!category || /^[#*]/.test(category) || /\bdan tag\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
+  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
   if (['news', 'article'].includes(item.type)) {
     const minimumWords = item.type === 'article' ? 300 : 240;
     if (plainBody.length < 800 || wordCount < minimumWords) return 'Isi belum cukup lengkap. Standar internal VANNDIK: minimal 300 kata untuk artikel dan 240 kata untuk berita, dengan konteks dan informasi yang bermanfaat.';
@@ -878,6 +878,7 @@ async function submitEditorialIndexNow(slug) {
   }
   return { submitted: true, status: response.status, url };
 }
+
 const safeUrl = v => !v || /^https?:\/\//i.test(v) || v.startsWith('/');
 function verifiedAffiliateProduct(item){
   let tags=[];try{tags=Array.isArray(item.tags)?item.tags:JSON.parse(item.tags||'[]');}catch{}
