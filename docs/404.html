@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,follow">
+  <title>Mengalihkan halaman VANNDIK</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#080d17;color:#eaf2ff;font:16px system-ui,sans-serif}
+    main{max-width:520px;padding:32px;text-align:center}
+    p{color:#a8b6ca;line-height:1.7}
+    a{color:#76d8f5}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>VANNDIK</h1>
+    <p>Halaman ini dipindahkan ke situs utama. Anda akan diarahkan secara otomatis.</p>
+    <p><a id="fallback" href="https://vanndik.pages.dev/">Lanjutkan ke VANNDIK</a></p>
+  </main>
+  <script>
+    (function () {
+      var path = window.location.pathname || "/";
+      path = path.replace(/^\/VANNDIK(?=\/|$)/i, "");
+      if (!path || path === "/") path = "/";
+      if (!path.startsWith("/")) path = "/" + path;
+      var target = "https://vanndik.pages.dev" + path + window.location.search + window.location.hash;
+      document.getElementById("fallback").href = target;
+      window.location.replace(target);
+    })();
+  </script>
+</body>
+</html>
