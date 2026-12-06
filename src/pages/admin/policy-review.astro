@@ -1,0 +1,111 @@
+---
+---
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080c14">
+  <title>Policy Review — VANNDIK CMS</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#060a12;color:#edf4ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 10% 0%,#1769ff22,transparent 35%),#060a12}
+    a{color:#8bc8ff;text-decoration:none}a:hover{color:#fff}.wrap{max-width:1260px;margin:auto;padding:28px 22px 70px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:32px}.brand{font-size:12px;font-weight:900;letter-spacing:2px}.brand span{color:#48dfff}
+    .eyebrow{font-size:9px;letter-spacing:2px;color:#58c9ff;font-weight:800}.heading{font-size:clamp(29px,4vw,42px);letter-spacing:-1.6px;margin:10px 0}.sub{max-width:850px;color:#91a2ba;font-size:13px;line-height:1.85}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:24px 0}.stat{padding:17px;border:1px solid #24364d;border-radius:10px;background:linear-gradient(145deg,#101a2a,#0a111d)}.stat span{display:block;color:#8da0b9;font-size:10px}.stat b{display:block;margin-top:7px;font-size:26px;font-variant-numeric:tabular-nums}.stat small{display:block;color:#71859f;font-size:9px;margin-top:5px}
+    .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0}.search{flex:1;min-width:220px;max-width:500px;padding:11px 13px;border:1px solid #2b3e58;border-radius:7px;background:#0b1422;color:#edf4ff}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #2b527f;border-radius:7px;padding:10px 14px;background:#10213a;color:#dceeff;font-size:11px;font-weight:700;cursor:pointer}.btn.primary{background:#1769ff;border-color:#3985ff;color:#fff}.btn:disabled{opacity:.5;cursor:wait}
+    .notice{margin:16px 0;padding:16px 18px;border:1px solid #57472a;border-left:3px solid #efbd61;border-radius:8px;background:#1a1710;color:#cbb990;font-size:11px;line-height:1.8}
+    .list{display:grid;gap:12px}.item{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;padding:16px;border:1px solid #24364d;border-radius:11px;background:linear-gradient(145deg,#101a2a,#0a111d);min-width:0}
+    .preview{display:flex;flex-direction:column;gap:9px;min-width:0}.preview img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:7px;background:#070b12;border:1px solid #2b3d54}.preview a{font-size:10px;overflow-wrap:anywhere}
+    .main{min-width:0}.title{font-size:14px;line-height:1.5;font-weight:800;margin:0 0 5px;color:#eff5ff}.meta{font-size:9px;letter-spacing:.6px;color:#8196b2;text-transform:uppercase;margin-bottom:13px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field{display:grid;gap:5px;color:#a7b8ce;font-size:10px}.field input{width:100%;min-width:0;border:1px solid #2b3e58;border-radius:6px;background:#080f1a;color:#edf4ff;padding:9px 10px;font-size:11px}.checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:13px}.checks label{display:flex;align-items:flex-start;gap:8px;color:#d7e4f5;font-size:10px;line-height:1.6}.checks input{margin:1px 0 0;accent-color:#39d99a}
+    .help{display:block;color:#8296b1;font-size:9px;line-height:1.6;margin-top:8px}.item.saved{border-color:#27684d}.status{font-size:9px;color:#8ea4bd;margin-top:10px}.empty{padding:40px;border:1px dashed #30435d;border-radius:10px;color:#8da0b9;text-align:center;font-size:12px}.footer{margin-top:22px;color:#647891;font-size:9px;letter-spacing:.6px;line-height:1.8}
+    @media(max-width:760px){.wrap{padding:20px 14px 50px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.item{grid-template-columns:1fr}.preview{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:start}.preview img{grid-row:span 2}.fields{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top"><div class="brand">VANNDIK<span>.</span> CONTROL CENTER</div><nav><a href="/admin/">← Kembali ke CMS</a></nav></header>
+  <div class="eyebrow">PUBLISHER POLICIES / COPYRIGHT / CONTENT QUALITY</div>
+  <h1 class="heading">Policy & Rights Review</h1>
+  <p class="sub">Periksa hak penggunaan gambar, atribusi, dan kualitas editorial sebelum halaman dimonetisasi. Tanda centang adalah pernyataan redaksi setelah pemeriksaan manusia—bukan hasil deteksi otomatis. Jangan tandai selesai hanya karena gambar dapat dibuka atau tersimpan di Google Drive.</p>
+  <div class="stats">
+    <article class="stat"><span>Konten terbit</span><b id="published">—</b><small>Berita dan artikel</small></article>
+    <article class="stat"><span>Sudah diverifikasi</span><b id="verified">—</b><small>Hak gambar + review redaksi</small></article>
+    <article class="stat"><span>Menunggu pemeriksaan</span><b id="remaining">—</b><small>Termasuk kredit gambar kosong</small></article>
+    <article class="stat"><span>Total dalam antrean</span><b id="total">—</b><small>Termasuk draft dan terjadwal</small></article>
+  </div>
+  <div class="notice">
+    AdSense ditahan pada halaman editorial selama masih ada konten terbit yang belum diverifikasi. Untuk gambar pihak ketiga, periksa izin/lisensi, batas pemakaian, atribusi, dan apakah penggunaan komersial diperbolehkan. Untuk karya sendiri, gunakan kredit “Karya sendiri — VANNDIK”. Berita atau artikel yang membahas isu sensitif tetap harus informatif, tidak grafis, tidak mengglorifikasi tindakan berbahaya, dan tidak melanggar kebijakan Google.
+  </div>
+  <div class="toolbar">
+    <input id="search" class="search" type="search" placeholder="Cari judul, kategori, atau slug…">
+    <button class="btn" id="refresh" type="button">↻ Muat ulang</button>
+    <button class="btn primary" id="save" type="button">Simpan verifikasi</button>
+  </div>
+  <div id="message" class="status" role="status" aria-live="polite">Memuat daftar editorial…</div>
+  <div id="list" class="list"><div class="empty">Menyiapkan konten…</div></div>
+  <div class="footer">Pemeriksaan ini membantu proses kepatuhan internal VANNDIK. Google tetap menentukan kelayakan situs, konten, dan penayangan iklan.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let items=[];
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(method='GET',payload){
+  const response=await fetch('/api/cms/policy-review',{method,credentials:'same-origin',headers:method==='GET'?{}:{'content-type':'application/json'},body:method==='GET'?undefined:JSON.stringify(payload||{})});
+  const data=await response.json().catch(()=>({}));
+  if(response.status===401){location.href='/admin/';throw new Error('Sesi admin berakhir.')}
+  if(!response.ok)throw new Error(data.error||'Permintaan gagal.');
+  return data;
+}
+function summary(data){
+  $('published').textContent=Number(data.published||0).toLocaleString('id-ID');
+  $('verified').textContent=Number(data.verified||0).toLocaleString('id-ID');
+  $('remaining').textContent=Number(data.remaining||0).toLocaleString('id-ID');
+  $('total').textContent=Number(data.total||0).toLocaleString('id-ID');
+}
+function render(){
+  const query=$('search').value.toLowerCase().trim();
+  const filtered=items.filter(item=>(item.title+' '+item.slug+' '+item.type).toLowerCase().includes(query));
+  $('list').innerHTML=filtered.length?filtered.map(item=>{
+    const status=item.status==='published'?'TERBIT':item.status==='draft'?'DRAFT':'TERJADWAL';
+    const image=item.image_url?'<img src="'+esc(item.image_url)+'" alt="Pratinjau gambar '+esc(item.title)+'" loading="lazy">':'<div class="empty">Gambar belum tersedia</div>';
+    return '<article class="item" data-id="'+esc(item.id)+'"><div class="preview">'+image+(item.image_url?'<a href="'+esc(item.image_url)+'" target="_blank" rel="noopener noreferrer">Buka gambar asli ↗</a>':'')+'<small class="meta">'+status+' · '+esc(item.type)+'</small></div><div class="main"><h2 class="title">'+esc(item.title)+'</h2><div class="meta">/'+esc(item.slug)+'</div><div class="fields"><label class="field">Kredit / pemilik gambar<input data-field="image_credit" maxlength="300" value="'+esc(item.image_credit||'')+'" placeholder="Nama kreator / Karya sendiri — VANNDIK"></label><label class="field">URL lisensi / sumber gambar<input data-field="image_license_url" type="url" value="'+esc(item.image_license_url||'')+'" placeholder="https://... (bila berlaku)"></label></div><div class="checks"><label><input data-field="image_rights_confirmed" type="checkbox" '+(Number(item.image_rights_confirmed)===1?'checked':'')+'> Saya telah memastikan hak, lisensi, atau izin penggunaan gambar ini, termasuk izin penggunaan komersial bila diperlukan.</label><label><input data-field="policy_review_confirmed" type="checkbox" '+(Number(item.policy_review_confirmed)===1?'checked':'')+'> Redaksi telah meninjau orisinalitas, akurasi, sumber, konteks, konten sensitif, dan kebijakan penayang Google.</label></div><small class="help">Jika lisensi mensyaratkan atribusi, cantumkan pemilik/kreator dan tautan lisensi. Jangan konfirmasi bila status hak belum jelas.</small><div class="status" data-status>'+(Number(item.image_rights_confirmed)===1&&Number(item.policy_review_confirmed)===1&&String(item.image_credit||'').trim()?'Terverifikasi':'Menunggu pemeriksaan')+'</div></div></article>';
+  }).join(''):'<div class="empty">Tidak ada konten yang cocok.</div>';
+}
+async function load(){
+  $('message').textContent='Memuat daftar editorial…';
+  try{
+    const data=await api();
+    items=data.items||[];
+    summary(data);
+    render();
+    $('message').textContent='Daftar berhasil dimuat. Perubahan centang belum tersimpan sampai tombol “Simpan verifikasi” ditekan.';
+  }catch(error){$('message').textContent=error.message;$('list').innerHTML='<div class="empty">'+esc(error.message)+'</div>';}
+}
+$('list').addEventListener('change',event=>{
+  const row=event.target.closest('.item');if(!row)return;
+  const state=row.querySelector('[data-status]');if(state)state.textContent='Ada perubahan yang belum disimpan';
+});
+$('search').addEventListener('input',render);
+$('refresh').addEventListener('click',load);
+$('save').addEventListener('click',async()=>{
+  const rows=[...$('list').querySelectorAll('.item')];
+  const changes=rows.map(row=>{
+    const current=items.find(item=>String(item.id)===row.dataset.id);if(!current)return null;
+    const value=name=>row.querySelector('[data-field="'+name+'"]');
+    return {id:current.id,image_credit:value('image_credit').value.trim(),image_license_url:value('image_license_url').value.trim(),image_rights_confirmed:value('image_rights_confirmed').checked,policy_review_confirmed:value('policy_review_confirmed').checked};
+  }).filter(Boolean);
+  if(!changes.length){$('message').textContent='Tidak ada konten untuk disimpan.';return;}
+  const button=$('save');button.disabled=true;button.textContent='Menyimpan…';
+  try{
+    const result=await api('POST',{items:changes});
+    $('message').textContent=result.updated+' konten berhasil diperbarui. Memuat status terbaru…';
+    await load();
+  }catch(error){$('message').textContent=error.message;}
+  finally{button.disabled=false;button.textContent='Simpan verifikasi';}
+});
+load();
+</script>
+</body>
+</html>
