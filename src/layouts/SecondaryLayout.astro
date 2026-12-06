@@ -72,21 +72,14 @@ const languages = [
     <meta property="og:url" content={canonical} />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json" set:html={JSON.stringify(siteStructuredData)} />
-    <!-- Google Analytics 4: VANNDIK -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-R4M2BPL37J"></script>
-    <script is:inline>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){window.dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-R4M2BPL37J');
-    </script>
+    <script is:inline src="/vanndik-analytics.js" defer></script>
     <script is:inline src="/affiliate-tracking.js" defer></script>
     <title>{title} — VANNDIK</title>
     <link rel="icon" type="image/png" href={vanndikLogo.src} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    {shouldLoadAds && <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7217622114912432" crossorigin="anonymous"></script>}
+    {shouldLoadAds && <script is:inline src="/vanndik-ads.js" defer></script>}
 </head>
   <body id="top" data-cms-page={active.replaceAll("/", "") || "home"}>
     <div class="site-shell">
