@@ -139,8 +139,10 @@ function makeSeo(data) {
     app: '/aplikasi/' + encodeURIComponent(slug) + '/'
   }[data.type] || '') : '';
   let canonicalUrl = String(data.canonical_url || (canonicalPath ? new URL(canonicalPath, 'https://vanndik.pages.dev').href : '')).slice(0, 500);
-  // Reject the common AI/editor placeholder "?slug=url"; it would collapse unrelated articles into one canonical URL.
-  if (canonicalPath && /[?&]slug=url(?:&|$)/i.test(canonicalUrl)) {
+  // News and articles always use one clean, unique URL. Never publish legacy query-string canonicals.
+  if (['news', 'article'].includes(data.type) && canonicalPath) {
+    canonicalUrl = new URL(canonicalPath, 'https://vanndik.pages.dev').href;
+  } else if (canonicalPath && /[?&]slug=/i.test(canonicalUrl)) {
     canonicalUrl = new URL(canonicalPath, 'https://vanndik.pages.dev').href;
   }
   return { seo_title: seoTitle, seo_description: description, seo_keywords: (discovery.keywords.join(', ')).slice(0, 500), canonical_url: canonicalUrl, og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
@@ -786,21 +788,95 @@ async function analyzeAffiliateProduct(env,admin,rawUrl){
   await audit(env,admin,duplicate?'affiliate.product.reanalyzed':'affiliate.product.analyzed','product',id,{sourceHost:page.finalUrl.hostname,hasProductSchema:meta.hasProductSchema,hasImage:!!meta.image,hasPrice:!!meta.price,metadataComplete:complete,directImageExtractionDiagnostics:extractionDiagnostics});
   return {id,type:'product',title:meta.title,slug,excerpt,image_url:meta.image,category:finalCategory,subcategory:categoryInfo.subcategory,price:meta.price,affiliate_url:original.href,target_url:page.finalUrl.href,status:'draft',tags:JSON.stringify(tags),seo_score:seo.seo_score,needsReview:!complete,metadata:{descriptionFound:hasDescription,imageFound:hasImage,titleFound:hasTitle,priceFound:!!meta.price,productSchemaFound:meta.hasProductSchema,source,sourceCategory:meta.sourceCategory||meta.category||'',categoryAuto:categoryInfo.auto,sourceHost:page.finalUrl.hostname,pageStatus:page.status||200,pageBlocked:!!page.blocked,pageHtmlBytes:String(page.html||'').length,shopeeDiagnostics,extractionDiagnostics,readerDiagnostics}};
 }
+function editorialExternalLinks(raw) {
+  const source = String(raw || '');
+  const urls = [];
+  const patterns = [
+    /\\]\\((https:\\/\\/[^)\\s]+)\\)/gi,
+    /<a\\b[^>]*\\bhref\\s*=\\s*["'](https:\\/\\/[^"']+)["']/gi
+  ];
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      const candidate = String(match[1] || '').replace(/[.,;:!?]+$/, '');
+      try {
+        const url = new URL(candidate);
+        if (url.protocol === 'https:' && url.hostname.toLowerCase() !== 'vanndik.pages.dev') {
+          urls.push(url.href);
+        }
+      } catch {}
+    }
+  }
+  return [...new Set(urls)];
+}
+
+function validEditorialImage(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return false;
+  try {
+    const url = new URL(raw, 'https://vanndik.pages.dev');
+    if (url.protocol !== 'https:') return false;
+    if (url.origin === 'https://vanndik.pages.dev') return raw.startsWith('/') && !raw.startsWith('//');
+    return /^https:\\/\\//i.test(raw);
+  } catch {
+    return false;
+  }
+}
+
+async function publicationSeoError(env, item) {
+  const seo = await env.CMS_DB.prepare(
+    'SELECT seo_title,seo_description,seo_keywords,canonical_url,og_image FROM cms_content_seo WHERE content_id=?'
+  ).bind(item.id).first();
+  if (!seo) return 'Metadata SEO belum dibuat. Simpan ulang draft agar SEO title, deskripsi, dan canonical terbentuk otomatis.';
+  const expectedCanonical = 'https://vanndik.pages.dev/konten/' + encodeURIComponent(String(item.slug || '').trim()) + '/';
+  const title = String(seo.seo_title || '').trim();
+  const description = String(seo.seo_description || '').trim();
+  const keywords = String(seo.seo_keywords || '').split(/[,;|]/).map(value => value.trim()).filter(Boolean);
+  if (title.length < 30 || title.length > 60) return 'SEO title belum memenuhi standar internal VANNDIK (30–60 karakter). Perbaiki judul SEO sebelum publikasi.';
+  if (description.length < 70 || description.length > 160) return 'Meta description belum memenuhi standar internal VANNDIK (70–160 karakter). Perbaiki deskripsi SEO sebelum publikasi.';
+  if (!keywords.length) return 'Kata kunci SEO belum tersedia. Simpan ulang draft agar sistem membuat kata kunci yang relevan.';
+  if (String(seo.canonical_url || '').trim() !== expectedCanonical) return 'Canonical URL belum sesuai dengan URL artikel yang bersih. Simpan ulang draft untuk memperbaikinya.';
+  if (!validEditorialImage(seo.og_image || item.image_url)) return 'Gambar utama/OG image belum menggunakan URL HTTPS yang valid atau path lokal situs.';
+  return '';
+}
+
 function editorialPublishError(item, plainBody) {
   const excerpt = seoClean(item.excerpt);
   const category = seoClean(item.category);
-  const internalLabel = /^\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Target pembaca|Subkategori|Salin(?:\s+(?:slug|meta description))?)\s*:?\s*$/im;
-  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi|\bKeyword pendukung\b|\bSalin(?:\s+(?:slug|meta description))?\b|\bTarget pembaca\s*:)/i;
+  const wordCount = String(plainBody || '').split(/\\s+/).filter(Boolean).length;
+  const internalLabel = /^\\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Target pembaca|Subkategori|Salin(?:\\s+(?:slug|meta description))?)\\s*:?\\s*$/im;
+  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi|\\bKeyword pendukung\\b|\\bSalin(?:\\s+(?:slug|meta description))?\\b|\\bTarget pembaca\\s*:)/i;
   if (internalLabel.test(String(item.body || '')) || internalPrompt.test(String(item.body || ''))) return 'Isi masih memuat catatan SEO atau instruksi internal. Bersihkan seluruh metadata dan prompt sebelum publikasi.';
-  if (!category || /^[#*]/.test(category) || /\bdan tag\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
-  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
+  if (!category || /^[#*]/.test(category) || /\\bdan tag\\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
+  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
   if (['news', 'article'].includes(item.type)) {
-    if (plainBody.length < 800) return 'Isi berita/artikel belum cukup lengkap. Lengkapi konteks dan informasi penting sebelum publikasi (minimal 800 karakter sebagai standar internal redaksi).';
-    if (item.type === 'news' && !/https?:\/\/(?!vanndik\.pages\.dev)/i.test(String(item.body || ''))) return 'Berita wajib menyertakan minimal satu tautan sumber eksternal yang dapat diperiksa pembaca.';
+    const minimumWords = item.type === 'article' ? 300 : 240;
+    if (plainBody.length < 800 || wordCount < minimumWords) return 'Isi belum cukup lengkap. Standar internal VANNDIK: minimal 300 kata untuk artikel dan 240 kata untuk berita, dengan konteks dan informasi yang bermanfaat.';
+    if (!validEditorialImage(item.image_url)) return 'Gambar utama wajib tersedia dan menggunakan URL HTTPS yang valid atau path lokal situs.';
+    if (!editorialExternalLinks(item.body).length) return 'Tambahkan minimal satu tautan sumber eksternal yang relevan dan dapat dibuka pembaca. Gunakan tautan Markdown [nama sumber](https://...) atau tautan HTML, bukan URL polos.';
   }
   if (['app', 'game'].includes(item.type) && plainBody.length < 300) return 'Deskripsi aplikasi atau game harus menjelaskan fungsi, manfaat, cara penggunaan, dan informasi penting bagi pengguna.';
   if (item.type === 'product' && plainBody.length < 250) return 'Deskripsi produk terlalu singkat. Tambahkan spesifikasi, manfaat, dan informasi yang membantu pembeli mengambil keputusan.';
   return '';
+}
+
+async function submitEditorialIndexNow(slug) {
+  const key = '29bbd31a333248208de0d8e05c895040';
+  const url = 'https://vanndik.pages.dev/konten/' + encodeURIComponent(String(slug || '').trim()) + '/';
+  const response = await fetch('https://api.indexnow.org/indexnow', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(5000),
+    body: JSON.stringify({
+      host: 'vanndik.pages.dev',
+      key,
+      keyLocation: 'https://vanndik.pages.dev/' + key + '.txt',
+      urlList: [url]
+    })
+  });
+  if (![200, 202].includes(response.status)) {
+    throw new Error('IndexNow returned HTTP ' + response.status);
+  }
+  return { submitted: true, status: response.status, url };
 }
 const safeUrl = v => !v || /^https?:\/\//i.test(v) || v.startsWith('/');
 function verifiedAffiliateProduct(item){
@@ -2604,13 +2680,17 @@ export async function onRequest({ request, env }) {
       }
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
-      const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+      const plainBody=seoClean(item.body);
       const minimumBodyLength=['news','article'].includes(item.type)?800:['app','game'].includes(item.type)?300:item.type==='product'?250:30;
       if(!item.title||plainBody.length<minimumBodyLength)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal '+minimumBodyLength+' karakter.'},409);
       const duplicateTitle=await env.CMS_DB.prepare("SELECT id FROM cms_content WHERE lower(title)=lower(?) AND id<>? AND status='published' LIMIT 1").bind(item.title,id).first();
       if(duplicateTitle)return json({error:'Judul ini sudah digunakan oleh konten terbit. Buat sudut pandang dan judul yang benar-benar berbeda.'},409);
       const editorialError=editorialPublishError(item,plainBody);
       if(editorialError)return json({error:editorialError},409);
+      if(['news','article'].includes(item.type)){
+        const seoError=await publicationSeoError(env,item);
+        if(seoError)return json({error:seoError},409);
+      }
       if(item.type==='product'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum persetujuan.'},409);
       const publishedAt=new Date().toISOString();
       const result=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,id).run();
@@ -2619,11 +2699,23 @@ export async function onRequest({ request, env }) {
       if(!verified||verified.status!=='published')throw new Error('Status publikasi belum dapat diverifikasi.');
       await audit(env,admin,'content.approved_and_published',item.type,id,{title:item.title,slug:item.slug,approval:'explicit_admin_action'});
       let distribution=null;
+      let indexNow={submitted:false,reason:'NOT_APPLICABLE'};
+      const canonicalUrl='https://vanndik.pages.dev/konten/'+encodeURIComponent(item.slug)+'/';
       if(['news','article'].includes(item.type)){
         try{distribution=await dispatchContentPush(env,{...verified,excerpt:item.excerpt||''});}
         catch(error){console.error('VANNDIK post-publish push dispatch failed',String(error?.message||error).slice(0,180));distribution={sent:0,failed:0,skipped:true,reason:'DISPATCH_ERROR'};}
+        try{indexNow=await submitEditorialIndexNow(item.slug);}
+        catch(error){console.error('VANNDIK post-publish IndexNow submission failed',String(error?.message||error).slice(0,180));indexNow={submitted:false,reason:'INDEXNOW_ERROR'};}
       }
-      return json({ok:true,item:verified,url:'https://vanndik.pages.dev/konten/?slug='+encodeURIComponent(item.slug),distribution});
+      return json({
+        ok:true,item:verified,url:canonicalUrl,distribution,
+        discoverability:{
+          canonical:canonicalUrl,
+          sitemap:'included_automatically',
+          newsSitemap:item.type==='news'?'included_automatically':'not_applicable',
+          indexNow
+        }
+      });
     }
     if (path.startsWith('content/') && method === 'PUT') {
       const id=path.split('/')[1], raw=await body(request), item=clean(raw);
