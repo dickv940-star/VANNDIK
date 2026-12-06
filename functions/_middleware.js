@@ -16,7 +16,7 @@ const dateText = value => {
 
 const contentUrl = item => {
   const slug = String(item.slug || '').trim();
-  if (slug) return '/konten/?slug=' + encodeURIComponent(slug);
+  if (slug) return '/konten/' + encodeURIComponent(slug) + '/';
   const id = String(item.id || '').trim();
   return id ? '/konten/?id=' + encodeURIComponent(id) : '/konten/';
 };
