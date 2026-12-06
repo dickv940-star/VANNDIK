@@ -1,0 +1,67 @@
+---
+import SecondaryLayout from '../layouts/SecondaryLayout.astro';
+
+const title = 'Kebijakan Redaksi';
+const description = 'Standar VANNDIK dalam riset, verifikasi fakta, penulisan, penggunaan AI, koreksi, dan transparansi konten.';
+---
+
+<SecondaryLayout title={title} description={description} active="/kebijakan-redaksi/">
+  <section class="page-hero">
+    <div class="page-eyebrow">TRANSPARANSI EDITORIAL</div>
+    <h1>Kebijakan Redaksi VANNDIK</h1>
+    <p>Prinsip yang menjadi acuan VANNDIK dalam memilih topik, memeriksa informasi, menyusun berita dan artikel, serta memperbaiki kesalahan.</p>
+  </section>
+
+  <main class="page-content policy-content">
+    <p class="policy-updated">Terakhir diperbarui: 6 Desember 2026</p>
+
+    <section>
+      <h2>1. Tujuan dan ruang lingkup</h2>
+      <p>VANNDIK menerbitkan berita, artikel penjelas, panduan, dan informasi seputar Indonesia serta perkembangan internasional. Konten ditujukan untuk membantu pembaca memahami peristiwa, teknologi, ekonomi, olahraga, hiburan, dan topik lain yang relevan.</p>
+    </section>
+
+    <section>
+      <h2>2. Riset dan verifikasi fakta</h2>
+      <p>Informasi penting diperiksa berdasarkan sumber yang dapat ditelusuri. Untuk berita, redaksi mengutamakan pernyataan resmi, dokumen primer, lembaga pemerintah, penyelenggara kompetisi, perusahaan terkait, dan laporan media yang memiliki proses editorial.</p>
+      <p>Nama, jabatan, tanggal, lokasi, angka, kutipan, hasil pertandingan, dan kronologi harus diperiksa sebelum diterbitkan. Jika informasi belum dapat dipastikan, keterbatasan tersebut harus dijelaskan dan tidak boleh disajikan sebagai fakta.</p>
+    </section>
+
+    <section>
+      <h2>3. Orisinalitas dan nilai bagi pembaca</h2>
+      <p>VANNDIK tidak bertujuan menyalin atau sekadar mengganti susunan kata dari publikasi lain. Setiap berita dan artikel harus disusun dengan bahasa sendiri, konteks yang cukup, serta penjelasan yang membantu pembaca memahami mengapa informasi tersebut penting.</p>
+      <p>Kutipan dan data dari pihak lain harus diberi atribusi yang jelas. Ringkasan yang tidak menambahkan konteks atau manfaat baru tidak memenuhi standar editorial VANNDIK.</p>
+    </section>
+
+    <section>
+      <h2>4. Penggunaan kecerdasan buatan</h2>
+      <p>Perangkat kecerdasan buatan dapat membantu proses riset, pengorganisasian bahan, penyusunan draf, dan penyuntingan. AI bukan sumber fakta dan tidak boleh digunakan untuk mengarang kutipan, data, peristiwa, atau referensi.</p>
+      <p>Konten yang dibantu AI tetap harus diperiksa terhadap sumber yang dapat diverifikasi, disunting, dan mendapat persetujuan redaksi sebelum diterbitkan.</p>
+    </section>
+
+    <section>
+      <h2>5. Pembaruan dan koreksi</h2>
+      <p>Jika ditemukan kesalahan, redaksi meninjau bukti dan memperbaiki informasi yang keliru. Perubahan yang memengaruhi substansi berita atau artikel perlu dijelaskan secara transparan, termasuk ketika informasi baru mengubah pemahaman atas peristiwa sebelumnya.</p>
+    </section>
+
+    <section>
+      <h2>6. Independensi dan transparansi komersial</h2>
+      <p>Materi iklan, sponsor, dan tautan afiliasi tidak boleh disamarkan sebagai rekomendasi editorial yang independen. Jika sebuah konten mengandung tautan afiliasi atau hubungan komersial, hubungan tersebut harus dijelaskan kepada pembaca.</p>
+      <p>Keberadaan kerja sama komersial tidak mengubah kewajiban untuk menyajikan informasi secara akurat dan tidak menyesatkan.</p>
+    </section>
+
+    <section>
+      <h2>7. Tanggung jawab redaksi</h2>
+      <p>Redaksi VANNDIK bertanggung jawab atas pemilihan topik, pemeriksaan sumber, penyuntingan, dan keputusan publikasi. Setiap konten harus dinilai berdasarkan akurasi, relevansi, kejelasan, orisinalitas, dan manfaatnya bagi pembaca.</p>
+    </section>
+  </main>
+
+  <style>
+    .policy-content{max-width:900px;padding-bottom:70px}
+    .policy-updated{color:#7f91aa;font-size:12px;margin:0 0 28px}
+    .policy-content section{padding:25px 0;border-bottom:1px solid rgba(143,160,196,.14)}
+    .policy-content h2{font:700 20px Manrope,sans-serif;letter-spacing:-.4px;margin:0 0 12px;color:#e9f2ff}
+    .policy-content p{color:#a0adbf;font-size:14px;line-height:1.95;margin:0 0 12px}
+    .policy-content p:last-child{margin-bottom:0}
+    @media(max-width:600px){.policy-content h2{font-size:18px}.policy-content p{font-size:13px}}
+  </style>
+</SecondaryLayout>
