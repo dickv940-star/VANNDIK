@@ -215,7 +215,10 @@ export async function onRequest({ request, env, next }) {
       return new Response(notFound, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
 
-    const canonicalFallback = BASE + '/konten/?slug=' + encodeURIComponent(item.slug || slug);
+    if (pathname === '/konten' && ['news','article'].includes(item.type) && item.slug) {
+      return new Response(null, { status: 301, headers: { location: BASE + '/konten/' + encodeURIComponent(item.slug) + '/', 'cache-control': 'public, max-age=3600' } });
+    }
+    const canonicalFallback = BASE + '/konten/' + encodeURIComponent(item.slug || slug) + '/';
     const canonical = safeCanonical(['app','game'].includes(item.type) ? '' : item.canonical_url, canonicalFallback);
     const title = String(item.seo_title || (item.title + ' — VANNDIK'));
     const description = String(item.seo_description || item.excerpt || 'Konten terbaru dari VANNDIK.').replace(/\s+/g, ' ').trim().slice(0, 300);
