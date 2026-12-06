@@ -7,7 +7,7 @@ const { title, description, active = '' } = Astro.props;
 const canonical = new URL(active || '/', Astro.site || 'https://vanndik.pages.dev').toString();
 const pageKey = active.replaceAll('/', '') || 'home';
 const noindexPages = new Set(['produk', 'aplikasi', 'game']);
-const shouldLoadAds = ['berita', 'artikel', 'konten'].includes(pageKey);
+const shouldLoadAds = ['berita', 'artikel', 'konten', 'kalkulator-anggaran'].includes(pageKey);
 const siteStructuredData = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -44,6 +44,7 @@ const navItems = [
   { label: 'Tentang', href: '/tentang/' },
   { label: 'Berita', href: '/berita/' },
   { label: 'Artikel', href: '/artikel/' },
+  { label: 'Kalkulator', href: '/kalkulator-anggaran/' },
   { label: 'Produk', href: '/produk/' },
   { label: 'Aplikasi', href: '/aplikasi/' },
   { label: 'Game', href: '/game/' },
@@ -114,7 +115,7 @@ const languages = [
           </div>
           <nav class="footer-nav" aria-label="Navigasi footer">
             <div><span class="footer-nav-title">JELAJAHI</span><a href="/">Beranda</a><a href="/tentang/">Tentang VANNDIK</a><a href="/kebijakan-privasi/">Kebijakan Privasi</a><a href="/kebijakan-redaksi/">Kebijakan Redaksi</a></div>
-            <div><span class="footer-nav-title">KONTEN</span><a href="/berita/">Berita terbaru</a><a href="/artikel/">Artikel & wawasan</a></div>
+            <div><span class="footer-nav-title">KONTEN</span><a href="/berita/">Berita terbaru</a><a href="/artikel/">Artikel & wawasan</a><a href="/kalkulator-anggaran/">Kalkulator anggaran</a></div>
             <div><span class="footer-nav-title">EKOSISTEM</span><a href="/produk/">Produk</a><a href="/aplikasi/">Aplikasi</a><a href="/game/">Game</a></div>
           </nav>
         </div>
