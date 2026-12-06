@@ -1,0 +1,242 @@
+---
+import SecondaryLayout from '../layouts/SecondaryLayout.astro';
+
+const title = 'Kalkulator Anggaran Bulanan';
+const description = 'Hitung pemasukan, pengeluaran, sisa dana, dan simulasi target dana cadangan bulanan dengan kalkulator gratis VANNDIK. Data dihitung langsung di browser.';
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Kalkulator Anggaran Bulanan VANNDIK',
+  url: 'https://vanndik.pages.dev/kalkulator-anggaran/',
+  applicationCategory: 'FinanceApplication',
+  operatingSystem: 'Any',
+  isAccessibleForFree: true,
+  description
+};
+---
+
+<SecondaryLayout title={title} description={description} active="/kalkulator-anggaran/">
+  <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+  <section class="page-hero">
+    <div class="page-eyebrow">ALAT GRATIS · PENGELOLAAN KEUANGAN</div>
+    <h1>Kenali ke mana <span>uangmu pergi.</span></h1>
+    <p>Masukkan pemasukan dan pengeluaran bulanan untuk melihat sisa dana serta membuat simulasi target dana cadangan. Perhitungan dilakukan langsung di browser.</p>
+  </section>
+
+  <main class="page-content budget-page">
+    <section class="budget-intro">
+      <div>
+        <span class="budget-kicker">VANNDIK FINANCE TOOL</span>
+        <h2>Kalkulator anggaran bulanan</h2>
+        <p>Gunakan angka aktual dari catatan keuanganmu. Isi semua kolom yang relevan; kolom yang tidak memiliki pengeluaran dapat diisi nol.</p>
+      </div>
+      <div class="privacy-chip"><span></span> Data tidak dikirim ke server</div>
+    </section>
+
+    <form id="budgetForm" class="budget-form" novalidate>
+      <div class="budget-section-head">
+        <span>01</span>
+        <div><h3>Pemasukan dan pengeluaran</h3><p>Gunakan jumlah bersih dalam satu bulan.</p></div>
+      </div>
+      <div class="budget-grid">
+        <label class="budget-field">
+          <span>Pemasukan bersih bulanan</span>
+          <small>Gaji, usaha, atau pendapatan rutin setelah potongan</small>
+          <div class="money-input"><b>Rp</b><input id="income" name="income" type="number" min="0" step="1000" inputmode="numeric" placeholder="Contoh: 8000000" required /></div>
+        </label>
+        <label class="budget-field">
+          <span>Pengeluaran tetap</span>
+          <small>Sewa, listrik, air, internet, dan kebutuhan rutin</small>
+          <div class="money-input"><b>Rp</b><input id="fixed" name="fixed" type="number" min="0" step="1000" inputmode="numeric" placeholder="Contoh: 3000000" required /></div>
+        </label>
+        <label class="budget-field">
+          <span>Pengeluaran variabel</span>
+          <small>Makan, transportasi, belanja, dan kebutuhan lainnya</small>
+          <div class="money-input"><b>Rp</b><input id="variable" name="variable" type="number" min="0" step="1000" inputmode="numeric" placeholder="Contoh: 2000000" required /></div>
+        </label>
+        <label class="budget-field">
+          <span>Cicilan dan kewajiban utang</span>
+          <small>Total pembayaran rutin pinjaman atau cicilan</small>
+          <div class="money-input"><b>Rp</b><input id="debt" name="debt" type="number" min="0" step="1000" inputmode="numeric" placeholder="Contoh: 1000000" required /></div>
+        </label>
+      </div>
+
+      <div class="budget-section-head budget-section-next">
+        <span>02</span>
+        <div><h3>Simulasi dana cadangan</h3><p>Bandingkan target berdasarkan biaya bulanan dengan saldo yang sudah tersedia.</p></div>
+      </div>
+      <div class="budget-grid budget-grid-bottom">
+        <label class="budget-field">
+          <span>Saldo dana cadangan saat ini</span>
+          <small>Uang yang memang disiapkan untuk keadaan darurat</small>
+          <div class="money-input"><b>Rp</b><input id="reserve" name="reserve" type="number" min="0" step="1000" inputmode="numeric" placeholder="Contoh: 5000000" required /></div>
+        </label>
+        <label class="budget-field">
+          <span>Jumlah bulan target</span>
+          <small>Pilih periode simulasi yang ingin dibandingkan</small>
+          <select id="months" name="months">
+            <option value="1">1 bulan</option>
+            <option value="3" selected>3 bulan</option>
+            <option value="6">6 bulan</option>
+            <option value="9">9 bulan</option>
+            <option value="12">12 bulan</option>
+          </select>
+        </label>
+      </div>
+      <div class="budget-actions">
+        <button type="submit" class="budget-submit">Hitung anggaran <span aria-hidden="true">↗</span></button>
+        <button type="reset" class="budget-reset">Reset angka</button>
+        <p id="budgetError" class="budget-error" role="alert" hidden></p>
+      </div>
+    </form>
+
+    <section id="budgetResults" class="budget-results" aria-live="polite" hidden>
+      <div class="budget-section-head">
+        <span>03</span>
+        <div><h3>Ringkasan anggaranmu</h3><p>Hasil berdasarkan angka yang dimasukkan.</p></div>
+      </div>
+      <div class="result-grid">
+        <article class="result-card result-primary"><span>SISA DANA BULANAN</span><strong id="remaining">Rp0</strong><p id="remainingNote">Pemasukan dikurangi seluruh pengeluaran.</p></article>
+        <article class="result-card"><span>TOTAL PENGELUARAN</span><strong id="totalExpense">Rp0</strong><p>Pengeluaran tetap, variabel, dan cicilan.</p></article>
+        <article class="result-card"><span>RASIO PENGELUARAN</span><strong id="expenseRatio">0%</strong><p>Proporsi pengeluaran terhadap pemasukan.</p></article>
+      </div>
+      <div class="reserve-result">
+        <div><span class="budget-kicker">SIMULASI DANA CADANGAN</span><h3 id="reserveTarget">Target: Rp0</h3><p id="reserveGap">Masukkan angka untuk melihat simulasi.</p></div>
+        <div class="reserve-meter" aria-hidden="true"><div id="reserveMeterFill"></div></div>
+      </div>
+      <div class="formula-note">
+        <strong>Bagaimana hasil dihitung?</strong>
+        <p>Sisa dana = pemasukan bersih − pengeluaran tetap − pengeluaran variabel − cicilan. Target dana cadangan = jumlah biaya bulanan yang dimasukkan × jumlah bulan pilihan. Ini simulasi aritmetika, bukan penilaian kelayakan keuangan.</p>
+      </div>
+    </section>
+
+    <section class="budget-guide">
+      <h2>Gunakan hasilnya sebagai bahan evaluasi</h2>
+      <div class="guide-grid">
+        <article><span>01</span><h3>Periksa kategori terbesar</h3><p>Bandingkan pengeluaran tetap, variabel, dan cicilan. Periksa kembali angka yang berubah dari bulan ke bulan.</p></article>
+        <article><span>02</span><h3>Catat pengeluaran kecil</h3><p>Biaya berulang dengan nominal kecil dapat terlewat dari catatan. Masukkan langganan dan pembayaran rutin.</p></article>
+        <article><span>03</span><h3>Perbarui secara berkala</h3><p>Gunakan data transaksi aktual dan hitung ulang ketika pendapatan, kewajiban, atau kebutuhan rumah tangga berubah.</p></article>
+      </div>
+    </section>
+    <p class="budget-disclaimer">Catatan: kalkulator ini hanya membantu menjumlahkan angka dan membuat simulasi sederhana. Hasilnya bukan nasihat keuangan, bukan rekomendasi pinjaman atau investasi, dan tidak menggantikan perencanaan sesuai kondisi pribadi.</p>
+  </main>
+
+  <style>
+    .budget-page{max-width:980px;padding-bottom:75px}
+    .budget-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:25px;padding:0 0 25px;border-bottom:1px solid rgba(143,160,196,.16)}
+    .budget-kicker{color:#42d9ff;font-size:9px;font-weight:800;letter-spacing:1.6px}
+    .budget-intro h2{font:800 25px Manrope,sans-serif;margin:9px 0;color:#eef5ff}
+    .budget-intro p,.budget-section-head p{color:#95a4bb;font-size:12px;line-height:1.8;margin:0}
+    .privacy-chip{flex:none;padding:9px 12px;border:1px solid #39ff8833;border-radius:30px;color:#b8c7d8;font-size:10px}
+    .privacy-chip span{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#39ff88;box-shadow:0 0 10px #39ff88}
+    .budget-form{padding:30px 0 35px;border-bottom:1px solid rgba(143,160,196,.16)}
+    .budget-section-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:20px}
+    .budget-section-head>span{display:grid;place-items:center;width:31px;height:31px;flex:none;border:1px solid #42d9ff44;border-radius:7px;color:#42d9ff;font:700 11px Manrope}
+    .budget-section-head h3{font:700 17px Manrope;color:#edf4ff;margin:2px 0 6px}
+    .budget-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .budget-field{display:flex;flex-direction:column;gap:7px;padding:16px;border:1px solid rgba(143,160,196,.17);border-radius:9px;background:linear-gradient(145deg,#101724,#090d15)}
+    .budget-field>span{color:#e9f1ff;font-size:12px;font-weight:700}
+    .budget-field small{min-height:29px;color:#8695aa;font-size:10px;line-height:1.6}
+    .money-input{display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid #25344b;border-radius:6px;background:#070a11}
+    .money-input b{color:#6e829f;font-size:11px}
+    .money-input input{width:100%;min-width:0;height:42px;border:0;outline:0;background:transparent;color:#f1f6ff;font:600 13px Manrope}
+    .money-input:focus-within,.budget-field select:focus{border-color:#42d9ff;box-shadow:0 0 0 3px #42d9ff18}
+    .budget-field select{height:44px;padding:0 12px;border:1px solid #25344b;border-radius:6px;background:#070a11;color:#f1f6ff;font:600 12px Manrope}
+    .budget-section-next{margin-top:30px}
+    .budget-grid-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .budget-actions{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin-top:23px}
+    .budget-submit{display:flex;align-items:center;gap:18px;padding:13px 18px;border:0;border-radius:6px;background:linear-gradient(105deg,#1769ff,#7545ff);color:white;font:700 11px Manrope;cursor:pointer}
+    .budget-reset{padding:12px 14px;border:1px solid #2a3850;border-radius:6px;background:transparent;color:#a9b8cc;font-size:11px;cursor:pointer}
+    .budget-error{width:100%;margin:0;color:#ff9b9b;font-size:11px}
+    .budget-results{padding:30px 0;border-bottom:1px solid rgba(143,160,196,.16)}
+    .result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .result-card{padding:20px;border:1px solid rgba(143,160,196,.18);border-radius:8px;background:#0c121d}
+    .result-card>span{display:block;color:#8596ae;font-size:9px;font-weight:800;letter-spacing:1.2px}
+    .result-card strong{display:block;margin:12px 0 7px;color:#eff5ff;font:800 clamp(18px,2.6vw,25px) Manrope;overflow-wrap:anywhere}
+    .result-card p{margin:0;color:#8999af;font-size:10px;line-height:1.7}
+    .result-primary{border-color:#42d9ff44;background:radial-gradient(ellipse at 80% 0%,#1769ff22,transparent 55%),#0c1421}
+    .result-primary strong{color:#42d9ff}
+    .reserve-result{display:grid;grid-template-columns:1fr minmax(130px,220px);align-items:center;gap:22px;margin-top:14px;padding:20px;border:1px solid #39ff8830;border-radius:8px;background:#0b1513}
+    .reserve-result h3{font:800 19px Manrope;color:#effff6;margin:8px 0}
+    .reserve-result p{color:#9ab4a5;font-size:11px;line-height:1.7;margin:0}
+    .reserve-meter{height:9px;overflow:hidden;border-radius:20px;background:#1d3028}
+    .reserve-meter div{width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#39ff88,#42d9ff);transition:width .25s ease}
+    .formula-note{margin-top:14px;padding:17px 19px;border-left:2px solid #42d9ff;background:#0b111a}
+    .formula-note strong{color:#dbeaff;font-size:11px}
+    .formula-note p{color:#92a2b9;font-size:11px;line-height:1.8;margin:7px 0 0}
+    .budget-guide{padding:32px 0 20px}
+    .budget-guide h2{font:800 22px Manrope;color:#eef4ff;margin:0 0 20px}
+    .guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .guide-grid article{padding:18px;border:1px solid rgba(143,160,196,.15);border-radius:8px;background:#0b1019}
+    .guide-grid article>span{color:#42d9ff;font:700 10px Manrope}
+    .guide-grid h3{font:700 13px Manrope;color:#e6efff;margin:17px 0 8px}
+    .guide-grid p{color:#8d9cb2;font-size:10px;line-height:1.8;margin:0}
+    .budget-disclaimer{padding:14px 16px;border:1px solid rgba(143,160,196,.14);border-radius:7px;color:#8392a8;font-size:10px;line-height:1.8}
+    @media(max-width:680px){.budget-intro{align-items:flex-start;flex-direction:column}.budget-grid,.budget-grid-bottom{grid-template-columns:1fr}.budget-field small{min-height:0}.result-grid{grid-template-columns:1fr}.reserve-result{grid-template-columns:1fr}.guide-grid{grid-template-columns:1fr}.budget-intro h2{font-size:22px}}
+  </style>
+
+  <script>
+    const form = document.querySelector('#budgetForm');
+    const results = document.querySelector('#budgetResults');
+    const error = document.querySelector('#budgetError');
+    const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Math.round(value));
+    const valueOf = id => {
+      const raw = document.querySelector('#' + id).value.trim();
+      return raw === '' ? 0 : Number(raw);
+    };
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const ids = ['income', 'fixed', 'variable', 'debt', 'reserve'];
+      const invalid = ids.find(id => !Number.isFinite(valueOf(id)) || valueOf(id) < 0);
+      if (invalid) {
+        error.textContent = 'Masukkan angka nol atau lebih pada setiap kolom.';
+        error.hidden = false;
+        results.hidden = true;
+        document.querySelector('#' + invalid).focus();
+        return;
+      }
+
+      const income = valueOf('income');
+      if (income <= 0) {
+        error.textContent = 'Masukkan pemasukan bersih bulanan lebih dari nol agar rasio dapat dihitung.';
+        error.hidden = false;
+        results.hidden = true;
+        document.querySelector('#income').focus();
+        return;
+      }
+
+      const fixed = valueOf('fixed');
+      const variable = valueOf('variable');
+      const debt = valueOf('debt');
+      const reserve = valueOf('reserve');
+      const months = Number(document.querySelector('#months').value);
+      const total = fixed + variable + debt;
+      const remaining = income - total;
+      const ratio = total / income * 100;
+      const target = (fixed + variable + debt) * months;
+      const gap = Math.max(0, target - reserve);
+      const coverage = target > 0 ? Math.min(100, reserve / target * 100) : 100;
+
+      document.querySelector('#remaining').textContent = money(Math.abs(remaining));
+      document.querySelector('#remainingNote').textContent = remaining < 0 ? 'Defisit: pengeluaran melebihi pemasukan.' : 'Dana tersisa setelah pengeluaran yang dicatat.';
+      document.querySelector('#remaining').textContent = (remaining < 0 ? '−' : '') + money(Math.abs(remaining));
+      document.querySelector('#totalExpense').textContent = money(total);
+      document.querySelector('#expenseRatio').textContent = ratio.toFixed(1).replace('.', ',') + '%';
+      document.querySelector('#reserveTarget').textContent = 'Target: ' + money(target);
+      document.querySelector('#reserveGap').textContent = gap > 0
+        ? 'Selisih menuju target ' + months + ' bulan: ' + money(gap)
+        : 'Saldo yang dimasukkan sudah mencapai atau melampaui target simulasi.';
+      document.querySelector('#reserveMeterFill').style.width = coverage.toFixed(1) + '%';
+      error.hidden = true;
+      results.hidden = false;
+      results.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    });
+
+    form.addEventListener('reset', () => {
+      results.hidden = true;
+      error.hidden = true;
+      error.textContent = '';
+    });
+  </script>
+</SecondaryLayout>
