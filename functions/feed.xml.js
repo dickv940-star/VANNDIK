@@ -10,7 +10,7 @@ export async function onRequest({env}) {
     }
   } catch(error){console.error('VANNDIK RSS feed',error);}
   const items=rows.map(row=>{
-    const url=BASE+'/konten/?slug='+encodeURIComponent(row.slug);
+    const url=BASE+'/konten/'+encodeURIComponent(String(row.slug||'').trim())+'/';
     const date=new Date(row.published_at||row.updated_at||Date.now()).toUTCString();
     const description=plain(row.excerpt||row.body).slice(0,500);
     return '<item><title>'+esc(row.title)+'</title><link>'+esc(url)+'</link><guid isPermaLink="true">'+esc(url)+'</guid><pubDate>'+esc(date)+'</pubDate><description>'+esc(description)+'</description><category>'+esc(row.type==='news'?'Berita':'Artikel')+'</category></item>';
