@@ -252,6 +252,51 @@ async function renderListing(response, env, type) {
   }
 }
 
+const ADSENSE_CMP_REQUIRED_COUNTRIES = new Set([
+  'AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT',
+  'LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH'
+]);
+
+async function applyAdEligibilityGate(response, env, pathname, country) {
+  const adEligiblePath =
+    pathname === '/' || pathname === '/artikel' || pathname === '/berita' ||
+    pathname === '/konten' || pathname.startsWith('/konten/');
+  if (!adEligiblePath) return response;
+  if (!(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) return response;
+
+  let reason = '';
+  if (!country) {
+    reason = 'geo-unavailable';
+  } else if (ADSENSE_CMP_REQUIRED_COUNTRIES.has(country)) {
+    reason = 'google-certified-cmp-required';
+  } else {
+    try {
+      const pending = await env.CMS_DB.prepare(
+        "SELECT COUNT(*) AS total FROM cms_content WHERE status='published' AND type IN ('article','news') AND (image_rights_confirmed<>1 OR policy_review_confirmed<>1 OR trim(image_credit)='')"
+      ).first();
+      if (Number(pending?.total || 0) > 0) reason = 'publisher-review-pending';
+    } catch (error) {
+      console.error('VANNDIK AdSense eligibility check failed:', String(error?.message || error).slice(0, 180));
+      reason = 'policy-check-unavailable';
+    }
+  }
+
+  const html = await response.text();
+  const state = reason ? 'blocked' : 'eligible';
+  const marker = '<meta name="vanndik-ads-eligibility" content="' + state + '" data-reason="' + reason + '">';
+  const output = /<\/head>/i.test(html)
+    ? html.replace(/<\/head>/i, marker + '</head>')
+    : html;
+  const headers = new Headers(response.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
+  headers.delete('etag');
+  headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('cache-control', 'private, no-store, max-age=0');
+  headers.set('x-vanndik-ads-eligibility', state);
+  return new Response(output, { status: response.status, statusText: response.statusText, headers });
+}
+
 function applySecurityHeaders(response, pathname, hostname) {
   const headers = new Headers(response.headers);
   headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
@@ -282,5 +327,7 @@ export async function onRequest(context) {
   if (pathname === '/') response = await renderHomepage(response, context.env);
   else if (pathname === '/artikel') response = await renderListing(response, context.env, 'article');
   else if (pathname === '/berita') response = await renderListing(response, context.env, 'news');
+  const country = String(context.request.cf?.country || context.request.headers.get('cf-ipcountry') || '').toUpperCase();
+  response = await applyAdEligibilityGate(response, context.env, pathname, country);
   return applySecurityHeaders(response, pathname, requestUrl.hostname);
 }
