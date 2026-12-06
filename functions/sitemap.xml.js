@@ -22,7 +22,7 @@ const contentPath = row => {
   return '/konten/' + encoded + '/';
 };
 const canonicalFor = (value, fallback, type) => {
-  if (['app', 'game'].includes(type)) return fallback ? new URL(fallback, BASE).href : '';
+  if (['news', 'article', 'app', 'game'].includes(type)) return fallback ? new URL(fallback, BASE).href : '';
   if (value) {
     try {
       const url = new URL(value);
