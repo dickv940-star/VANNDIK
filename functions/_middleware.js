@@ -274,7 +274,8 @@ function applySecurityHeaders(response, pathname, hostname) {
 
 export async function onRequest(context) {
   let response = await context.next();
-  const pathname = new URL(context.request.url).pathname.replace(/\/+$/, '') || '/';
+  const requestUrl = new URL(context.request.url);
+  const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
   if (pathname === '/') response = await renderHomepage(response, context.env);
   else if (pathname === '/artikel') response = await renderListing(response, context.env, 'article');
   else if (pathname === '/berita') response = await renderListing(response, context.env, 'news');
