@@ -1,5 +1,5 @@
 const BASE = 'https://vanndik.pages.dev';
-const staticPaths = ['/', '/tentang/', '/berita/', '/artikel/', '/produk/', '/aplikasi/', '/game/'];
+const staticPaths = ['/', '/tentang/', '/berita/', '/artikel/', '/kebijakan-privasi/', '/kebijakan-redaksi/'];
 const xml = value => String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const safeDate = value => {
   if (!value) return '';
