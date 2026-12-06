@@ -204,7 +204,7 @@ export async function onRequest({ request, env, next }) {
   try {
     await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY,seo_title TEXT NOT NULL DEFAULT '',seo_description TEXT NOT NULL DEFAULT '',seo_keywords TEXT NOT NULL DEFAULT '',canonical_url TEXT NOT NULL DEFAULT '',og_image TEXT NOT NULL DEFAULT '',seo_score INTEGER NOT NULL DEFAULT 0,seo_checks TEXT NOT NULL DEFAULT '{}',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     const item = await env.CMS_DB.prepare(
-      "SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.body,c.image_url,c.category,c.tags,c.status,c.affiliate_url,c.target_url,c.price,c.published_at,c.created_at,c.updated_at,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE ((?<>'' AND LOWER(c.id)=LOWER(?)) OR (?<>'' AND LOWER(c.slug)=LOWER(?))) AND (c.status='published' OR (c.status='scheduled' AND c.published_at IS NOT NULL AND datetime(c.published_at)<=CURRENT_TIMESTAMP)) ORDER BY CASE WHEN c.id=? THEN 0 ELSE 1 END LIMIT 1"
+      "SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.body,c.image_url,c.category,c.tags,c.status,c.affiliate_url,c.target_url,c.price,c.published_at,c.created_at,c.updated_at,c.image_credit,c.image_license_url,s.seo_title,s.seo_description,s.seo_keywords,s.canonical_url,s.og_image FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE ((?<>'' AND LOWER(c.id)=LOWER(?)) OR (?<>'' AND LOWER(c.slug)=LOWER(?))) AND (c.status='published' OR (c.status='scheduled' AND c.published_at IS NOT NULL AND datetime(c.published_at)<=CURRENT_TIMESTAMP)) ORDER BY CASE WHEN c.id=? THEN 0 ELSE 1 END LIMIT 1"
     ).bind(requestedId, requestedId, slug, slug, requestedId).first();
 
     if (!item) {
@@ -281,7 +281,14 @@ export async function onRequest({ request, env, next }) {
     html = replaceElement(html, 'detailReadingTime', 'span', 'Waktu baca ' + Math.max(1, Math.ceil(words / 200)) + ' menit');
     html = replaceElement(html, 'detailBody', 'div', bodyHtml);
     if (image) {
-      const figure = '<figure class="detail-figure" id="detailFigure"><img id="detailImage" src="' + escapeHtml(image) + '" alt="' + escapeHtml(item.title || 'Gambar konten VANNDIK') + '" loading="eager" decoding="async"><figcaption id="detailCaption">' + escapeHtml(item.image_caption || item.caption || item.photo_credit || '') + '</figcaption></figure>';
+      const existingCaption = String(item.image_caption || item.caption || '').trim();
+      const imageCredit = String(item.image_credit || item.photo_credit || '').trim();
+      const imageLicense = safeUrl(item.image_license_url, false);
+      const captionParts = [existingCaption, imageCredit ? 'Kredit gambar: ' + imageCredit : ''];
+      const creditHtml = captionParts.filter(Boolean).map(value => escapeHtml(value)).join(' · ');
+      const licenseHtml = imageLicense ? (creditHtml ? ' · ' : '') + '<a href="' + escapeHtml(imageLicense) + '" target="_blank" rel="noopener noreferrer">Lisensi / sumber</a>' : '';
+      const captionHtml = creditHtml || licenseHtml ? '<figcaption id="detailCaption">' + creditHtml + licenseHtml + '</figcaption>' : '';
+      const figure = '<figure class="detail-figure" id="detailFigure"><img id="detailImage" src="' + escapeHtml(image) + '" alt="' + escapeHtml(item.title || 'Gambar konten VANNDIK') + '" loading="eager" decoding="async">' + captionHtml + '</figure>';
       html = html.replace(/<figure\b(?=[^>]*\bid=["']detailFigure["'])[^>]*>[\s\S]*?<\/figure>/i, figure);
     }
     const headers = new Headers(shell.headers);
