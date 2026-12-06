@@ -132,8 +132,8 @@ function makeSeo(data) {
   const score = Math.round(Object.values(checks).filter(Boolean).length / Object.keys(checks).length * 100);
   const slug = String(data.slug || '').trim();
   const canonicalPath = slug ? ({
-    news: '/konten/?slug=' + encodeURIComponent(slug),
-    article: '/konten/?slug=' + encodeURIComponent(slug),
+    news: '/konten/' + encodeURIComponent(slug) + '/',
+    article: '/konten/' + encodeURIComponent(slug) + '/',
     product: '/produk/' + encodeURIComponent(slug) + '/',
     game: '/game/' + encodeURIComponent(slug) + '/',
     app: '/aplikasi/' + encodeURIComponent(slug) + '/'
