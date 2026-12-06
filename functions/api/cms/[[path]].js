@@ -787,19 +787,21 @@ async function analyzeAffiliateProduct(env,admin,rawUrl){
   return {id,type:'product',title:meta.title,slug,excerpt,image_url:meta.image,category:finalCategory,subcategory:categoryInfo.subcategory,price:meta.price,affiliate_url:original.href,target_url:page.finalUrl.href,status:'draft',tags:JSON.stringify(tags),seo_score:seo.seo_score,needsReview:!complete,metadata:{descriptionFound:hasDescription,imageFound:hasImage,titleFound:hasTitle,priceFound:!!meta.price,productSchemaFound:meta.hasProductSchema,source,sourceCategory:meta.sourceCategory||meta.category||'',categoryAuto:categoryInfo.auto,sourceHost:page.finalUrl.hostname,pageStatus:page.status||200,pageBlocked:!!page.blocked,pageHtmlBytes:String(page.html||'').length,shopeeDiagnostics,extractionDiagnostics,readerDiagnostics}};
 }
 function editorialPublishError(item, plainBody) {
-  if (!['news', 'article'].includes(item.type)) return '';
   const excerpt = seoClean(item.excerpt);
   const category = seoClean(item.category);
-  const internalLabel = /^\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Subkategori|Salin)\s*:?\s*$/im;
-  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi)/i;
-  if (plainBody.length < 800) return 'Isi berita/artikel belum cukup lengkap. Lengkapi konteks dan informasi penting sebelum publikasi (minimal 800 karakter sebagai standar internal redaksi).';
-  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
-  if (!category || /^[#*]/.test(category) || /\bdan tag\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
+  const internalLabel = /^\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Target pembaca|Subkategori|Salin(?:\s+(?:slug|meta description))?)\s*:?\s*$/im;
+  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi|\bKeyword pendukung\b|\bSalin(?:\s+(?:slug|meta description))?\b|\bTarget pembaca\s*:)/i;
   if (internalLabel.test(String(item.body || '')) || internalPrompt.test(String(item.body || ''))) return 'Isi masih memuat catatan SEO atau instruksi internal. Bersihkan seluruh metadata dan prompt sebelum publikasi.';
-  if (item.type === 'news' && !/https?:\/\/(?!vanndik\.pages\.dev)/i.test(String(item.body || ''))) return 'Berita wajib menyertakan minimal satu tautan sumber eksternal yang dapat diperiksa pembaca.';
+  if (!category || /^[#*]/.test(category) || /\bdan tag\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
+  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
+  if (['news', 'article'].includes(item.type)) {
+    if (plainBody.length < 800) return 'Isi berita/artikel belum cukup lengkap. Lengkapi konteks dan informasi penting sebelum publikasi (minimal 800 karakter sebagai standar internal redaksi).';
+    if (item.type === 'news' && !/https?:\/\/(?!vanndik\.pages\.dev)/i.test(String(item.body || ''))) return 'Berita wajib menyertakan minimal satu tautan sumber eksternal yang dapat diperiksa pembaca.';
+  }
+  if (['app', 'game'].includes(item.type) && plainBody.length < 300) return 'Deskripsi aplikasi atau game harus menjelaskan fungsi, manfaat, cara penggunaan, dan informasi penting bagi pengguna.';
+  if (item.type === 'product' && plainBody.length < 250) return 'Deskripsi produk terlalu singkat. Tambahkan spesifikasi, manfaat, dan informasi yang membantu pembeli mengambil keputusan.';
   return '';
 }
-
 const safeUrl = v => !v || /^https?:\/\//i.test(v) || v.startsWith('/');
 function verifiedAffiliateProduct(item){
   let tags=[];try{tags=Array.isArray(item.tags)?item.tags:JSON.parse(item.tags||'[]');}catch{}
@@ -2603,8 +2605,10 @@ export async function onRequest({ request, env }) {
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
       const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
-      const minimumBodyLength=['news','article'].includes(item.type)?800:30;
+      const minimumBodyLength=['news','article'].includes(item.type)?800:['app','game'].includes(item.type)?300:item.type==='product'?250:30;
       if(!item.title||plainBody.length<minimumBodyLength)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal '+minimumBodyLength+' karakter.'},409);
+      const duplicateTitle=await env.CMS_DB.prepare("SELECT id FROM cms_content WHERE lower(title)=lower(?) AND id<>? AND status='published' LIMIT 1").bind(item.title,id).first();
+      if(duplicateTitle)return json({error:'Judul ini sudah digunakan oleh konten terbit. Buat sudut pandang dan judul yang benar-benar berbeda.'},409);
       const editorialError=editorialPublishError(item,plainBody);
       if(editorialError)return json({error:editorialError},409);
       if(item.type==='product'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum persetujuan.'},409);
