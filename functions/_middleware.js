@@ -16,7 +16,7 @@ const dateText = value => {
 
 const contentUrl = item => {
   const slug = String(item.slug || '').trim();
-  if (slug) return '/konten/?slug=' + encodeURIComponent(slug);
+  if (slug) return '/konten/' + encodeURIComponent(slug) + '/';
   const id = String(item.id || '').trim();
   return id ? '/konten/?id=' + encodeURIComponent(id) : '/konten/';
 };
@@ -252,13 +252,17 @@ async function renderListing(response, env, type) {
   }
 }
 
-function applySecurityHeaders(response, pathname) {
+function applySecurityHeaders(response, pathname, hostname) {
   const headers = new Headers(response.headers);
   headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
   headers.set('x-content-type-options', 'nosniff');
   headers.set('referrer-policy', 'strict-origin-when-cross-origin');
   headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   headers.set('x-permitted-cross-domain-policies', 'none');
+  if (hostname && hostname !== 'vanndik.pages.dev') {
+    headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
+    headers.set('cache-control', 'no-store, max-age=0');
+  }
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     headers.set('cache-control', 'no-store, max-age=0');
     headers.set('x-robots-tag', 'noindex, nofollow, noarchive');
@@ -270,9 +274,10 @@ function applySecurityHeaders(response, pathname) {
 
 export async function onRequest(context) {
   let response = await context.next();
-  const pathname = new URL(context.request.url).pathname.replace(/\/+$/, '') || '/';
+  const requestUrl = new URL(context.request.url);
+  const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
   if (pathname === '/') response = await renderHomepage(response, context.env);
   else if (pathname === '/artikel') response = await renderListing(response, context.env, 'article');
   else if (pathname === '/berita') response = await renderListing(response, context.env, 'news');
-  return applySecurityHeaders(response, pathname);
+  return applySecurityHeaders(response, pathname, requestUrl.hostname);
 }

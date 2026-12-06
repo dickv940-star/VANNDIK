@@ -80,51 +80,60 @@ const clean = data => ({
 });
 const types = ['article','news','product','game','app'];
 const seoClean = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/[#*_>~]/g, ' ').replace(/\s+/g, ' ').trim();
+const seoLabelClean = value => seoClean(value).replace(/^(?:judul|seo title|meta title|meta description|seo description|deskripsi meta|kata kunci|seo keywords)\s*:\s*/i, '').trim();
 
 function editorialDiscovery(data) {
   const stop = new Set('yang dan atau untuk dari pada dengan dalam ini itu ke di oleh akan bisa juga lebih sangat agar saat jika karena sebuah para sebagai terhadap setelah sebelum hingga sampai bahwa adalah menjadi tidak ada ketika the and for with from into this that your you are was were have has had not but all can will should their they them our its who what where when how'.split(' '));
-  const scores = new Map();
-  const add = (phrase, score) => {
-    const key = String(phrase || '').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
-    if (!key || key.length < 3 || key.length > 48 || key.split(' ').some(w => stop.has(w))) return;
-    scores.set(key, (scores.get(key) || 0) + score);
-  };
-  const fields = [[data.title, 7], [data.category, 5], [data.excerpt, 4], [seoClean(data.body).slice(0, 5000), 1]];
-  for (const [raw, weight] of fields) {
-    const text = seoClean(raw);
-    const words = text.toLocaleLowerCase('id-ID').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    for (const word of words) if (word.length > 2 && !stop.has(word)) add(word, weight);
-    for (let i = 0; i < words.length; i++) {
-      if (words[i].length <= 2 || stop.has(words[i])) continue;
-      if (i + 1 < words.length && words[i + 1].length > 2 && !stop.has(words[i + 1])) add(words[i] + ' ' + words[i + 1], weight * 1.8);
-      if (i + 2 < words.length && words[i + 1].length > 2 && words[i + 2].length > 2 && !stop.has(words[i + 1]) && !stop.has(words[i + 2])) add(words[i] + ' ' + words[i + 1] + ' ' + words[i + 2], weight * 1.35);
+  const rank = fields => {
+    const scores = new Map();
+    const add = (phrase, score) => {
+      const key = String(phrase || '').toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+      if (!key || key.length < 3 || key.length > 48 || key.split(' ').some(w => stop.has(w))) return;
+      scores.set(key, (scores.get(key) || 0) + score);
+    };
+    for (const [raw, weight] of fields) {
+      const text = seoClean(raw);
+      const words = text.toLocaleLowerCase('id-ID').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      for (const word of words) if (word.length > 2 && !stop.has(word)) add(word, weight);
+      for (let i = 0; i < words.length; i++) {
+        if (words[i].length <= 2 || stop.has(words[i])) continue;
+        if (i + 1 < words.length && words[i + 1].length > 2 && !stop.has(words[i + 1])) add(words[i] + ' ' + words[i + 1], weight * 1.8);
+        if (i + 2 < words.length && words[i + 1].length > 2 && words[i + 2].length > 2 && !stop.has(words[i + 1]) && !stop.has(words[i + 2])) add(words[i] + ' ' + words[i + 1] + ' ' + words[i + 2], weight * 1.35);
+      }
+      for (const match of String(raw || '').matchAll(/\b[\p{Lu}][\p{L}0-9]+(?:[’'-][\p{L}]+)?(?:\s+[\p{Lu}][\p{L}0-9]+){1,2}/gu)) add(match[0], weight * 2.4);
     }
-    for (const match of String(raw || '').matchAll(/\b[\p{Lu}][\p{L}0-9]+(?:[’'-][\p{L}]+)?(?:\s+[\p{Lu}][\p{L}0-9]+){1,2}/gu)) add(match[0], weight * 2.4);
-  }
-  const ranked = [...scores.entries()].sort((a,b) => b[1] - a[1] || b[0].length - a[0].length).map(([word]) => word);
+    return [...scores.entries()].sort((a,b) => b[1] - a[1] || b[0].length - a[0].length).map(([word]) => word);
+  };
+  const tagFields = [[data.title, 7], [data.category, 5], [data.excerpt, 4]];
+  const tagRanked = rank(tagFields);
+  const keywordRanked = rank([...tagFields, [seoClean(data.body).slice(0, 5000), 1]]);
   let existing = [];
   try { existing = Array.isArray(data.tags) ? data.tags : JSON.parse(data.tags || '[]'); } catch { existing = String(data.tags || '').split(/[,;|]/); }
-  const cleanExisting = existing.map(x => String(x).trim()).filter(Boolean);
-  const tags = [...new Map([...cleanExisting, ...ranked].map(x => [x.toLocaleLowerCase('id-ID'), x])).values()].slice(0, 20);
+  const isFootball = /\b(?:sepak bola|football|futsal|persib|messi|ronaldo|al-nassr|manchester united|acl two)\b/i.test([data.title, data.category].join(' '));
+  const cleanExisting = existing.map(x => String(x).trim()).filter(Boolean)
+    .filter(x => isFootball || !/^(?:sepak bola(?: internasional)?|bola internasional|football)$/i.test(x));
+  const tags = [...new Map([...cleanExisting, ...tagRanked].map(x => [x.toLocaleLowerCase('id-ID'), x])).values()].slice(0, 12);
   const supplied = String(data.seo_keywords || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean);
-  const keywords = [...new Map([...supplied, ...ranked].map(x => [x.toLocaleLowerCase('id-ID'), x])).values()].slice(0, 12);
+  const keywords = [...new Map([...supplied, ...keywordRanked].map(x => [x.toLocaleLowerCase('id-ID'), x])).values()].slice(0, 12);
   return { tags, keywords };
 }
 function makeSeo(data) {
   const title = seoClean(data.title).slice(0, 180);
-  let description = seoClean(data.seo_description || data.excerpt || data.body);
+  let description = seoLabelClean(data.seo_description || data.excerpt || data.body);
   if (description.length < 70) description = seoClean(title + '. ' + (data.body || data.category || 'Informasi pilihan dari VANNDIK.'));
   if (description.length < 70) description = title + ' — Temukan informasi, detail, dan rekomendasi selengkapnya di VANNDIK.';
   if (description.length > 160) description = description.slice(0, 157).replace(/\s+\S*$/, '') + '…';
   const discovery = editorialDiscovery(data);
   const keywords = discovery.keywords;
-  const seoTitle = seoClean(data.seo_title || title).slice(0, 70);
+  let seoTitle = seoLabelClean(data.seo_title || title);
+  if (seoTitle.length > 60) seoTitle = seoTitle.slice(0, 60).replace(/\s+\S*$/, '').trim() || seoTitle.slice(0, 60);
+  if (seoTitle.length < 30) seoTitle = title.slice(0, 60).replace(/\s+\S*$/, '').trim() || title.slice(0, 60);
   const checks = { title: seoTitle.length >= 30 && seoTitle.length <= 60, description: description.length >= 70 && description.length <= 160, keywordInTitle: keywords.some(k => seoTitle.toLowerCase().includes(k)), keywordInDescription: keywords.some(k => description.toLowerCase().includes(k)), body: seoClean(data.body).split(' ').filter(Boolean).length >= 300, image: !!data.image_url, category: !!data.category };
   const score = Math.round(Object.values(checks).filter(Boolean).length / Object.keys(checks).length * 100);
   const slug = String(data.slug || '').trim();
   const canonicalPath = slug ? ({
-    news: '/konten/?slug=' + encodeURIComponent(slug),
-    article: '/konten/?slug=' + encodeURIComponent(slug),
+    news: '/konten/' + encodeURIComponent(slug) + '/',
+    article: '/konten/' + encodeURIComponent(slug) + '/',
     product: '/produk/' + encodeURIComponent(slug) + '/',
     game: '/game/' + encodeURIComponent(slug) + '/',
     app: '/aplikasi/' + encodeURIComponent(slug) + '/'
@@ -776,6 +785,22 @@ async function analyzeAffiliateProduct(env,admin,rawUrl){
   await saveSeo(env,id,seo);
   await audit(env,admin,duplicate?'affiliate.product.reanalyzed':'affiliate.product.analyzed','product',id,{sourceHost:page.finalUrl.hostname,hasProductSchema:meta.hasProductSchema,hasImage:!!meta.image,hasPrice:!!meta.price,metadataComplete:complete,directImageExtractionDiagnostics:extractionDiagnostics});
   return {id,type:'product',title:meta.title,slug,excerpt,image_url:meta.image,category:finalCategory,subcategory:categoryInfo.subcategory,price:meta.price,affiliate_url:original.href,target_url:page.finalUrl.href,status:'draft',tags:JSON.stringify(tags),seo_score:seo.seo_score,needsReview:!complete,metadata:{descriptionFound:hasDescription,imageFound:hasImage,titleFound:hasTitle,priceFound:!!meta.price,productSchemaFound:meta.hasProductSchema,source,sourceCategory:meta.sourceCategory||meta.category||'',categoryAuto:categoryInfo.auto,sourceHost:page.finalUrl.hostname,pageStatus:page.status||200,pageBlocked:!!page.blocked,pageHtmlBytes:String(page.html||'').length,shopeeDiagnostics,extractionDiagnostics,readerDiagnostics}};
+}
+function editorialPublishError(item, plainBody) {
+  const excerpt = seoClean(item.excerpt);
+  const category = seoClean(item.category);
+  const internalLabel = /^\s*(?:English SEO title|English meta description|SEO title|SEO description|Meta Description|Keyword tambahan|Keyword pendukung|Target kata kunci(?: Indonesia| internasional)?|Target pembaca|Subkategori|Salin(?:\s+(?:slug|meta description))?)\s*:?\s*$/im;
+  const internalPrompt = /(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final(?:nya)?|Saran redaksi|\bKeyword pendukung\b|\bSalin(?:\s+(?:slug|meta description))?\b|\bTarget pembaca\s*:)/i;
+  if (internalLabel.test(String(item.body || '')) || internalPrompt.test(String(item.body || ''))) return 'Isi masih memuat catatan SEO atau instruksi internal. Bersihkan seluruh metadata dan prompt sebelum publikasi.';
+  if (!category || /^[#*]/.test(category) || /\bdan tag\b/i.test(category)) return 'Kategori belum valid. Pilih kategori editorial yang jelas dan hapus format atau catatan internal.';
+  if (excerpt.length < 80 || /^(?:kategori|vanndik|tanggal|penulis)\s*[:|–-]/i.test(excerpt)) return 'Ringkasan konten harus berupa penjelasan yang bermanfaat bagi pembaca, minimal 80 karakter; bukan label kategori atau tanggal.';
+  if (['news', 'article'].includes(item.type)) {
+    if (plainBody.length < 800) return 'Isi berita/artikel belum cukup lengkap. Lengkapi konteks dan informasi penting sebelum publikasi (minimal 800 karakter sebagai standar internal redaksi).';
+    if (item.type === 'news' && !/https?:\/\/(?!vanndik\.pages\.dev)/i.test(String(item.body || ''))) return 'Berita wajib menyertakan minimal satu tautan sumber eksternal yang dapat diperiksa pembaca.';
+  }
+  if (['app', 'game'].includes(item.type) && plainBody.length < 300) return 'Deskripsi aplikasi atau game harus menjelaskan fungsi, manfaat, cara penggunaan, dan informasi penting bagi pengguna.';
+  if (item.type === 'product' && plainBody.length < 250) return 'Deskripsi produk terlalu singkat. Tambahkan spesifikasi, manfaat, dan informasi yang membantu pembeli mengambil keputusan.';
+  return '';
 }
 const safeUrl = v => !v || /^https?:\/\//i.test(v) || v.startsWith('/');
 function verifiedAffiliateProduct(item){
@@ -2580,8 +2605,12 @@ export async function onRequest({ request, env }) {
       if(item.status!=='draft')return json({error:'Hanya draft yang dapat disetujui. Status saat ini: '+item.status+'.'},409);
       if(!types.includes(item.type))return json({error:'Jenis konten tidak didukung untuk publikasi.'},409);
       const plainBody=String(item.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
-      const minimumBodyLength=['news','article'].includes(item.type)?100:30;
+      const minimumBodyLength=['news','article'].includes(item.type)?800:['app','game'].includes(item.type)?300:item.type==='product'?250:30;
       if(!item.title||plainBody.length<minimumBodyLength)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal '+minimumBodyLength+' karakter.'},409);
+      const duplicateTitle=await env.CMS_DB.prepare("SELECT id FROM cms_content WHERE lower(title)=lower(?) AND id<>? AND status='published' LIMIT 1").bind(item.title,id).first();
+      if(duplicateTitle)return json({error:'Judul ini sudah digunakan oleh konten terbit. Buat sudut pandang dan judul yang benar-benar berbeda.'},409);
+      const editorialError=editorialPublishError(item,plainBody);
+      if(editorialError)return json({error:editorialError},409);
       if(item.type==='product'&&!verifiedAffiliateProduct(item))return json({error:'Produk affiliate belum terverifikasi lengkap. Lengkapi sumber, deskripsi, dan foto sebelum persetujuan.'},409);
       const publishedAt=new Date().toISOString();
       const result=await env.CMS_DB.prepare("UPDATE cms_content SET status='published',published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='draft'").bind(publishedAt,id).run();

@@ -1,5 +1,5 @@
 const BASE = 'https://vanndik.pages.dev';
-const staticPaths = ['/', '/tentang/', '/berita/', '/artikel/', '/produk/', '/aplikasi/', '/game/'];
+const staticPaths = ['/', '/tentang/', '/berita/', '/artikel/', '/kebijakan-privasi/', '/kebijakan-redaksi/'];
 const xml = value => String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const safeDate = value => {
   if (!value) return '';
@@ -19,7 +19,7 @@ const contentPath = row => {
   const encoded = encodeURIComponent(slug);
   if (row.type === 'product') return '/produk/' + encoded + '/';
   // Articles, news, apps, and games use the shared server-rendered content detail route.
-  return '/konten/?slug=' + encoded;
+  return '/konten/' + encoded + '/';
 };
 const canonicalFor = (value, fallback, type) => {
   if (['app', 'game'].includes(type)) return fallback ? new URL(fallback, BASE).href : '';

@@ -2,7 +2,7 @@
 import SecondaryLayout from '../layouts/SecondaryLayout.astro';
 const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekonomi & Bisnis','Hiburan','Lainnya'];
 ---
-<SecondaryLayout title="Berita Terkini" description="Berita terbaru Indonesia dan dunia dari VANNDIK News." active="/berita/">
+<SecondaryLayout title="Berita Terkini" description="Ikuti berita Indonesia dan dunia tentang politik, ekonomi, teknologi, olahraga, dan hiburan, dengan konteks serta sumber yang dapat diperiksa." active="/berita/">
 <div class="vn-news">
   <header class="vn-masthead">
     <div class="vn-wrap mast-row">
@@ -68,7 +68,7 @@ const topics = ['Semua Berita','Sport','Politik','Luar Negeri','Teknologi','Ekon
    return u.href;
   }catch{return ''}
  };
- const href=item=>{const slug=String(item.slug||'').trim();const id=String(item.id||item.content_id||'').trim();return slug?'/konten/?slug='+encodeURIComponent(slug):id?'/konten/?id='+encodeURIComponent(id):'/konten/';};
+ const href=item=>{const slug=String(item.slug||'').trim();const id=String(item.id||item.content_id||'').trim();return slug?'/konten/'+encodeURIComponent(slug)+'/':id?'/konten/?id='+encodeURIComponent(id):'/konten/';};
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n};
  const date=item=>{const raw=item.published_at||item.updated_at;if(!raw)return 'VANNDIK NEWS';const d=new Date(raw);return Number.isNaN(d.getTime())?'VANNDIK NEWS':d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})};
  const matchTopic=item=>{
