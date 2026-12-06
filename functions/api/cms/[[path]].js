@@ -2684,8 +2684,11 @@ export async function onRequest({ request, env }) {
       const plainBody=seoClean(item.body);
       const minimumBodyLength=['news','article'].includes(item.type)?800:['app','game'].includes(item.type)?300:item.type==='product'?250:30;
       if(!item.title||plainBody.length<minimumBodyLength)return json({error:'Konten belum memenuhi pemeriksaan minimum: judul wajib dan isi minimal '+minimumBodyLength+' karakter.'},409);
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(item.slug||''))||String(item.slug||'').length>120)return json({error:'Slug URL harus menggunakan huruf kecil, angka, dan tanda hubung tanpa spasi atau simbol lain.'},409);
       const duplicateTitle=await env.CMS_DB.prepare("SELECT id FROM cms_content WHERE lower(title)=lower(?) AND id<>? AND status='published' LIMIT 1").bind(item.title,id).first();
       if(duplicateTitle)return json({error:'Judul ini sudah digunakan oleh konten terbit. Buat sudut pandang dan judul yang benar-benar berbeda.'},409);
+      const duplicateBody=await env.CMS_DB.prepare("SELECT id FROM cms_content WHERE lower(trim(body))=lower(trim(?)) AND id<>? AND status='published' LIMIT 1").bind(item.body,id).first();
+      if(duplicateBody)return json({error:'Isi naskah identik dengan konten yang sudah terbit. Tambahkan pelaporan, penjelasan, data, atau sudut pandang editorial yang benar-benar baru.'},409);
       const editorialError=editorialPublishError(item,plainBody);
       if(editorialError)return json({error:editorialError},409);
       if(['news','article'].includes(item.type)){
