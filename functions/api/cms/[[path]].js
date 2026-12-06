@@ -72,6 +72,10 @@ const clean = data => ({
   slug: String(data.slug || data.title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90),
   excerpt: String(data.excerpt || '').slice(0,600), body: String(data.body || '').slice(0,100000),
   image_url: String(data.image_url || '').slice(0,2000), category: String(data.category || '').slice(0,80),
+  image_rights_confirmed: [true,1,'1','true','on'].includes(data.image_rights_confirmed) ? 1 : 0,
+  policy_review_confirmed: [true,1,'1','true','on'].includes(data.policy_review_confirmed) ? 1 : 0,
+  image_credit: String(data.image_credit || '').trim().slice(0,300),
+  image_license_url: String(data.image_license_url || '').trim().slice(0,2000),
   tags: JSON.stringify(Array.isArray(data.tags) ? data.tags.slice(0,20).map(x => String(x).slice(0,40)) : []),
   status: ['draft','published','scheduled','archived'].includes(data.status) ? data.status : 'draft',
   affiliate_url: String(data.affiliate_url || '').slice(0,2000), target_url: String(data.target_url || '').slice(0,2000),
@@ -147,7 +151,15 @@ function makeSeo(data) {
   }
   return { seo_title: seoTitle, seo_description: description, seo_keywords: (discovery.keywords.join(', ')).slice(0, 500), canonical_url: canonicalUrl, og_image: String(data.og_image || data.image_url || '').slice(0, 2000), seo_score: score, seo_checks: JSON.stringify(checks) };
 }
-async function ensureSeoTable(env) { await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY, seo_title TEXT NOT NULL DEFAULT '', seo_description TEXT NOT NULL DEFAULT '', seo_keywords TEXT NOT NULL DEFAULT '', canonical_url TEXT NOT NULL DEFAULT '', og_image TEXT NOT NULL DEFAULT '', seo_score INTEGER NOT NULL DEFAULT 0, seo_checks TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run(); }
+async function ensureSeoTable(env) {
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_content_seo (content_id TEXT PRIMARY KEY, seo_title TEXT NOT NULL DEFAULT '', seo_description TEXT NOT NULL DEFAULT '', seo_keywords TEXT NOT NULL DEFAULT '', canonical_url TEXT NOT NULL DEFAULT '', og_image TEXT NOT NULL DEFAULT '', seo_score INTEGER NOT NULL DEFAULT 0, seo_checks TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  const columns=await env.CMS_DB.prepare('PRAGMA table_info(cms_content)').all();
+  const names=new Set((columns.results||[]).map(column=>column.name));
+  if(!names.has('image_rights_confirmed'))await env.CMS_DB.prepare("ALTER TABLE cms_content ADD COLUMN image_rights_confirmed INTEGER NOT NULL DEFAULT 0").run();
+  if(!names.has('policy_review_confirmed'))await env.CMS_DB.prepare("ALTER TABLE cms_content ADD COLUMN policy_review_confirmed INTEGER NOT NULL DEFAULT 0").run();
+  if(!names.has('image_credit'))await env.CMS_DB.prepare("ALTER TABLE cms_content ADD COLUMN image_credit TEXT NOT NULL DEFAULT ''").run();
+  if(!names.has('image_license_url'))await env.CMS_DB.prepare("ALTER TABLE cms_content ADD COLUMN image_license_url TEXT NOT NULL DEFAULT ''").run();
+}
 async function ensureProductAiTable(env) {
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_product_ai_work (product_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'pending', result_json TEXT NOT NULL DEFAULT '{}', model TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_daily_usage (day TEXT PRIMARY KEY, jobs INTEGER NOT NULL DEFAULT 0)").run();
@@ -2602,6 +2614,36 @@ export async function onRequest({ request, env }) {
       for (const row of rows.results||[]) { stats[row.type]+=Number(row.total); stats[row.status]=(stats[row.status]||0)+Number(row.total); }
       return json({stats,activity:activity.results||[]});
     }
+    if(path==='policy-review'&&method==='GET'){
+      const rows=await env.CMS_DB.prepare("SELECT id,type,title,slug,status,image_url,image_rights_confirmed,policy_review_confirmed,image_credit,image_license_url,published_at,updated_at FROM cms_content WHERE type IN ('article','news') AND status IN ('published','draft','scheduled') ORDER BY CASE WHEN status='published' THEN 0 ELSE 1 END,updated_at DESC LIMIT 500").all();
+      const items=rows.results||[];
+      const published=items.filter(item=>item.status==='published');
+      const unverified=published.filter(item=>Number(item.image_rights_confirmed)!==1||Number(item.policy_review_confirmed)!==1||!String(item.image_credit||'').trim());
+      return json({items,total:items.length,published:published.length,verified:published.length-unverified.length,remaining:unverified.length});
+    }
+    if(path==='policy-review'&&method==='POST'){
+      const data=await body(request);
+      const items=Array.isArray(data.items)?data.items.slice(0,100):[];
+      if(!items.length)return json({error:'Pilih setidaknya satu konten untuk diperbarui.'},400);
+      const updated=[];
+      for(const entry of items){
+        const id=String(entry.id||'').trim();
+        if(!id)continue;
+        const rights=[true,1,'1','true','on'].includes(entry.image_rights_confirmed);
+        const reviewed=[true,1,'1','true','on'].includes(entry.policy_review_confirmed);
+        const credit=String(entry.image_credit||'').trim().slice(0,300);
+        const license=String(entry.image_license_url||'').trim().slice(0,2000);
+        if(rights&&!credit)return json({error:'Konten '+id+': isi kredit gambar sebelum mengonfirmasi hak penggunaan.'},400);
+        if(license&&!/^https:\/\//i.test(license))return json({error:'Konten '+id+': URL lisensi harus menggunakan HTTPS.'},400);
+        if(reviewed&&!rights)return json({error:'Konten '+id+': verifikasi hak gambar harus selesai sebelum review kebijakan ditandai selesai.'},400);
+        const result=await env.CMS_DB.prepare("UPDATE cms_content SET image_rights_confirmed=?,policy_review_confirmed=?,image_credit=?,image_license_url=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND type IN ('article','news')").bind(rights?1:0,reviewed?1:0,credit,license,id).run();
+        if(Number(result.meta?.changes||0)){
+          updated.push(id);
+          await audit(env,admin,'content.policy_review_updated','content',id,{imageRightsConfirmed:rights,policyReviewConfirmed:reviewed,hasImageCredit:!!credit,hasLicenseUrl:!!license});
+        }
+      }
+      return json({ok:true,updated:updated.length,ids:updated});
+    }
     if (path === 'content' && method === 'GET') {
       await ensureDigitalCatalogTable(env);
       const type=url.searchParams.get('type')||'', q='%'+(url.searchParams.get('q')||'')+'%';
@@ -2619,7 +2661,9 @@ export async function onRequest({ request, env }) {
       try{if(['game','app'].includes(item.type)){digitalMeta=cleanDigitalMeta(raw,item);await assertDigitalRepositoryAvailable(env,'__new__',digitalMeta);}}
       catch(error){return json({error:error.message||'Metadata katalog digital tidak valid.'},409);}
       const id=uid(), seo=makeSeo({...item,...raw});
-      try { await env.CMS_DB.prepare('INSERT INTO cms_content(id,type,title,slug,excerpt,body,image_url,category,tags,status,affiliate_url,target_url,price,featured,sort_order,published_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at).run(); }
+      if(['news','article'].includes(item.type)&&item.image_rights_confirmed&&!item.image_credit)return json({error:"Cantumkan nama pemilik/kreator gambar atau tulis 'Karya sendiri — VANNDIK' agar sumber aset dapat ditelusuri."},409);
+      if(item.image_license_url&&!/^https:\/\//i.test(item.image_license_url))return json({error:'URL lisensi/kredit gambar harus menggunakan HTTPS.'},400);
+      try { await env.CMS_DB.prepare('INSERT INTO cms_content(id,type,title,slug,excerpt,body,image_url,category,tags,status,affiliate_url,target_url,price,featured,sort_order,published_at,image_rights_confirmed,policy_review_confirmed,image_credit,image_license_url) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at,item.image_rights_confirmed,item.policy_review_confirmed,item.image_credit,item.image_license_url).run(); }
       catch { return json({error:'Slug sudah digunakan atau data tidak valid.'},409); }
       if(digitalMeta)await saveDigitalMeta(env,id,digitalMeta);
       await saveSeo(env,id,seo);
@@ -2692,6 +2736,10 @@ export async function onRequest({ request, env }) {
       const editorialError=editorialPublishError(item,plainBody);
       if(editorialError)return json({error:editorialError},409);
       if(['news','article'].includes(item.type)){
+        if(Number(item.image_rights_confirmed)!==1)return json({error:'Verifikasi hak penggunaan gambar belum dicentang. Pastikan gambar merupakan karya sendiri, berlisensi, atau telah mendapat izin sebelum publikasi.'},409);
+        if(!String(item.image_credit||'').trim())return json({error:"Isi kredit gambar: nama kreator/pemilik, atau 'Karya sendiri — VANNDIK' bila dibuat sendiri."},409);
+        if(Number(item.policy_review_confirmed)!==1)return json({error:'Tandai bahwa redaksi sudah meninjau kebijakan konten, akurasi, orisinalitas, hak cipta, dan sumber sebelum publikasi.'},409);
+        if(item.image_license_url&&!/^https:\/\//i.test(String(item.image_license_url)))return json({error:'URL lisensi gambar harus menggunakan HTTPS.'},409);
         const seoError=await publicationSeoError(env,item);
         if(seoError)return json({error:seoError},409);
       }
@@ -2739,7 +2787,9 @@ export async function onRequest({ request, env }) {
         const sourceChanged=!currentMeta||currentMeta.source_mode!==digitalMeta.source_mode||currentMeta.repository_url!==digitalMeta.repository_url||currentMeta.deployment_url!==digitalMeta.deployment_url||currentMeta.permission_status!==digitalMeta.permission_status||existingContent.affiliate_url!==item.affiliate_url||existingContent.target_url!==item.target_url;
         if(sourceChanged)return json({error:'Tautan atau sumber produk yang sudah tayang tidak dapat diganti langsung. Jadikan Draft terlebih dahulu, lalu ubah tautan dan publikasikan ulang.'},409);
       }
-      try { const result=await env.CMS_DB.prepare('UPDATE cms_content SET type=?,title=?,slug=?,excerpt=?,body=?,image_url=?,category=?,tags=?,status=?,affiliate_url=?,target_url=?,price=?,featured=?,sort_order=?,published_at=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at,id).run(); if(!result.meta.changes)return json({error:'Konten tidak ditemukan.'},404); }
+      if(['news','article'].includes(item.type)&&item.image_rights_confirmed&&!item.image_credit)return json({error:"Cantumkan nama pemilik/kreator gambar atau tulis 'Karya sendiri — VANNDIK' agar sumber aset dapat ditelusuri."},409);
+      if(item.image_license_url&&!/^https:\/\//i.test(item.image_license_url))return json({error:'URL lisensi/kredit gambar harus menggunakan HTTPS.'},400);
+      try { const result=await env.CMS_DB.prepare('UPDATE cms_content SET type=?,title=?,slug=?,excerpt=?,body=?,image_url=?,category=?,tags=?,status=?,affiliate_url=?,target_url=?,price=?,featured=?,sort_order=?,published_at=?,image_rights_confirmed=?,policy_review_confirmed=?,image_credit=?,image_license_url=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(item.type,item.title,item.slug,item.excerpt,item.body,item.image_url,item.category,item.tags,item.status,item.affiliate_url,item.target_url,item.price,item.featured,item.sort_order,item.published_at,item.image_rights_confirmed,item.policy_review_confirmed,item.image_credit,item.image_license_url,id).run(); if(!result.meta.changes)return json({error:'Konten tidak ditemukan.'},404); }
       catch { return json({error:'Slug sudah digunakan atau data tidak valid.'},409); }
       if(digitalMeta)await saveDigitalMeta(env,id,digitalMeta);
       await saveSeo(env,id,seo);
