@@ -5,6 +5,9 @@ import vanndikLogo from '../../logo-512.png';
 
 const { title, description, active = '' } = Astro.props;
 const canonical = new URL(active || '/', Astro.site || 'https://vanndik.pages.dev').toString();
+const pageKey = active.replaceAll('/', '') || 'home';
+const noindexPages = new Set(['produk', 'aplikasi', 'game']);
+const shouldLoadAds = ['berita', 'artikel', 'konten'].includes(pageKey);
 const siteStructuredData = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -59,6 +62,7 @@ const languages = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#080b12" />
     <meta name="description" content={description} />
+    {noindexPages.has(pageKey) && <meta name="robots" content="noindex,follow" />}
     <link rel="canonical" href={canonical} />
     <link rel="alternate" type="application/rss+xml" title="VANNDIK RSS" href="/feed.xml" />
     <meta property="og:type" content="website" />
@@ -82,8 +86,7 @@ const languages = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <!-- Google AdSense: VANNDIK -->
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7217622114912432" crossorigin="anonymous"></script>
+    {shouldLoadAds && <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7217622114912432" crossorigin="anonymous"></script>}
 </head>
   <body id="top" data-cms-page={active.replaceAll("/", "") || "home"}>
     <div class="site-shell">
@@ -117,7 +120,7 @@ const languages = [
             <button id="vanndikPushButton" class="vanndik-push-button" type="button">♧ Ikuti Notifikasi VANNDIK</button>
           </div>
           <nav class="footer-nav" aria-label="Navigasi footer">
-            <div><span class="footer-nav-title">JELAJAHI</span><a href="/">Beranda</a><a href="/tentang/">Tentang VANNDIK</a><a href="/kebijakan-privasi/">Kebijakan Privasi</a></div>
+            <div><span class="footer-nav-title">JELAJAHI</span><a href="/">Beranda</a><a href="/tentang/">Tentang VANNDIK</a><a href="/kebijakan-privasi/">Kebijakan Privasi</a><a href="/kebijakan-redaksi/">Kebijakan Redaksi</a></div>
             <div><span class="footer-nav-title">KONTEN</span><a href="/berita/">Berita terbaru</a><a href="/artikel/">Artikel & wawasan</a></div>
             <div><span class="footer-nav-title">EKOSISTEM</span><a href="/produk/">Produk</a><a href="/aplikasi/">Aplikasi</a><a href="/game/">Game</a></div>
           </nav>
