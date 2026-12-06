@@ -273,9 +273,12 @@ function applySecurityHeaders(response, pathname, hostname) {
 }
 
 export async function onRequest(context) {
-  let response = await context.next();
   const requestUrl = new URL(context.request.url);
   const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
+  if (pathname === '/kalkulator-anggaran') {
+    return Response.redirect('https://vanndik.pages.dev/artikel/', 301);
+  }
+  let response = await context.next();
   if (pathname === '/') response = await renderHomepage(response, context.env);
   else if (pathname === '/artikel') response = await renderListing(response, context.env, 'article');
   else if (pathname === '/berita') response = await renderListing(response, context.env, 'news');
