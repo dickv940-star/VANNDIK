@@ -69,6 +69,9 @@ export async function onRequest({request,env}){
    if(!Number(updated.meta?.changes||0))return json({ok:true,job:null});
    const job=await db.prepare('SELECT id,cms_job_id,admin_id,payload_json FROM cms_local_node_jobs WHERE id=? AND node_id=?').bind(candidate.id,node.id).first();if(!job)return json({ok:true,job:null});
    let payload={};try{payload=JSON.parse(job.payload_json||'{}');}catch{}
+   const activeAgent=String(payload.agent_id||'team');
+   await db.prepare("UPDATE cms_ai_room_jobs SET status='waiting',stage='Ollama lokal sedang menyiapkan jawaban',progress=35,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(job.cms_job_id).run();
+   await db.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),job.admin_id,job.cms_job_id,activeAgent,'started','Ollama lokal sedang menyiapkan jawaban','waiting','Perangkat lokal mengambil pekerjaan melalui lease yang terautentikasi.').run();
    const history=await db.prepare('SELECT role,agent_id,content FROM cms_ai_room_messages WHERE admin_id=? AND chat_mode=? ORDER BY created_at DESC,rowid DESC LIMIT 14').bind(job.admin_id,payload.mode==='casual'?'casual':'work').all();
    const memory=await db.prepare('SELECT memory_key,memory_value FROM cms_ai_memory ORDER BY memory_key').all();
    return json({ok:true,job:{id:job.id,cms_job_id:job.cms_job_id,lease_token:lease,lease_expires_at:expiry,message:String(payload.message||'').slice(0,3000),agent_id:String(payload.agent_id||'team'),mode:payload.mode==='casual'?'casual':'work',conversation:(history.results||[]).reverse().map(x=>({role:x.role,content:x.content,agent_id:x.agent_id})),central_memory:(memory.results||[]).map(x=>({key:x.memory_key,value:x.memory_value}))}});
