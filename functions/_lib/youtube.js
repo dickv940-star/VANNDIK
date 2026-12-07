@@ -16,9 +16,9 @@ export async function ensureTables(env){
  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_youtube_uploads (id TEXT PRIMARY KEY, admin_id TEXT NOT NULL, upload_url_cipher TEXT NOT NULL, file_size INTEGER NOT NULL, uploaded_bytes INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at TEXT NOT NULL)").run();
 }
 const keyFor=async env=>{
- const secret=String(env.YOUTUBE_TOKEN_ENCRYPTION_KEY||'');
- if(secret.length<32)throw new Error('YOUTUBE_TOKEN_ENCRYPTION_KEY belum diatur (minimal 32 karakter).');
- const raw=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
+ const secret=String(env.YOUTUBE_TOKEN_ENCRYPTION_KEY||env.GOOGLE_DRIVE_TOKEN_KEY||'');
+ if(secret.length<32)throw new Error('YOUTUBE_TOKEN_ENCRYPTION_KEY atau GOOGLE_DRIVE_TOKEN_KEY belum tersedia (minimal 32 karakter).');
+ const raw=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('VANNDIK:YOUTUBE:TOKEN-ENCRYPTION:v1:'+secret));
  return crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
 };
 export async function encryptSecret(env,value){
@@ -33,7 +33,7 @@ export async function decryptSecret(env,value){
 }
 export const youtubeClientId=env=>env.YOUTUBE_CLIENT_ID||env.GOOGLE_DRIVE_CLIENT_ID;
 export const youtubeClientSecret=env=>env.YOUTUBE_CLIENT_SECRET||env.GOOGLE_DRIVE_CLIENT_SECRET;
-export function youtubeConfig(env){return !!(youtubeClientId(env)&&youtubeClientSecret(env)&&env.YOUTUBE_TOKEN_ENCRYPTION_KEY&&String(env.YOUTUBE_TOKEN_ENCRYPTION_KEY).length>=32)}
+export function youtubeConfig(env){return !!(youtubeClientId(env)&&youtubeClientSecret(env)&&(env.YOUTUBE_TOKEN_ENCRYPTION_KEY||env.GOOGLE_DRIVE_TOKEN_KEY)&&String(env.YOUTUBE_TOKEN_ENCRYPTION_KEY||env.GOOGLE_DRIVE_TOKEN_KEY).length>=32)}
 export function redirectUri(request,env){return String(env.YOUTUBE_REDIRECT_URI||new URL('/api/cms/youtube/callback',request.url).href)}
 export async function getAccessToken(env,adminId){
  const row=await env.CMS_DB.prepare('SELECT token_cipher FROM cms_youtube_tokens WHERE admin_id=?').bind(adminId).first();
