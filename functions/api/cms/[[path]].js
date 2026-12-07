@@ -2292,7 +2292,12 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/messages' && method === 'DELETE') {
       await ensureAiRoomTables(env);
-      await env.CMS_DB.prepare('DELETE FROM cms_ai_room_messages WHERE admin_id=?').bind(admin.id).run();
+      await ensureLocalAiNodeTables(env);
+      await env.CMS_DB.batch([
+        env.CMS_DB.prepare("UPDATE cms_local_node_jobs SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND status IN ('queued','leased')").bind(admin.id),
+        env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='paused',stage='Dibatalkan saat riwayat chat dibersihkan',progress=0,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND status='waiting'").bind(admin.id),
+        env.CMS_DB.prepare('DELETE FROM cms_ai_room_messages WHERE admin_id=?').bind(admin.id)
+      ]);
       await audit(env,admin,'ai.room.cleared','ai-room');
       return json({ok:true});
     }
