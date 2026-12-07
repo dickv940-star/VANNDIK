@@ -257,11 +257,6 @@ const ADSENSE_CMP_REQUIRED_COUNTRIES = new Set([
   'LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH'
 ]);
 
-const ADSENSE_CMP_REQUIRED_COUNTRIES = new Set([
-  'AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT',
-  'LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH'
-]);
-
 const AD_SAFE_CONTENT = `(
   COALESCE(image_rights_confirmed, 0) = 1
   AND COALESCE(policy_review_confirmed, 0) = 1
