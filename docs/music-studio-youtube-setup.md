@@ -6,10 +6,10 @@ This module uses the official YouTube Data API v3. OAuth tokens are encrypted wi
 1. Open the Google Cloud project intended for VANNDIK.
 2. Enable **YouTube Data API v3**.
 3. Configure the OAuth consent screen. During testing, add the Google account that owns the YouTube channel as a test user.
-4. Create an OAuth client of type **Web application**.
-5. Add this exact Authorized redirect URI:
+4. Use the existing VANNDIK Google OAuth Web application client if available (the same client used for Google Drive). You do not need to create a second client unless you prefer a separate one.
+5. Add this exact Authorized redirect URI to that OAuth client:
    `https://vanndik.pages.dev/api/cms/youtube/callback`
-6. Copy the OAuth Client ID and Client Secret. Do not commit them to GitHub or paste them into source files.
+6. The studio reuses the existing `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET` Cloudflare secrets automatically. If you use a separate client, set `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` as Cloudflare secrets instead. Never commit credentials to GitHub or paste them into source files.
 
 For an app left in External / Testing mode, Google may expire refresh tokens after seven days for non-basic scopes. Publish/verify the OAuth app as required by Google's current policies before relying on long-lived channel access.
 
@@ -18,12 +18,12 @@ Open **Cloudflare Dashboard → Workers & Pages → vanndik → Settings → Var
 
 | Variable | Type | Value |
 |---|---|---|
-| `YOUTUBE_CLIENT_ID` | Secret | OAuth Client ID from Google Cloud |
-| `YOUTUBE_CLIENT_SECRET` | Secret | OAuth Client Secret from Google Cloud |
 | `YOUTUBE_TOKEN_ENCRYPTION_KEY` | Secret | A newly generated random secret of at least 32 characters; keep it private and back it up securely |
-| `YOUTUBE_REDIRECT_URI` | Plain text | `https://vanndik.pages.dev/api/cms/youtube/callback` |
+| `YOUTUBE_REDIRECT_URI` | Plain text (optional) | `https://vanndik.pages.dev/api/cms/youtube/callback` |
+| `YOUTUBE_CLIENT_ID` | Secret (optional) | Only if using a separate YouTube OAuth client |
+| `YOUTUBE_CLIENT_SECRET` | Secret (optional) | Only if using a separate YouTube OAuth client |
 
-Save and redeploy the production environment. Never reuse the Google client secret as the token-encryption key.
+If reusing the existing Drive OAuth client, the only new secret required is `YOUTUBE_TOKEN_ENCRYPTION_KEY`; the existing Drive client credentials are reused automatically. Save and redeploy the production environment. Never reuse the Google client secret as the token-encryption key.
 
 ## 3. Connect the channel
 1. Sign in to VANNDIK CMS as administrator.
