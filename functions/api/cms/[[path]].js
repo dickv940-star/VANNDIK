@@ -899,7 +899,7 @@ function verifiedAffiliateProduct(item){
 
 
 async function ensureLocalAiNodeTables(env) {
-  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,owner_admin_id TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_enrollment_codes(id TEXT PRIMARY KEY,code_hash TEXT NOT NULL UNIQUE,created_by TEXT NOT NULL,expires_at TEXT NOT NULL,used_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_jobs(id TEXT PRIMARY KEY,cms_job_id TEXT NOT NULL,admin_id TEXT NOT NULL,node_id TEXT,payload_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','leased','succeeded','failed','cancelled')),lease_token_hash TEXT,lease_expires_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,result_text TEXT NOT NULL DEFAULT '',error_code TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT)").run();
   await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_queue ON cms_local_node_jobs(status,created_at)").run();
@@ -2302,7 +2302,7 @@ export async function onRequest({ request, env }) {
       const jobId=uid();
       let executingAgentId=agentId;
       await env.CMS_DB.prepare("INSERT INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress,started_at,heartbeat_at,chat_mode) VALUES(?,?,?,?, 'processing',0,CURRENT_TIMESTAMP,'Memanggil provider AI gratis',20,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)").bind(jobId,admin.id,agentId,message,chatMode).run();
-      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'started','Menunggu VANNDIK Local AI Node','waiting','Permintaan Direktur diterima; menunggu Ollama pada perangkat lokal.').run();
+      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'started','Memanggil provider AI lokal','processing','Permintaan Direktur diterima untuk diproses oleh Ollama lokal.').run();
       const localAffiliateUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
       if(!localAffiliateUrl){
         const localJobId=uid();
