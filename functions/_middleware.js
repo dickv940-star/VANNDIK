@@ -267,7 +267,7 @@ const AD_SAFE_CONTENT = `(
 )`;
 
 async function applyAdEligibilityGate(response, env, requestUrl, country) {
-  const pathname = requestUrl.pathname.replace(/\\/+$/, '') || '/';
+  const pathname = requestUrl.pathname.replace(/\/+$/, '') || '/';
   const adEligiblePath =
     pathname === '/' || pathname === '/artikel' || pathname === '/berita' ||
     pathname === '/konten' || pathname.startsWith('/konten/');
@@ -284,7 +284,7 @@ async function applyAdEligibilityGate(response, env, requestUrl, country) {
   } else {
     try {
       let result;
-      if (pathname === '/konten') {
+      if (pathname === '/konten' || pathname.startsWith('/konten/')) {
         const pathSlug = decodeURIComponent(pathname.split('/').filter(Boolean).pop() || '');
         const slug = requestUrl.searchParams.get('slug') || pathSlug;
         const id = requestUrl.searchParams.get('id') || '';
@@ -322,8 +322,8 @@ async function applyAdEligibilityGate(response, env, requestUrl, country) {
   const html = await response.text();
   const state = reason ? 'blocked' : 'eligible';
   const marker = '<meta name="vanndik-ads-eligibility" content="' + state + '" data-reason="' + reason + '">';
-  const output = /<\\/head>/i.test(html)
-    ? html.replace(/<\\/head>/i, marker + '</head>')
+  const output = /<\/head>/i.test(html)
+    ? html.replace(/<\/head>/i, marker + '</head>')
     : html;
   const headers = new Headers(response.headers);
   headers.delete('content-length');
