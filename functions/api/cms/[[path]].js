@@ -2180,7 +2180,7 @@ export async function onRequest({ request, env }) {
       const requestedMode=new URL(request.url).searchParams.get('mode')==='casual'?'casual':'work';
       const rows=await env.CMS_DB.prepare('SELECT id,role,agent_id,content,provider,model,task_tier,created_at,chat_mode FROM cms_ai_room_messages WHERE admin_id=? AND chat_mode=? ORDER BY created_at DESC,rowid DESC LIMIT 80').bind(admin.id,requestedMode).all();
       const memory=await getCentralAiMemory(env);
-      const localNode=await env.CMS_DB.prepare("SELECT id FROM cms_local_nodes WHERE status='active' AND last_seen_at>=datetime('now','-2 minutes') LIMIT 1").first();
+      const localNode=await env.CMS_DB.prepare("SELECT id FROM cms_local_nodes WHERE status='active' AND last_seen_at>=datetime('now','-5 minutes') LIMIT 1").first();
       const providers={
         local_node:!!localNode,
         gemini:!!env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true',
