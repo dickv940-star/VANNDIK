@@ -48,9 +48,9 @@ def save_config(data: dict[str, Any]) -> None:
 def validate_hub_url(value: str) -> str:
     url = value.strip().rstrip("/")
     parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
-        raise ValueError("Hub URL wajib HTTPS dan tidak boleh memuat kredensial, query, atau fragment.")
-    return url
+    if parsed.scheme != "https" or parsed.hostname != "vanndik.pages.dev" or parsed.port or parsed.path not in ("", "/") or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("Hub URL harus menggunakan https://vanndik.pages.dev tanpa path, port, kredensial, query, atau fragment.")
+    return "https://vanndik.pages.dev"
 
 
 def request_json(url: str, payload: dict | None = None, token: str | None = None, timeout: float = 20) -> dict:
