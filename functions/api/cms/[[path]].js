@@ -2321,10 +2321,10 @@ export async function onRequest({ request, env }) {
       if(!localAffiliateUrl&&!localPublishRequested){
         const localJobId=uid(),userMessageId=uid();
         const payload=JSON.stringify({message,agent_id:agentId,mode:chatMode,message_id:userMessageId});
-        await env.CMS_DB.prepare("INSERT INTO cms_local_node_jobs(id,cms_job_id,admin_id,payload_json,status) VALUES(?,?,?,?,'queued')").bind(localJobId,jobId,admin.id,payload).run();
         const taskTier=chatMode==='casual'?'chat':'work';
         const waitingText='Pesan diterima dan menunggu VANNDIK Local AI Node. Pastikan komputer yang menjalankan Ollama aktif dan perintah vanndik-node serve sedang berjalan. Tidak ada provider AI cloud yang dipanggil untuk percakapan ini.';
         await env.CMS_DB.batch([
+          env.CMS_DB.prepare("INSERT INTO cms_local_node_jobs(id,cms_job_id,admin_id,payload_json,status) VALUES(?,?,?,?,'queued')").bind(localJobId,jobId,admin.id,payload),
           env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,chat_mode) VALUES(?,?,?,?,?,?,?)').bind(userMessageId,admin.id,'user',agentId,message,'',chatMode),
           env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,task_tier,chat_mode) VALUES(?,?,?,?,?,?,?,?)').bind(uid(),admin.id,'system',agentId,waitingText,'ollama_local',taskTier,chatMode),
           env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='waiting',stage='Menunggu VANNDIK Local AI Node',progress=10,started_at=NULL,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId)
