@@ -12,6 +12,7 @@ export async function onRequest({request,env}){
  const title=String(data.title||'').trim().slice(0,100),description=String(data.description||'').trim().slice(0,5000),visibility=['private','unlisted','public'].includes(data.visibility)?data.visibility:'private',categoryId=['10','22','24','26','27','28'].includes(String(data.categoryId))?String(data.categoryId):'10',tags=(()=>{const values=Array.isArray(data.tags)?data.tags.map(x=>String(x||'').trim()).filter(Boolean).slice(0,30):[];let used=0;return values.filter(tag=>{const cost=tag.length+(used?2:0);if(used+cost>500)return false;used+=cost;return true})})();
  const rights=data.rights||{};
  if(data.adSuitabilityConfirmed!==true)return response({error:'Tinjauan kelayakan konten ramah pengiklan harus dikonfirmasi sebelum upload.'},400);
+ if(data.preflightGateConfirmed!==true)return response({error:'Pemeriksaan pra-upload VANNDIK wajib diselesaikan sebelum upload.'},400);
  if(data.rightsConfirmed!==true||data.rightsScopeConfirmed!==true||!['original','licensed'].includes(rights.music)||!['owned','licensed'].includes(rights.lyrics)||!['owned','licensed'].includes(rights.visual))return response({error:'Konfirmasi hak musik, lirik, dan visual wajib lengkap sebelum upload.'},400);
  if((rights.music==='licensed'||rights.lyrics==='licensed'||rights.visual==='licensed')&&!String(rights.proof||'').trim())return response({error:'Sertakan URL/catatan bukti lisensi untuk materi berlisensi.'},400);
  if(!title)return response({error:'Judul video wajib diisi.'},400);
