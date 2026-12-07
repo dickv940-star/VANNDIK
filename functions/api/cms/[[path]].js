@@ -898,6 +898,14 @@ function verifiedAffiliateProduct(item){
 }
 
 
+async function ensureLocalAiNodeTables(env) {
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_enrollment_codes(id TEXT PRIMARY KEY,code_hash TEXT NOT NULL UNIQUE,created_by TEXT NOT NULL,expires_at TEXT NOT NULL,used_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_jobs(id TEXT PRIMARY KEY,cms_job_id TEXT NOT NULL,admin_id TEXT NOT NULL,node_id TEXT,payload_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','leased','succeeded','failed','cancelled')),lease_token_hash TEXT,lease_expires_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,result_text TEXT NOT NULL DEFAULT '',error_code TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT)").run();
+  await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_queue ON cms_local_node_jobs(status,created_at)").run();
+  await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_node ON cms_local_node_jobs(node_id,status)").run();
+  await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_codes_expiry ON cms_local_node_enrollment_codes(expires_at,used_at)").run();
+}
 async function ensureAiRoomTables(env) {
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_room_messages (id TEXT PRIMARY KEY, admin_id TEXT NOT NULL, role TEXT NOT NULL, agent_id TEXT NOT NULL DEFAULT 'team', content TEXT NOT NULL, provider TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_ai_room_admin_created ON cms_ai_room_messages(admin_id,created_at)").run();
