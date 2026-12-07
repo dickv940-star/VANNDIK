@@ -1,40 +1,40 @@
-# VANNDIK Local AI Node (starter)
+# VANNDIK Local AI Node
 
-This is the device-side companion for the VANNDIK AI Hub. It is intentionally fail-closed and does not execute arbitrary shell commands. The Cloudflare enrollment/claim API must be deployed before setting `VANNDIK_HUB_URL` and `VANNDIK_DEVICE_TOKEN`.
+Companion service that connects the VANNDIK Admin AI Room to Ollama on the owner's computer. The node initiates outbound HTTPS requests to the Hub; it never exposes Ollama or a local port to the public internet.
 
 ## Requirements
 
 - Python 3.11+
-- Owner-controlled Windows, macOS or Linux computer
-- Optional local tools: Ollama or Jan, LangGraph, Browser Use, FFmpeg, Upscayl, UVR, Meetily
-- No hosted browser, paid LLM API, or paid fallback is included
+- Ollama running on `127.0.0.1:11434`
+- Model `gemma3:1b` installed (or set `VANNDIK_OLLAMA_MODEL`)
+- VANNDIK Admin owner access to create a one-time enrollment code
 
-## Setup
+## Install and enroll (Windows PowerShell)
 
-1. Create a dedicated folder for the node and a Python virtual environment.
-2. Install this package in editable mode.
-3. Copy `.env.example` to `.env`.
-4. Set the Hub URL and device token only after the administrator enrolls this device in VANNDIK Admin.
-5. Run `vanndik-node doctor` to inspect installed tools.
-6. Run `vanndik-node serve` only after the matching Worker API is deployed.
+From `tools/local-ai-node` with the virtual environment active:
 
-Do not commit `.env`, device tokens, OAuth tokens, browser profiles, or media files.
+```powershell
+pip install -e .
+vanndik-node doctor
+```
 
-## Safety boundary
+In VANNDIK Admin → AI Publishing Assistant, create a Local AI Node enrollment code. It expires after 10 minutes and can be used once.
 
-- The node only reports capabilities in this starter release; job execution is disabled until the signed job protocol and server routes are deployed.
-- Never expose Ollama/Jan/Browser Use ports to the public internet.
-- Use a separate browser profile without personal logged-in sessions.
-- Do not run commands received from the cloud as shell input.
-- Keep original media unchanged; write outputs into a separate workspace.
-- A detected executable does not mean its license, model license, or output rights are cleared.
+Then run:
 
-## Current capability detection
+```powershell
+vanndik-node enroll --hub-url https://vanndik.pages.dev --code PASTE_ONE_TIME_CODE_HERE
+vanndik-node serve
+```
 
-- Ollama: checks the local version endpoint on loopback.
-- Jan: detects a common local API port only; configure/verify the exact API endpoint in Jan before enabling inference.
-- FFmpeg: checks the executable version.
-- Upscayl, UVR and Meetily: checks whether their executables are present.
-- LangGraph and Browser Use: checks Python package availability.
+The device token is stored under `%APPDATA%\VANNDIK\local-node.json`. It is not printed. Keep the Windows account protected and do not commit or share that file.
 
-No external AI provider is configured. The node has no paid fallback code.
+## Operation
+
+- The node polls the authenticated Cloudflare Pages API over HTTPS.
+- Ollama remains bound to loopback; no Cloudflare Tunnel or public inbound port is required.
+- The node reads relevant entries from the existing `vanndik_memory.db` `project_memory` table in read-only mode.
+- D1 central memory is included with each chat job.
+- Responses are written back to the existing Admin AI Room history.
+- No hosted model, paid API, API credit, arbitrary shell command, browser automation, CMS mutation, or automatic publishing is executed by this node.
+- When the computer is off, the node cannot answer. Start `vanndik-node serve` when you want local AI available.

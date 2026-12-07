@@ -1,0 +1,35 @@
+name: VANNDIK Local AI Node checks
+
+on:
+  push:
+    branches:
+      - feature/local-ai-node-chat
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compile Python modules
+        run: python -m compileall -q tools/local-ai-node/src
+      - name: Test read-only SQLite memory
+        run: PYTHONPATH=tools/local-ai-node/src python -m unittest discover -s tools/local-ai-node/tests -v
+      - name: Check Cloudflare Pages Functions syntax
+        run: |
+          node --check 'functions/api/cms/[[path]].js'
+          node --check 'functions/api/cms/local-node/[[path]].js'
+      - name: Check whitespace errors
+        run: git diff --check
+      - name: Install website dependencies
+        run: npm install
+      - name: Build Astro website
+        run: npm run build

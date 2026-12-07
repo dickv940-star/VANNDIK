@@ -898,6 +898,22 @@ function verifiedAffiliateProduct(item){
 }
 
 
+let localNodeSchemaPromise=null;
+async function ensureLocalAiNodeTables(env) {
+  if(!localNodeSchemaPromise){
+    localNodeSchemaPromise=(async()=>{
+
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,owner_admin_id TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_enrollment_codes(id TEXT PRIMARY KEY,code_hash TEXT NOT NULL UNIQUE,created_by TEXT NOT NULL,expires_at TEXT NOT NULL,used_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_jobs(id TEXT PRIMARY KEY,cms_job_id TEXT NOT NULL,admin_id TEXT NOT NULL,node_id TEXT,payload_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','leased','succeeded','failed','cancelled')),lease_token_hash TEXT,lease_expires_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,result_text TEXT NOT NULL DEFAULT '',error_code TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT)").run();
+  await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_queue ON cms_local_node_jobs(status,created_at)").run();
+  await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_node ON cms_local_node_jobs(node_id,status)").run();
+  await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_codes_expiry ON cms_local_node_enrollment_codes(expires_at,used_at)").run();
+    })();
+  }
+  try{await localNodeSchemaPromise;}catch(error){localNodeSchemaPromise=null;throw error;}
+}
+
 async function ensureAiRoomTables(env) {
   await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_room_messages (id TEXT PRIMARY KEY, admin_id TEXT NOT NULL, role TEXT NOT NULL, agent_id TEXT NOT NULL DEFAULT 'team', content TEXT NOT NULL, provider TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
   await env.CMS_DB.prepare("CREATE INDEX IF NOT EXISTS idx_ai_room_admin_created ON cms_ai_room_messages(admin_id,created_at)").run();
@@ -2168,10 +2184,13 @@ export async function onRequest({ request, env }) {
 
     if (path === 'ai-room/messages' && method === 'GET') {
       await ensureAiRoomTables(env);
+      await ensureLocalAiNodeTables(env);
       const requestedMode=new URL(request.url).searchParams.get('mode')==='casual'?'casual':'work';
       const rows=await env.CMS_DB.prepare('SELECT id,role,agent_id,content,provider,model,task_tier,created_at,chat_mode FROM cms_ai_room_messages WHERE admin_id=? AND chat_mode=? ORDER BY created_at DESC,rowid DESC LIMIT 80').bind(admin.id,requestedMode).all();
       const memory=await getCentralAiMemory(env);
+      const localNode=await env.CMS_DB.prepare("SELECT id FROM cms_local_nodes WHERE status='active' AND last_seen_at>=datetime('now','-5 minutes') LIMIT 1").first();
       const providers={
+        local_node:!!localNode,
         gemini:!!env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true',
         cloudflare_ai:!!env.AI&&typeof env.AI.run==='function'&&['chat','work'].some(tier=>modelForProvider(env,'cloudflare_ai',{tier},'team')==='@cf/google/gemma-4-26b-a4b-it'),
         gemma_hosted:!!env.GEMMA_API_URL&&!!env.GEMMA_API_KEY&&String(env.GEMMA_FREE_ONLY||'').toLowerCase()==='true',
@@ -2179,7 +2198,7 @@ export async function onRequest({ request, env }) {
         openrouter_free:!!env.OPENROUTER_API_KEY&&String(env.OPENROUTER_FREE_ONLY||'').toLowerCase()==='true'&&!!(modelForProvider(env,'openrouter_free',{tier:'work'},'team')||modelForProvider(env,'openrouter_free',{tier:'chat'},'team'))
       };
       const routing={strategy:'task-and-agent-aware-free-only',chat_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],work_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],models:Object.fromEntries(['gemini','cloudflare_ai','gemma_hosted','groq','openrouter_free'].map(id=>[id,{chat:modelForProvider(env,id,{tier:'chat'}),work:modelForProvider(env,id,{tier:'work'})}])),agent_models:Object.fromEntries(Object.keys(AI_ROOM_AGENTS).map(agentId=>{const choose=tier=>{const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];const provider=order.find(id=>providers[id]&&modelForProvider(env,id,{tier},agentId));return provider?{provider,model:modelForProvider(env,provider,{tier},agentId)}:{provider:'none',model:'Tidak tersedia'};};return [agentId,{chat:choose('chat'),work:choose('work')}];}))};
-      return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:routing.chat_priority,routing});
+      return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:['local_node'],routing:{...routing,local_node:{online:!!localNode,mode:'local-only-chat'}}});
     }
     if (path === 'ai-room/daily-targets' && method === 'GET') {
       await ensureAiRoomTables(env);
@@ -2273,12 +2292,18 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/messages' && method === 'DELETE') {
       await ensureAiRoomTables(env);
-      await env.CMS_DB.prepare('DELETE FROM cms_ai_room_messages WHERE admin_id=?').bind(admin.id).run();
+      await ensureLocalAiNodeTables(env);
+      await env.CMS_DB.batch([
+        env.CMS_DB.prepare("UPDATE cms_local_node_jobs SET status='cancelled',updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND status IN ('queued','leased')").bind(admin.id),
+        env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='paused',stage='Dibatalkan saat riwayat chat dibersihkan',progress=0,finished_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE admin_id=? AND status='waiting'").bind(admin.id),
+        env.CMS_DB.prepare('DELETE FROM cms_ai_room_messages WHERE admin_id=?').bind(admin.id)
+      ]);
       await audit(env,admin,'ai.room.cleared','ai-room');
       return json({ok:true});
     }
     if (path === 'ai-room/messages' && method === 'POST') {
       await ensureAiRoomTables(env);
+      await ensureLocalAiNodeTables(env);
       const data=await body(request), message=String(data.message||'').trim(), requestedAgentId=String(data.agentId||'team');
       const chatMode=String(data.mode||'work')==='casual'?'casual':'work';
       const agentId=chatMode==='casual'?'team':requestedAgentId;
@@ -2289,8 +2314,25 @@ export async function onRequest({ request, env }) {
       let answer='',used='',model='',attempts=[],speakerId='team',resultTaskTier='chat',deterministicSuccess=true,waitingForDelegation=false;
       const jobId=uid();
       let executingAgentId=agentId;
-      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress,started_at,heartbeat_at,chat_mode) VALUES(?,?,?,?, 'processing',0,CURRENT_TIMESTAMP,'Memanggil provider AI gratis',20,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)").bind(jobId,admin.id,agentId,message,chatMode).run();
-      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'started','Memanggil provider AI gratis','processing','Permintaan Direktur diterima; satu pemanggilan model dimulai.').run();
+      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress,started_at,heartbeat_at,chat_mode) VALUES(?,?,?,?, 'waiting',0,CURRENT_TIMESTAMP,'Menunggu VANNDIK Local AI Node',10,NULL,CURRENT_TIMESTAMP,?)").bind(jobId,admin.id,agentId,message,chatMode).run();
+      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'queued','Menunggu VANNDIK Local AI Node','waiting','Permintaan Direktur diterima; menunggu perangkat Ollama lokal.').run();
+      const localAffiliateUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
+      const localPublishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\s+(?:ke\s+)?tayang)/i.test(message);
+      if(!localAffiliateUrl&&!localPublishRequested){
+        const localJobId=uid(),userMessageId=uid();
+        const payload=JSON.stringify({message,agent_id:agentId,mode:chatMode,message_id:userMessageId});
+        const taskTier=chatMode==='casual'?'chat':'work';
+        const waitingText='Pesan diterima dan menunggu VANNDIK Local AI Node. Pastikan komputer yang menjalankan Ollama aktif dan perintah vanndik-node serve sedang berjalan. Tidak ada provider AI cloud yang dipanggil untuk percakapan ini.';
+        await env.CMS_DB.batch([
+          env.CMS_DB.prepare("INSERT INTO cms_local_node_jobs(id,cms_job_id,admin_id,payload_json,status) VALUES(?,?,?,?,'queued')").bind(localJobId,jobId,admin.id,payload),
+          env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,chat_mode) VALUES(?,?,?,?,?,?,?)').bind(userMessageId,admin.id,'user',agentId,message,'',chatMode),
+          env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,task_tier,chat_mode) VALUES(?,?,?,?,?,?,?,?)').bind(uid(),admin.id,'system',agentId,waitingText,'ollama_local',taskTier,chatMode),
+          env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='waiting',stage='Menunggu VANNDIK Local AI Node',progress=10,started_at=NULL,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId)
+        ]);
+        await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'queued','Menunggu VANNDIK Local AI Node','waiting','Job lokal '+localJobId+' dibuat; model hosted tidak digunakan.').run();
+        await audit(env,admin,'ai.room.local_node_queued','ai-room',jobId,{local_job_id:localJobId,chat_mode:chatMode});
+        return json({ok:true,queued:true,provider:'ollama_local',jobId,localJobId,message:'Pesan disimpan. Jawaban akan muncul setelah VANNDIK Local AI Node mengambil antrean.'},202);
+      }
       try{
         const affiliateImportUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
         if(affiliateImportUrl){
