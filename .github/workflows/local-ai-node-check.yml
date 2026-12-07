@@ -21,6 +21,8 @@ jobs:
           node-version: "22"
       - name: Compile Python modules
         run: python -m compileall -q tools/local-ai-node/src
+      - name: Test read-only SQLite memory
+        run: PYTHONPATH=tools/local-ai-node/src python -m unittest discover -s tools/local-ai-node/tests -v
       - name: Check Cloudflare Pages Functions syntax
         run: |
           node --check 'functions/api/cms/[[path]].js'
