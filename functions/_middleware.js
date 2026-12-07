@@ -257,7 +257,22 @@ const ADSENSE_CMP_REQUIRED_COUNTRIES = new Set([
   'LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH'
 ]);
 
-async function applyAdEligibilityGate(response, env, pathname, country) {
+const ADSENSE_CMP_REQUIRED_COUNTRIES = new Set([
+  'AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT',
+  'LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH'
+]);
+
+const AD_SAFE_CONTENT = `(
+  COALESCE(image_rights_confirmed, 0) = 1
+  AND COALESCE(policy_review_confirmed, 0) = 1
+  AND (
+    COALESCE(trim(image_url), '') = ''
+    OR COALESCE(trim(image_credit), '') <> ''
+  )
+)`;
+
+async function applyAdEligibilityGate(response, env, requestUrl, country) {
+  const pathname = requestUrl.pathname.replace(/\\/+$/, '') || '/';
   const adEligiblePath =
     pathname === '/' || pathname === '/artikel' || pathname === '/berita' ||
     pathname === '/konten' || pathname.startsWith('/konten/');
@@ -269,12 +284,40 @@ async function applyAdEligibilityGate(response, env, pathname, country) {
     reason = 'geo-unavailable';
   } else if (ADSENSE_CMP_REQUIRED_COUNTRIES.has(country)) {
     reason = 'google-certified-cmp-required';
+  } else if (!env.CMS_DB) {
+    reason = 'content-review-unavailable';
   } else {
     try {
-      const pending = await env.CMS_DB.prepare(
-        "SELECT COUNT(*) AS total FROM cms_content WHERE status='published' AND type IN ('article','news') AND (image_rights_confirmed<>1 OR policy_review_confirmed<>1 OR trim(image_credit)='')"
-      ).first();
-      if (Number(pending?.total || 0) > 0) reason = 'publisher-review-pending';
+      let result;
+      if (pathname === '/konten') {
+        const pathSlug = decodeURIComponent(pathname.split('/').filter(Boolean).pop() || '');
+        const slug = requestUrl.searchParams.get('slug') || pathSlug;
+        const id = requestUrl.searchParams.get('id') || '';
+        if (!slug && !id) {
+          reason = 'content-not-selected';
+        } else {
+          result = await env.CMS_DB.prepare(
+            `SELECT COUNT(*) AS total, SUM(CASE WHEN ${AD_SAFE_CONTENT} THEN 1 ELSE 0 END) AS safe
+             FROM cms_content
+             WHERE (slug = ? OR CAST(id AS TEXT) = ?)
+               AND type IN ('article','news')
+               AND (status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP))`
+          ).bind(slug, id || slug).first();
+          if (!Number(result?.total || 0)) reason = 'content-not-published';
+          else if (Number(result.safe || 0) !== Number(result.total || 0)) reason = 'content-review-pending';
+        }
+      } else {
+        const typeFilter = pathname === '/artikel' ? "type='article'" :
+          pathname === '/berita' ? "type='news'" : "type IN ('article','news')";
+        result = await env.CMS_DB.prepare(
+          `SELECT COUNT(*) AS total, SUM(CASE WHEN ${AD_SAFE_CONTENT} THEN 1 ELSE 0 END) AS safe
+           FROM cms_content
+           WHERE ${typeFilter}
+             AND (status='published' OR (status='scheduled' AND published_at IS NOT NULL AND datetime(published_at)<=CURRENT_TIMESTAMP))`
+        ).first();
+        if (!Number(result?.total || 0)) reason = 'no-published-content';
+        else if (Number(result.safe || 0) !== Number(result.total || 0)) reason = 'content-review-pending';
+      }
     } catch (error) {
       console.error('VANNDIK AdSense eligibility check failed:', String(error?.message || error).slice(0, 180));
       reason = 'policy-check-unavailable';
@@ -284,8 +327,8 @@ async function applyAdEligibilityGate(response, env, pathname, country) {
   const html = await response.text();
   const state = reason ? 'blocked' : 'eligible';
   const marker = '<meta name="vanndik-ads-eligibility" content="' + state + '" data-reason="' + reason + '">';
-  const output = /<\/head>/i.test(html)
-    ? html.replace(/<\/head>/i, marker + '</head>')
+  const output = /<\\/head>/i.test(html)
+    ? html.replace(/<\\/head>/i, marker + '</head>')
     : html;
   const headers = new Headers(response.headers);
   headers.delete('content-length');
@@ -294,6 +337,7 @@ async function applyAdEligibilityGate(response, env, pathname, country) {
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.set('cache-control', 'private, no-store, max-age=0');
   headers.set('x-vanndik-ads-eligibility', state);
+  headers.set('x-vanndik-ads-reason', reason || 'content-reviewed');
   return new Response(output, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -328,6 +372,6 @@ export async function onRequest(context) {
   else if (pathname === '/artikel') response = await renderListing(response, context.env, 'article');
   else if (pathname === '/berita') response = await renderListing(response, context.env, 'news');
   const country = String(context.request.cf?.country || context.request.headers.get('cf-ipcountry') || '').toUpperCase();
-  response = await applyAdEligibilityGate(response, context.env, pathname, country);
+  response = await applyAdEligibilityGate(response, context.env, requestUrl, country);
   return applySecurityHeaders(response, pathname, requestUrl.hostname);
 }
