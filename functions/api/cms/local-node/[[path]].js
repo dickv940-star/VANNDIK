@@ -6,7 +6,11 @@ const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const sha=async value=>b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
 async function body(req,max=40000){const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>max)throw new Error('Permintaan terlalu besar.');try{const v=JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw 0;return v;}catch{throw new Error('Format JSON tidak valid.');}}
+let schemaPromise=null;
 async function ensure(db){
+ if(!schemaPromise){
+  schemaPromise=(async()=>{
+
  await db.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,owner_admin_id TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
  const nodeCols=await db.prepare('PRAGMA table_info(cms_local_nodes)').all();
  if(!(nodeCols.results||[]).some(x=>x.name==='owner_admin_id'))await db.prepare("ALTER TABLE cms_local_nodes ADD COLUMN owner_admin_id TEXT NOT NULL DEFAULT ''").run();
@@ -15,7 +19,11 @@ async function ensure(db){
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_queue ON cms_local_node_jobs(status,created_at)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_node ON cms_local_node_jobs(node_id,status)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_codes_expiry ON cms_local_node_enrollment_codes(expires_at,used_at)").run();
+  })();
+ }
+ try{await schemaPromise;}catch(error){schemaPromise=null;throw error;}
 }
+
 function cookie(req){const part=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));if(!part)return '';try{return decodeURIComponent(part.slice(COOKIE.length+1));}catch{return '';}}
 async function adminFor(req,db){const token=cookie(req);if(!token)return null;return db.prepare("SELECT a.id,a.email,a.display_name,a.role FROM cms_sessions s JOIN cms_admins a ON a.id=s.admin_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1").bind(await sha(token),new Date().toISOString()).first();}
 async function deviceFor(req,db){const header=req.headers.get('authorization')||'',token=header.startsWith('Bearer ')?header.slice(7):'';if(token.length<32||token.length>256)return null;return db.prepare("SELECT id,label FROM cms_local_nodes WHERE token_hash=? AND status='active'").bind(await sha(token)).first();}
