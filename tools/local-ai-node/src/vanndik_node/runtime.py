@@ -52,13 +52,13 @@ def ask_ollama(job: dict[str, Any]) -> str:
         role = str(item.get("role") or "")
         content = str(item.get("content") or "").strip()
         if role in ("user", "assistant") and content:
-            messages.append({"role": role, "content": content[:12000]})
+            messages.append({"role": role, "content": content[:3000 if role == 'user' else 1200]})
     prompt = str(job.get("message") or "").strip()
     if not any(item["role"] == "user" and item["content"] == prompt for item in messages):
         messages.append({"role": "user", "content": prompt})
     payload = json.dumps({
         "model": model, "messages": messages, "stream": False,
-        "options": {"temperature": 0.3, "num_ctx": 4096, "num_predict": 1200, "num_thread": 4},
+        "options": {"temperature": 0.3, "num_ctx": 6144, "num_predict": 900, "num_thread": 4},
     }).encode("utf-8")
     req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=payload,
                                  headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
