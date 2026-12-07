@@ -9,7 +9,7 @@ def retrieve_local_memory(database: Path, prompt: str, limit: int = 8) -> list[d
     if not database.exists():
         return []
     try:
-        connection = sqlite3.connect(f"file:{database.resolve().as_posix()}?mode=ro", uri=True, timeout=2)
+        connection = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
         connection.row_factory = sqlite3.Row
         tables = {row["name"] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "project_memory" not in tables:
