@@ -3,7 +3,7 @@ name: Validate VANNDIK AI Room patch
 on:
   pull_request:
     paths:
-      - "functions/api/cms/[[path]].js"
+      - "functions/api/cms/**"
       - "src/**"
       - "astro.config.*"
       - "package.json"
