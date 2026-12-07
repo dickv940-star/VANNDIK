@@ -1,4 +1,4 @@
-import {response,getAdmin,ensureTables,youtubeConfig} from '../../../../_lib/youtube.js';
+import {response,getAdmin,ensureTables,youtubeConfig} from '../../../_lib/youtube.js';
 export async function onRequest({request,env}){
  if(request.method!=='GET')return response({error:'Method tidak diizinkan.'},405);
  if(!env.CMS_DB)return response({error:'Database CMS belum tersedia.'},503);
