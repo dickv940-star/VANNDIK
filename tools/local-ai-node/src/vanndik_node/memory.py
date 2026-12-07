@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-def retrieve_local_memory(database: Path, prompt: str, limit: int = 8) -> list[dict]:
+def retrieve_local_memory(database: Path, prompt: str, limit: int = 5) -> list[dict]:
     if not database.exists():
         return []
     try:
