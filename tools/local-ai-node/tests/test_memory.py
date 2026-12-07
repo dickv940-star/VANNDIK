@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from vanndik_node.memory import retrieve_local_memory
+from vanndik_node.client import validate_hub_url
 
 
 class LocalMemoryTests(unittest.TestCase):
@@ -43,6 +44,12 @@ class LocalMemoryTests(unittest.TestCase):
         retrieve_local_memory(self.database, "VANNDIK", limit=5)
         after = sqlite3.connect(self.database).execute("SELECT COUNT(*) FROM project_memory").fetchone()[0]
         self.assertEqual(before, after)
+
+    def test_hub_url_is_pinned_to_official_domain(self) -> None:
+        self.assertEqual(validate_hub_url("https://vanndik.pages.dev/"), "https://vanndik.pages.dev")
+        with self.assertRaises(ValueError):
+            validate_hub_url("https://example.com")
+
 
 
 if __name__ == "__main__":
