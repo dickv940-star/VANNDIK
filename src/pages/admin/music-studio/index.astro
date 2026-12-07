@@ -40,7 +40,7 @@ const title = 'VANNDIK Music Video Studio';
 <div class="actions"><button class="btn" id="renderVideo">Render video lokal (WebM)</button><button class="btn danger" id="stopRender" disabled>Hentikan render</button></div>
 <div class="actions"><button class="btn primary" id="convertMp4" disabled>Konversi hasil ke MP4 (H.264)</button></div>
 <div class="status" id="conversionState">Konversi MP4 berjalan lokal di browser melalui FFmpeg WebAssembly dari CDN publik gratis. Unduhan komponen besar dan proses 4K memerlukan RAM serta waktu yang cukup.</div>
-<p class="tiny">Render menggunakan CPU/RAM perangkat dan merekam audio + visual dari browser. 4K membutuhkan perangkat kuat. Format tahap ini WebM, bukan MP4; konversi MP4 dan upload YouTube belum diaktifkan.</p>
+<p class="tiny">Render awal direkam sebagai WebM, lalu dikonversi ke MP4/H.264 secara lokal. 4K membutuhkan CPU/RAM besar. Setelah MP4 selesai, tinjau preview dan unggah manual melalui YouTube OAuth.</p>
 <canvas id="renderCanvas" width="1920" height="1080" class="hidden"></canvas>
 </section>
 <section class="panel">
@@ -62,7 +62,7 @@ const title = 'VANNDIK Music Video Studio';
 </section>
 <section class="panel full">
 <h2>05 · Status produksi</h2>
-<div class="status" id="productionState">Tambahkan audio dan lengkapi hak penggunaan. Editor saat ini mendukung penyusunan proyek dan preview lokal; rendering MP4 1080p/4K serta upload resmi YouTube belum tersedia pada rilis awal ini.</div>
+<div class="status" id="productionState">Alur produksi: susun audio dan chapter → sinkronkan lirik → render WebM lokal → konversi MP4/H.264 → tinjau preview → checklist hak → unggah manual ke YouTube. Kinerja render bergantung pada perangkat dan browser.</div>
 <div class="actions"><button class="btn" id="exportProject">Ekspor data proyek (JSON)</button><button class="btn danger" id="resetAll">Hapus data proyek dari halaman ini</button></div>
 </section>
 </div>
