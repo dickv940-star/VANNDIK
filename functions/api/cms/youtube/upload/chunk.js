@@ -17,7 +17,7 @@ export async function onRequest({request,env}){
  const bytes=await request.arrayBuffer();if(bytes.byteLength!==length)return response({error:'Panjang chunk tidak sesuai Content-Range.'},400);
  try{
   const location=await decryptSecret(env,row.upload_url_cipher);
-  const r=await fetch(location,{method:'PUT',headers:{'content-type':'video/mp4','content-length':String(length),'content-range':range},body:bytes});
+  const r=await fetch(location,{method:'PUT',headers:{'content-type':'video/mp4','content-range':range},body:bytes});
   if(r.status===308){
    const received=r.headers.get('range')||'',m=received.match(/bytes=0-(\d+)/),uploaded=m?Number(m[1])+1:0;
    await env.CMS_DB.prepare('UPDATE cms_youtube_uploads SET uploaded_bytes=? WHERE id=?').bind(uploaded,id).run();
