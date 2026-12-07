@@ -2290,6 +2290,7 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/messages' && method === 'POST') {
       await ensureAiRoomTables(env);
+      await ensureLocalAiNodeTables(env);
       const data=await body(request), message=String(data.message||'').trim(), requestedAgentId=String(data.agentId||'team');
       const chatMode=String(data.mode||'work')==='casual'?'casual':'work';
       const agentId=chatMode==='casual'?'team':requestedAgentId;
@@ -2301,7 +2302,23 @@ export async function onRequest({ request, env }) {
       const jobId=uid();
       let executingAgentId=agentId;
       await env.CMS_DB.prepare("INSERT INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress,started_at,heartbeat_at,chat_mode) VALUES(?,?,?,?, 'processing',0,CURRENT_TIMESTAMP,'Memanggil provider AI gratis',20,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?)").bind(jobId,admin.id,agentId,message,chatMode).run();
-      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'started','Memanggil provider AI gratis','processing','Permintaan Direktur diterima; satu pemanggilan model dimulai.').run();
+      await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'started','Menunggu VANNDIK Local AI Node','waiting','Permintaan Direktur diterima; menunggu Ollama pada perangkat lokal.').run();
+      const localAffiliateUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
+      if(!localAffiliateUrl){
+        const localJobId=uid();
+        const payload=JSON.stringify({message,agent_id:agentId,mode:chatMode});
+        await env.CMS_DB.prepare("INSERT INTO cms_local_node_jobs(id,cms_job_id,admin_id,payload_json,status) VALUES(?,?,?,?,'queued')").bind(localJobId,jobId,admin.id,payload).run();
+        const taskTier=chatMode==='casual'?'chat':'work';
+        const waitingText='Pesan diterima dan menunggu VANNDIK Local AI Node. Pastikan komputer yang menjalankan Ollama aktif dan perintah vanndik-node serve sedang berjalan. Tidak ada provider AI cloud yang dipanggil untuk percakapan ini.';
+        await env.CMS_DB.batch([
+          env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,chat_mode) VALUES(?,?,?,?,?,?,?)').bind(uid(),admin.id,'user',agentId,message,'',chatMode),
+          env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,task_tier,chat_mode) VALUES(?,?,?,?,?,?,?,?)').bind(uid(),admin.id,'system',agentId,waitingText,'ollama_local',taskTier,chatMode),
+          env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='waiting',stage='Menunggu VANNDIK Local AI Node',progress=10,started_at=NULL,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId)
+        ]);
+        await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'queued','Menunggu VANNDIK Local AI Node','waiting','Job lokal '+localJobId+' dibuat; model hosted tidak digunakan.').run();
+        await audit(env,admin,'ai.room.local_node_queued','ai-room',jobId,{local_job_id:localJobId,chat_mode:chatMode});
+        return json({ok:true,queued:true,provider:'ollama_local',jobId,localJobId,message:'Pesan disimpan. Jawaban akan muncul setelah VANNDIK Local AI Node mengambil antrean.'},202);
+      }
       try{
         const affiliateImportUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
         if(affiliateImportUrl){
