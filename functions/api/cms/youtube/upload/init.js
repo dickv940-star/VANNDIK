@@ -11,6 +11,7 @@ export async function onRequest({request,env}){
  if(mime!=='video/mp4')return response({error:'Hanya MP4 yang dapat diunggah ke YouTube melalui studio.'},400);
  const title=String(data.title||'').trim().slice(0,100),description=String(data.description||'').trim().slice(0,5000),visibility=['private','unlisted','public'].includes(data.visibility)?data.visibility:'private';
  const rights=data.rights||{};
+ if(data.adSuitabilityConfirmed!==true)return response({error:'Tinjauan kelayakan konten ramah pengiklan harus dikonfirmasi sebelum upload.'},400);
  if(data.rightsConfirmed!==true||!['original','licensed'].includes(rights.music)||!['owned','licensed'].includes(rights.lyrics)||!['owned','licensed'].includes(rights.visual))return response({error:'Konfirmasi hak musik, lirik, dan visual wajib lengkap sebelum upload.'},400);
  if((rights.music==='licensed'||rights.lyrics==='licensed'||rights.visual==='licensed')&&!String(rights.proof||'').trim())return response({error:'Sertakan URL/catatan bukti lisensi untuk materi berlisensi.'},400);
  if(!title)return response({error:'Judul video wajib diisi.'},400);
