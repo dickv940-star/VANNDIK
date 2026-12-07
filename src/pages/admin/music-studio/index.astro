@@ -34,7 +34,7 @@ const title = 'VANNDIK Music Video Studio';
 <label class="field">Background gambar<input id="background" type="file" accept="image/*"></label><label class="field">Atau background video (MP4/WebM, tanpa audio)<input id="backgroundVideoFile" type="file" accept="video/mp4,video/webm"></label>
 <label class="field">Judul yang tampil di video<input id="visualTitle" placeholder="Judul lagu / playlist"></label>
 <div class="preview" id="preview"><video id="previewBackgroundVideo" muted loop playsinline class="hidden" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0"></video><div><div class="tiny">VANNDIK MUSIC STUDIO</div><div class="lyric" id="previewLyric">Preview lirik akan tampil di sini</div></div></div>
-<div class="actions"><button class="btn" id="playPreview">▶ Putar audio</button><button class="btn" id="stopPreview">■ Hentikan</button></div>
+<div class="actions"><button class="btn" id="playPreview">▶ Putar playlist dari awal</button><button class="btn" id="playSelectedTrack">▶ Putar track terpilih</button><button class="btn" id="stopPreview">■ Hentikan</button></div>
 <audio id="player" controls style="width:100%;margin-top:12px"></audio>
 <div class="status" id="lyricSyncStatus" style="margin-top:10px">Sinkronisasi lirik: gunakan format [mm:ss.xx] pada setiap baris. Lirik akan mengikuti waktu audio.</div>
 <div class="actions"><button class="btn" id="renderVideo">Render video lokal (WebM)</button><button class="btn danger" id="stopRender" disabled>Hentikan render</button></div>
@@ -84,6 +84,7 @@ $('backgroundVideoFile').onchange=e=>{if(backgroundVideoUrl)URL.revokeObjectURL(
 $('lyrics').oninput=()=>{const i=Number($('lyricTrack').value);if(tracks[i])tracks[i].lyrics=$('lyrics').value;$('previewLyric').textContent=$('lyrics').value.split('\n').filter(Boolean)[0]?.replace(/^\[[^\]]+\]\s*/,'')||'Preview lirik akan tampil di sini'};
 $('visualTitle').oninput=()=>{};
 $('playPreview').onclick=()=>{if(tracks.length){const idx=tracks.findIndex(t=>t.url===$('player').src||t.url===decodeURI($('player').src));if(!$('player').src)setPlayer(tracks[0]);$('player').play()}};
+$('playSelectedTrack').onclick=async()=>{const i=Number($('lyricTrack').value);if(!tracks[i])return;setPlayer(tracks[i]);$('player').volume=1;fadeInActive=false;try{await $('player').play()}catch(e){$('productionState').textContent='Pemutaran track gagal: '+e.message}};
 $('stopPreview').onclick=()=>{$('player').pause();$('player').currentTime=0};
 $('checkRights').onclick=()=>{const m=$('musicRights').value,l=$('lyricRights').value,v=$('visualRights').value;const proof=$('musicProof').value.trim();let issues=[];if(!m||m==='thirdparty')issues.push('Hak musik belum aman / belum dipastikan');if((m==='licensed'||l==='licensed'||v==='licensed')&&!proof)issues.push('Tambahkan bukti atau URL lisensi untuk materi berlisensi');if(!l||l==='unknown')issues.push('Hak lirik belum dipastikan');if(!v||v==='unknown')issues.push('Hak background belum dipastikan');if(!$('adFriendlyReviewed').checked)issues.push('Tinjauan kelayakan konten ramah pengiklan belum dikonfirmasi');const el=$('rightsResult');el.textContent=issues.length?'Perlu ditindaklanjuti: '+issues.join('; ')+'.':'Checklist dokumentasi terisi. Ini bukan verifikasi hukum, Content ID, atau jaminan monetisasi YouTube.';el.className='status '+(issues.length?'warn':'good')};
 
