@@ -18,12 +18,12 @@ Open **Cloudflare Dashboard → Workers & Pages → vanndik → Settings → Var
 
 | Variable | Type | Value |
 |---|---|---|
-| `YOUTUBE_TOKEN_ENCRYPTION_KEY` | Secret | A newly generated random secret of at least 32 characters; keep it private and back it up securely |
+| `YOUTUBE_TOKEN_ENCRYPTION_KEY` | Secret (recommended, optional) | A new random secret of at least 32 characters. If omitted, VANNDIK derives a separate YouTube key from the existing `GOOGLE_DRIVE_TOKEN_KEY` secret using a domain-separated derivation. |
 | `YOUTUBE_REDIRECT_URI` | Plain text (optional) | `https://vanndik.pages.dev/api/cms/youtube/callback` |
 | `YOUTUBE_CLIENT_ID` | Secret (optional) | Only if using a separate YouTube OAuth client |
 | `YOUTUBE_CLIENT_SECRET` | Secret (optional) | Only if using a separate YouTube OAuth client |
 
-If reusing the existing Drive OAuth client, the only new secret required is `YOUTUBE_TOKEN_ENCRYPTION_KEY`; the existing Drive client credentials are reused automatically. Save and redeploy the production environment. Never reuse the Google client secret as the token-encryption key.
+If reusing the existing Drive OAuth client, no new Cloudflare secret is strictly required when `GOOGLE_DRIVE_TOKEN_KEY` already exists; VANNDIK derives a separate encryption key for YouTube. A dedicated `YOUTUBE_TOKEN_ENCRYPTION_KEY` is recommended for independent key rotation. Save and redeploy after changing any variables. Never reuse the Google client secret as the token-encryption key.
 
 ## 3. Connect the channel
 1. Sign in to VANNDIK CMS as administrator.
