@@ -64,7 +64,7 @@ def request_json(url: str, payload: dict | None = None, token: str | None = None
     req = urllib.request.Request(url, data=data, headers=headers, method="POST" if payload is not None else "GET")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as response:
-            raw = response.read(50000)
+            raw = response.read(300000)
     except urllib.error.HTTPError as error:
         detail = error.read(4000).decode("utf-8", errors="replace")
         try:
