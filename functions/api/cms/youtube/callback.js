@@ -15,7 +15,7 @@ export async function onRequest({request,env}){
  const sessionAdmin=await getAdmin(request,env);
  if(!sessionAdmin||sessionAdmin.id!==saved.admin_id)return fail('admin_session_expired');
  if(!youtubeConfig(env))return fail('oauth_not_configured');
- const form=new URLSearchParams({code,client_id:env.YOUTUBE_CLIENT_ID,client_secret:env.YOUTUBE_CLIENT_SECRET,redirect_uri:redirectUri(request,env),grant_type:'authorization_code'});
+ const form=new URLSearchParams({code,client_id:youtubeClientId(env),client_secret:youtubeClientSecret(env),redirect_uri:redirectUri(request,env),grant_type:'authorization_code'});
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:form});
  const data=await r.json();if(!r.ok||!data.access_token)return fail('token_exchange_failed');
  const old=await env.CMS_DB.prepare('SELECT token_cipher FROM cms_youtube_tokens WHERE admin_id=?').bind(saved.admin_id).first();
