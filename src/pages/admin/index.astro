@@ -1620,6 +1620,8 @@ const pageTitle = 'VANNDIK CMS';
           const online=devices.filter(item=>item.online);
           status.textContent=online.length?'TERHUBUNG · '+online.map(item=>item.label).join(', '):'BELUM TERHUBUNG · Chat akan menunggu komputer lokal menjalankan Ollama.';
           status.style.color=online.length?'#7be2ac':'#f0c27a';
+          const pills=$('#aiProviderPills');if(pills)pills.innerHTML='<span class="ai-provider-pill '+(online.length?'ready':'')+'">'+(online.length?'● ':'○ ')+'VANNDIK Local AI · Ollama</span>';
+          const providerStatus=$('#aiProviderStatus');if(providerStatus)providerStatus.textContent=online.length?'Ollama lokal terhubung.':'Ollama lokal belum terhubung; pesan akan menunggu antrean.';
         }catch(error){status.textContent='Status node belum dapat dibaca: '+error.message;status.style.color='#f0a0a0';}
       }
       $('#localNodeEnroll').addEventListener('click',async()=>{
@@ -1822,7 +1824,11 @@ const pageTitle = 'VANNDIK CMS';
       setChatMode('work');
       async function sendMessage(){const message=input.value.trim();if(busy)return;if(!message){notify('Tulis pesan terlebih dahulu sebelum mengirim.',true);input.focus();return;}busy=true;send.disabled=true;send.textContent='Sedang membalas…';input.disabled=true;const optimistic=messagesEl.innerHTML;messagesEl.innerHTML=optimistic+(optimistic.includes('ai-room-empty')?'':'')+'<article class="ai-room-msg user"><div class="msg-meta">Direktur VANNDIK</div><p>'+esc(message)+'</p></article><article class="ai-room-msg assistant"><div class="msg-meta">VANNDIK · Sedang membaca pesan</div><p>Sebentar, AI sedang menyiapkan bantuan...</p></article>';messagesEl.scrollTop=messagesEl.scrollHeight;try{const result=await api('ai-room/messages',{method:'POST',body:JSON.stringify({message,agentId:activeAgent,mode:chatMode})});input.value='';await loadRoom();if(result?.queued)notify('Pesan masuk antrean VANNDIK AI lokal. Jawaban muncul saat komputer dan node aktif.');}catch(e){await loadRoom();messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg assistant" style="border:1px solid #a94b55;background:#351d27"><div class="msg-meta">GAGAL MENGIRIM · DETAIL TEKNIS</div><p>'+esc(e?.message||'Terjadi kesalahan yang belum diketahui.')+'</p></article>');messagesEl.scrollTop=messagesEl.scrollHeight;notify('Pesan belum terkirim. Detail error ditampilkan di ruang percakapan.',true);}finally{busy=false;send.disabled=false;send.textContent='Kirim pesan ↗';input.disabled=false;input.focus();}}
       $('#aiRoomClear').addEventListener('click',async()=>{if(!confirm('Hapus riwayat AI Publishing Assistant?'))return;try{await api('ai-room/messages',{method:'DELETE',body:'{}'});drawMessages([]);notify('Riwayat percakapan dihapus.');}catch(e){notify(e.message,true);}});
-      async function refreshMessagesOnly(){try{const data=await api('ai-room/messages?mode='+chatMode);drawMessages(data.messages||[]);}catch{}}
+      let lastLocalNodeStatusRefresh=0;
+      async function refreshMessagesOnly(){
+        try{const data=await api('ai-room/messages?mode='+chatMode);drawMessages(data.messages||[]);}catch{}
+        if(Date.now()-lastLocalNodeStatusRefresh>30000){lastLocalNodeStatusRefresh=Date.now();void refreshLocalNodeStatus();}
+      }
       loadRoom();
       // Refresh only the conversation while waiting for the local Ollama node.
       $('#aiLiveRefresh').addEventListener('click',()=>{loadRoom();loadDailyTargets();loadTrendRadar();});
