@@ -5,7 +5,7 @@ This module uses the official YouTube Data API v3. OAuth tokens are encrypted wi
 ## 1. Enable the Google API
 1. Open the Google Cloud project intended for VANNDIK.
 2. Enable **YouTube Data API v3**.
-3. Configure the OAuth consent screen. During testing, add the Google account that owns the YouTube channel as a test user.
+3. Configure the OAuth consent screen and add the scope `https://www.googleapis.com/auth/youtube.upload` under Data Access. During testing, add the Google account that owns the YouTube channel as a test user.
 4. Use the existing VANNDIK Google OAuth Web application client if available (the same client used for Google Drive). You do not need to create a second client unless you prefer a separate one.
 5. Add this exact Authorized redirect URI to that OAuth client:
    `https://vanndik.pages.dev/api/cms/youtube/callback`
