@@ -2190,7 +2190,7 @@ export async function onRequest({ request, env }) {
         openrouter_free:!!env.OPENROUTER_API_KEY&&String(env.OPENROUTER_FREE_ONLY||'').toLowerCase()==='true'&&!!(modelForProvider(env,'openrouter_free',{tier:'work'},'team')||modelForProvider(env,'openrouter_free',{tier:'chat'},'team'))
       };
       const routing={strategy:'task-and-agent-aware-free-only',chat_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],work_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],models:Object.fromEntries(['gemini','cloudflare_ai','gemma_hosted','groq','openrouter_free'].map(id=>[id,{chat:modelForProvider(env,id,{tier:'chat'}),work:modelForProvider(env,id,{tier:'work'})}])),agent_models:Object.fromEntries(Object.keys(AI_ROOM_AGENTS).map(agentId=>{const choose=tier=>{const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];const provider=order.find(id=>providers[id]&&modelForProvider(env,id,{tier},agentId));return provider?{provider,model:modelForProvider(env,provider,{tier},agentId)}:{provider:'none',model:'Tidak tersedia'};};return [agentId,{chat:choose('chat'),work:choose('work')}];}))};
-      return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:['local_node',...routing.chat_priority],routing:{...routing,local_node:{online:!!localNode,mode:'local-only-chat'}}});
+      return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:['local_node'],routing:{...routing,local_node:{online:!!localNode,mode:'local-only-chat'}}});
     }
     if (path === 'ai-room/daily-targets' && method === 'GET') {
       await ensureAiRoomTables(env);
