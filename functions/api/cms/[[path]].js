@@ -2176,10 +2176,13 @@ export async function onRequest({ request, env }) {
 
     if (path === 'ai-room/messages' && method === 'GET') {
       await ensureAiRoomTables(env);
+      await ensureLocalAiNodeTables(env);
       const requestedMode=new URL(request.url).searchParams.get('mode')==='casual'?'casual':'work';
       const rows=await env.CMS_DB.prepare('SELECT id,role,agent_id,content,provider,model,task_tier,created_at,chat_mode FROM cms_ai_room_messages WHERE admin_id=? AND chat_mode=? ORDER BY created_at DESC,rowid DESC LIMIT 80').bind(admin.id,requestedMode).all();
       const memory=await getCentralAiMemory(env);
+      const localNode=await env.CMS_DB.prepare("SELECT id FROM cms_local_nodes WHERE status='active' AND last_seen_at>=datetime('now','-2 minutes') LIMIT 1").first();
       const providers={
+        local_node:!!localNode,
         gemini:!!env.GEMINI_API_KEY&&String(env.GEMINI_FREE_ONLY||'').toLowerCase()==='true',
         cloudflare_ai:!!env.AI&&typeof env.AI.run==='function'&&['chat','work'].some(tier=>modelForProvider(env,'cloudflare_ai',{tier},'team')==='@cf/google/gemma-4-26b-a4b-it'),
         gemma_hosted:!!env.GEMMA_API_URL&&!!env.GEMMA_API_KEY&&String(env.GEMMA_FREE_ONLY||'').toLowerCase()==='true',
@@ -2187,7 +2190,7 @@ export async function onRequest({ request, env }) {
         openrouter_free:!!env.OPENROUTER_API_KEY&&String(env.OPENROUTER_FREE_ONLY||'').toLowerCase()==='true'&&!!(modelForProvider(env,'openrouter_free',{tier:'work'},'team')||modelForProvider(env,'openrouter_free',{tier:'chat'},'team'))
       };
       const routing={strategy:'task-and-agent-aware-free-only',chat_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],work_priority:['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'],models:Object.fromEntries(['gemini','cloudflare_ai','gemma_hosted','groq','openrouter_free'].map(id=>[id,{chat:modelForProvider(env,id,{tier:'chat'}),work:modelForProvider(env,id,{tier:'work'})}])),agent_models:Object.fromEntries(Object.keys(AI_ROOM_AGENTS).map(agentId=>{const choose=tier=>{const order=['gemini','groq','cloudflare_ai','gemma_hosted','openrouter_free'];const provider=order.find(id=>providers[id]&&modelForProvider(env,id,{tier},agentId));return provider?{provider,model:modelForProvider(env,provider,{tier},agentId)}:{provider:'none',model:'Tidak tersedia'};};return [agentId,{chat:choose('chat'),work:choose('work')}];}))};
-      return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:routing.chat_priority,routing});
+      return json({messages:(rows.results||[]).reverse(),providers,agents:AI_ROOM_AGENTS,memory,provider_order:['local_node',...routing.chat_priority],routing:{...routing,local_node:{online:!!localNode,mode:'local-only-chat'}}});
     }
     if (path === 'ai-room/daily-targets' && method === 'GET') {
       await ensureAiRoomTables(env);
