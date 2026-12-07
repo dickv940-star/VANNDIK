@@ -25,7 +25,7 @@ export async function onRequest({request,env}){
  if(!env.CMS_DB)return json({error:'Database CMS belum terhubung.'},503);
  const url=new URL(request.url),path=url.pathname.replace(/^\/api\/cms\/local-node\/?/,'').replace(/\/$/,''),method=request.method.toUpperCase(),db=env.CMS_DB;
  try{
-  await ensure(db);
+  if(['','status','devices','enrollment-codes','claim'].includes(path))await ensure(db);
   if(method==='GET'&&(path===''||path==='status'||path==='devices')){
    if(!sameOrigin(request))return json({error:'Origin tidak diizinkan.'},403);
    const admin=await adminFor(request,db);if(!admin)return json({error:'Sesi admin tidak valid.'},401);
