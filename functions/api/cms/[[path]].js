@@ -2304,7 +2304,8 @@ export async function onRequest({ request, env }) {
       await env.CMS_DB.prepare("INSERT INTO cms_ai_room_jobs(id,admin_id,agent_id,message,status,attempts,next_retry_at,stage,progress,started_at,heartbeat_at,chat_mode) VALUES(?,?,?,?, 'waiting',0,CURRENT_TIMESTAMP,'Menunggu VANNDIK Local AI Node',10,NULL,CURRENT_TIMESTAMP,?)").bind(jobId,admin.id,agentId,message,chatMode).run();
       await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'queued','Menunggu VANNDIK Local AI Node','waiting','Permintaan Direktur diterima; menunggu perangkat Ollama lokal.').run();
       const localAffiliateUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
-      if(!localAffiliateUrl){
+      const localPublishRequested=chatMode==='work'&&/(terbitkan|publikasikan|publish|tayangkan|naikkan\\s+(?:ke\\s+)?tayang)/i.test(message);
+      if(!localAffiliateUrl&&!localPublishRequested){
         const localJobId=uid();
         const payload=JSON.stringify({message,agent_id:agentId,mode:chatMode});
         await env.CMS_DB.prepare("INSERT INTO cms_local_node_jobs(id,cms_job_id,admin_id,payload_json,status) VALUES(?,?,?,?,'queued')").bind(localJobId,jobId,admin.id,payload).run();
