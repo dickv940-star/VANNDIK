@@ -31,7 +31,9 @@ export async function decryptSecret(env,value){
  const key=await keyFor(env),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(iv)},key,un64(cipher));
  return new TextDecoder().decode(plain);
 }
-export function youtubeConfig(env){return !!(env.YOUTUBE_CLIENT_ID&&env.YOUTUBE_CLIENT_SECRET&&env.YOUTUBE_TOKEN_ENCRYPTION_KEY&&String(env.YOUTUBE_TOKEN_ENCRYPTION_KEY).length>=32)}
+export const youtubeClientId=env=>env.YOUTUBE_CLIENT_ID||env.GOOGLE_DRIVE_CLIENT_ID;
+export const youtubeClientSecret=env=>env.YOUTUBE_CLIENT_SECRET||env.GOOGLE_DRIVE_CLIENT_SECRET;
+export function youtubeConfig(env){return !!(youtubeClientId(env)&&youtubeClientSecret(env)&&env.YOUTUBE_TOKEN_ENCRYPTION_KEY&&String(env.YOUTUBE_TOKEN_ENCRYPTION_KEY).length>=32)}
 export function redirectUri(request,env){return String(env.YOUTUBE_REDIRECT_URI||new URL('/api/cms/youtube/callback',request.url).href)}
 export async function getAccessToken(env,adminId){
  const row=await env.CMS_DB.prepare('SELECT token_cipher FROM cms_youtube_tokens WHERE admin_id=?').bind(adminId).first();
@@ -39,7 +41,7 @@ export async function getAccessToken(env,adminId){
  const tokens=JSON.parse(await decryptSecret(env,row.token_cipher));
  if(tokens.access_token&&Number(tokens.expires_at)>Date.now()+60000)return tokens.access_token;
  if(!tokens.refresh_token)throw new Error('Refresh token YouTube tidak tersedia. Hubungkan ulang akun YouTube.');
- const form=new URLSearchParams({client_id:env.YOUTUBE_CLIENT_ID,client_secret:env.YOUTUBE_CLIENT_SECRET,refresh_token:tokens.refresh_token,grant_type:'refresh_token'});
+ const form=new URLSearchParams({client_id:youtubeClientId(env),client_secret:youtubeClientSecret(env),refresh_token:tokens.refresh_token,grant_type:'refresh_token'});
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:form});
  const data=await r.json();if(!r.ok||!data.access_token)throw new Error('Refresh token Google gagal: '+(data.error_description||data.error||r.status));
  const next={...tokens,...data,refresh_token:tokens.refresh_token,expires_at:Date.now()+Number(data.expires_in||3600)*1000};
