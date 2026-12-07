@@ -62,10 +62,10 @@ export async function onRequest({request,env}){
   if(method==='POST'&&path==='jobs/claim'){
    const node=await deviceFor(request,db);if(!node)return json({error:'Perangkat tidak terdaftar atau token dicabut.'},401);
    await db.prepare('UPDATE cms_local_nodes SET last_seen_at=CURRENT_TIMESTAMP WHERE id=?').bind(node.id).run();
-   const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE admin_id=(SELECT owner_admin_id FROM cms_local_nodes WHERE id=?) AND (status='queued' OR (status='leased' AND lease_expires_at<CURRENT_TIMESTAMP)) ORDER BY created_at LIMIT 1").bind(node.id).first();
+   const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE admin_id=(SELECT owner_admin_id FROM cms_local_nodes WHERE id=?) AND (status='queued' OR (status='leased' AND datetime(lease_expires_at)<CURRENT_TIMESTAMP)) ORDER BY created_at LIMIT 1").bind(node.id).first();
    if(!candidate)return json({ok:true,job:null});
    const lease=hex(32),expiry=new Date(Date.now()+300000).toISOString();
-   const updated=await db.prepare("UPDATE cms_local_node_jobs SET status='leased',node_id=?,lease_token_hash=?,lease_expires_at=?,attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='leased' AND lease_expires_at<CURRENT_TIMESTAMP))").bind(node.id,await sha(lease),expiry,candidate.id).run();
+   const updated=await db.prepare("UPDATE cms_local_node_jobs SET status='leased',node_id=?,lease_token_hash=?,lease_expires_at=?,attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='leased' AND datetime(lease_expires_at)<CURRENT_TIMESTAMP))").bind(node.id,await sha(lease),expiry,candidate.id).run();
    if(!Number(updated.meta?.changes||0))return json({ok:true,job:null});
    const job=await db.prepare('SELECT id,cms_job_id,admin_id,payload_json FROM cms_local_node_jobs WHERE id=? AND node_id=?').bind(candidate.id,node.id).first();if(!job)return json({ok:true,job:null});
    let payload={};try{payload=JSON.parse(job.payload_json||'{}');}catch{}
@@ -81,7 +81,7 @@ export async function onRequest({request,env}){
    const id=path.split('/')[1];if(!/^[0-9a-f-]{36}$/i.test(id))return json({error:'ID pekerjaan tidak valid.'},400);
    const data=await body(request,150000),lease=String(data.lease_token||''),answer=String(data.answer||'').trim(),errorCode=String(data.error_code||'').slice(0,80);
    if(!/^[a-f0-9]{64}$/.test(lease)||(!answer&&!errorCode)||answer.length>30000)return json({error:'Token lease atau jawaban tidak valid.'},400);
-   const job=await db.prepare("UPDATE cms_local_node_jobs SET status=?,result_text=?,error_code=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND node_id=? AND lease_token_hash=? AND status='leased' AND lease_expires_at>CURRENT_TIMESTAMP RETURNING cms_job_id,admin_id,payload_json").bind(errorCode?'failed':'succeeded',answer,errorCode,id,node.id,await sha(lease)).first();
+   const job=await db.prepare("UPDATE cms_local_node_jobs SET status=?,result_text=?,error_code=?,completed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND node_id=? AND lease_token_hash=? AND status='leased' AND datetime(lease_expires_at)>CURRENT_TIMESTAMP RETURNING cms_job_id,admin_id,payload_json").bind(errorCode?'failed':'succeeded',answer,errorCode,id,node.id,await sha(lease)).first();
    if(!job)return json({error:'Lease kedaluwarsa atau token tidak cocok.'},409);
    let payload={};try{payload=JSON.parse(job.payload_json||'{}');}catch{}
    const agent=String(payload.agent_id||'team'),mode=payload.mode==='casual'?'casual':'work',taskTier=mode==='casual'?'chat':'work';
