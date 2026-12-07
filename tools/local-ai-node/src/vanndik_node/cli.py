@@ -41,7 +41,7 @@ def command_enroll(args: argparse.Namespace) -> int:
         return 2
 
 
-def serve(poll_seconds: float = 2.0) -> int:
+def serve(poll_seconds: float = 3.0) -> int:
     config = load_config()
     hub = str(config.get("hub_url") or "").rstrip("/")
     token = str(config.get("device_token") or "")
@@ -64,7 +64,7 @@ def serve(poll_seconds: float = 2.0) -> int:
     while True:
         try:
             now = time.monotonic()
-            if now - last_heartbeat >= 15:
+            if now - last_heartbeat >= 30:
                 request_json(hub + "/api/cms/local-node/heartbeat", {
                     "model": model, "ollama": "online", "memory_db": memory_database_path().exists(),
                     "platform": platform.system(), "version": VERSION,
@@ -107,7 +107,7 @@ def main() -> None:
     enroll_parser.add_argument("--code", required=True)
     enroll_parser.add_argument("--label", default=platform.node() or "VANNDIK Windows Node")
     serve_parser = sub.add_parser("serve", help="Jalankan polling aman ke VANNDIK AI Hub")
-    serve_parser.add_argument("--poll-seconds", type=float, default=2.0)
+    serve_parser.add_argument("--poll-seconds", type=float, default=3.0)
     args = parser.parse_args()
     if args.command == "doctor":
         print(json.dumps(doctor(), indent=2, ensure_ascii=False))
