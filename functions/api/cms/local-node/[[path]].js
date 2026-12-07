@@ -7,7 +7,9 @@ const sha=async value=>b64(await crypto.subtle.digest('SHA-256',new TextEncoder(
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
 async function body(req,max=40000){const raw=await req.text();if(new TextEncoder().encode(raw).byteLength>max)throw new Error('Permintaan terlalu besar.');try{const v=JSON.parse(raw);if(!v||typeof v!=='object'||Array.isArray(v))throw 0;return v;}catch{throw new Error('Format JSON tidak valid.');}}
 async function ensure(db){
- await db.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS cms_local_nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,owner_admin_id TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),capabilities_json TEXT NOT NULL DEFAULT '{}',last_seen_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT)").run();
+ const nodeCols=await db.prepare('PRAGMA table_info(cms_local_nodes)').all();
+ if(!(nodeCols.results||[]).some(x=>x.name==='owner_admin_id'))await db.prepare("ALTER TABLE cms_local_nodes ADD COLUMN owner_admin_id TEXT NOT NULL DEFAULT ''").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_enrollment_codes(id TEXT PRIMARY KEY,code_hash TEXT NOT NULL UNIQUE,created_by TEXT NOT NULL,expires_at TEXT NOT NULL,used_at TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
  await db.prepare("CREATE TABLE IF NOT EXISTS cms_local_node_jobs(id TEXT PRIMARY KEY,cms_job_id TEXT NOT NULL,admin_id TEXT NOT NULL,node_id TEXT,payload_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','leased','succeeded','failed','cancelled')),lease_token_hash TEXT,lease_expires_at TEXT,attempts INTEGER NOT NULL DEFAULT 0,result_text TEXT NOT NULL DEFAULT '',error_code TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_local_node_jobs_queue ON cms_local_node_jobs(status,created_at)").run();
@@ -17,7 +19,7 @@ async function ensure(db){
 function cookie(req){const part=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(COOKIE+'='));if(!part)return '';try{return decodeURIComponent(part.slice(COOKIE.length+1));}catch{return '';}}
 async function adminFor(req,db){const token=cookie(req);if(!token)return null;return db.prepare("SELECT a.id,a.email,a.display_name,a.role FROM cms_sessions s JOIN cms_admins a ON a.id=s.admin_id WHERE s.token_hash=? AND s.expires_at>? AND a.active=1").bind(await sha(token),new Date().toISOString()).first();}
 async function deviceFor(req,db){const header=req.headers.get('authorization')||'',token=header.startsWith('Bearer ')?header.slice(7):'';if(token.length<32||token.length>256)return null;return db.prepare("SELECT id,label FROM cms_local_nodes WHERE token_hash=? AND status='active'").bind(await sha(token)).first();}
-function sameOrigin(req){const origin=req.headers.get('origin');return !!origin&&origin===new URL(req.url).origin;}
+function sameOrigin(req,required=false){const origin=req.headers.get('origin');return origin?origin===new URL(req.url).origin:!required;}
 async function audit(db,admin,action,target='',details={}){try{await db.prepare('INSERT INTO cms_audit_logs(id,admin_id,action,target_type,target_id,details) VALUES(?,?,?,?,?,?)').bind(uid(),admin.id,action,'local-ai-node',target,JSON.stringify(details)).run();}catch{}}
 export async function onRequest({request,env}){
  if(!env.CMS_DB)return json({error:'Database CMS belum terhubung.'},503);
@@ -32,8 +34,9 @@ export async function onRequest({request,env}){
    return json({ok:true,devices,policy:{paid_fallback:false,arbitrary_commands:false,public_local_ports:false}});
   }
   if(method==='POST'&&path==='enrollment-codes'){
-   if(!sameOrigin(request))return json({error:'Origin tidak diizinkan.'},403);
+   if(!sameOrigin(request,true))return json({error:'Origin tidak diizinkan.'},403);
    const admin=await adminFor(request,db);if(!admin)return json({error:'Sesi admin tidak valid.'},401);
+   if(admin.role!=='owner')return json({error:'Hanya owner yang dapat mendaftarkan perangkat AI lokal.'},403);
    const data=await body(request,4000),label=String(data.label||'VANNDIK Windows Node').trim().slice(0,80)||'VANNDIK Local Node',code=hex(24),expires=new Date(Date.now()+600000).toISOString();
    await db.prepare("DELETE FROM cms_local_node_enrollment_codes WHERE used_at IS NOT NULL OR expires_at<?").bind(new Date().toISOString()).run();
    await db.prepare('INSERT INTO cms_local_node_enrollment_codes(id,code_hash,created_by,expires_at) VALUES(?,?,?,?)').bind(uid(),await sha(code),admin.id,expires).run();
@@ -46,7 +49,7 @@ export async function onRequest({request,env}){
    const row=await db.prepare('UPDATE cms_local_node_enrollment_codes SET used_at=? WHERE code_hash=? AND used_at IS NULL AND expires_at>? RETURNING id,created_by').bind(new Date().toISOString(),await sha(code),new Date().toISOString()).first();
    if(!row)return json({error:'Kode salah, sudah digunakan, atau kedaluwarsa. Buat kode baru di Admin CMS.'},401);
    const id=uid(),token=hex(32);
-   await db.prepare("INSERT INTO cms_local_nodes(id,label,token_hash,status,capabilities_json) VALUES(?,?,?,'active','{}')").bind(id,label,await sha(token)).run();
+   await db.prepare("INSERT INTO cms_local_nodes(id,label,token_hash,owner_admin_id,status,capabilities_json) VALUES(?,?,?,?,'active','{}')").bind(id,label,await sha(token),row.created_by).run();
    await audit(db,{id:row.created_by},'local_node.enrolled',id,{label});
    return json({ok:true,device_id:id,device_token:token,hub_url:url.origin},201);
   }
@@ -59,9 +62,9 @@ export async function onRequest({request,env}){
   if(method==='POST'&&path==='jobs/claim'){
    const node=await deviceFor(request,db);if(!node)return json({error:'Perangkat tidak terdaftar atau token dicabut.'},401);
    await db.prepare('UPDATE cms_local_nodes SET last_seen_at=CURRENT_TIMESTAMP WHERE id=?').bind(node.id).run();
-   const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE status='queued' OR (status='leased' AND lease_expires_at<CURRENT_TIMESTAMP) ORDER BY created_at LIMIT 1").first();
+   const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE admin_id=(SELECT owner_admin_id FROM cms_local_nodes WHERE id=?) AND (status='queued' OR (status='leased' AND lease_expires_at<CURRENT_TIMESTAMP)) ORDER BY created_at LIMIT 1").bind(node.id).first();
    if(!candidate)return json({ok:true,job:null});
-   const lease=hex(32),expiry=new Date(Date.now()+120000).toISOString();
+   const lease=hex(32),expiry=new Date(Date.now()+300000).toISOString();
    const updated=await db.prepare("UPDATE cms_local_node_jobs SET status='leased',node_id=?,lease_token_hash=?,lease_expires_at=?,attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='leased' AND lease_expires_at<CURRENT_TIMESTAMP))").bind(node.id,await sha(lease),expiry,candidate.id).run();
    if(!Number(updated.meta?.changes||0))return json({ok:true,job:null});
    const job=await db.prepare('SELECT id,cms_job_id,admin_id,payload_json FROM cms_local_node_jobs WHERE id=? AND node_id=?').bind(candidate.id,node.id).first();if(!job)return json({ok:true,job:null});
@@ -95,8 +98,9 @@ export async function onRequest({request,env}){
    return json({ok:true,status:errorCode?'failed':'completed'});
   }
   if(method==='POST'&&path==='revoke'){
-   if(!sameOrigin(request))return json({error:'Origin tidak diizinkan.'},403);
+   if(!sameOrigin(request,true))return json({error:'Origin tidak diizinkan.'},403);
    const admin=await adminFor(request,db);if(!admin)return json({error:'Sesi admin tidak valid.'},401);
+   if(admin.role!=='owner')return json({error:'Hanya owner yang dapat mencabut perangkat AI lokal.'},403);
    const data=await body(request,4000),id=String(data.device_id||'');
    const result=await db.prepare("UPDATE cms_local_nodes SET status='revoked',revoked_at=CURRENT_TIMESTAMP WHERE id=? AND status='active'").bind(id).run();
    if(!Number(result.meta?.changes||0))return json({error:'Perangkat tidak ditemukan atau sudah dicabut.'},404);
