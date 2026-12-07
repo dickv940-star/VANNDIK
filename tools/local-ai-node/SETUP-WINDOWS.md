@@ -1,77 +1,86 @@
 # Windows setup — VANNDIK Local AI Node
 
-This guide prepares the local computer. It does not enroll the computer or enable cloud job execution; the Hub API is not deployed yet.
+This setup connects the VANNDIK Admin AI Room to Ollama running on your Windows computer. The node makes outbound HTTPS requests to VANNDIK; it does not expose Ollama or open a public local port.
 
-## 1. Prerequisites
+## 1. Requirements
 
 - Windows 10/11, 64-bit
-- Python 3.11 or newer
-- Git (optional)
-- At least one local model runtime: Ollama OR Jan (choose one initially)
-- Free disk space and RAM appropriate for the model you select
+- Python 3.11+
+- Ollama installed and running
+- Model `gemma3:1b` installed
+- Owner access to VANNDIK Admin at `https://vanndik.pages.dev/admin/`
 
-Do not buy a subscription, API credits, or a paid model service for this setup.
+Do not buy a subscription, API credits, or a paid model service.
 
-## 2. Get the project
+## 2. Prepare the Python environment
 
-Open PowerShell in a folder where you keep development projects:
+Open PowerShell in:
 
 ```powershell
-git clone https://github.com/dickv940-star/VANNDIK.git
-cd VANNDIK/tools/local-ai-node
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+cd C:\Users\lenovo\VANNDIK\tools\local-ai-node
+`.\.venv\Scripts\Activate.ps1`
 pip install -e .
 ```
 
-If PowerShell blocks activation, use this process-scoped setting only for the current terminal:
+If the virtual environment does not exist yet:
+
+```powershell
+py -3.11 -m venv .venv
+`.\.venv\Scripts\Activate.ps1`
+pip install -e .
+```
+
+If PowerShell blocks activation, use this process-scoped setting for the current terminal only:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
+`.\.venv\Scripts\Activate.ps1`
 ```
 
-## 3. Install one local model runtime
-
-### Option A — Ollama
-
-Install Ollama from its official website, then open a new PowerShell window:
+## 3. Check Ollama and local memory
 
 ```powershell
-ollama --version
 ollama list
-```
-
-If no model is installed, choose a model compatible with the computer's RAM/VRAM. Model weights have their own licenses and download sizes; check both before use.
-
-### Option B — Jan
-
-Install Jan from its official website. Keep its local API disabled until you explicitly configure it. If you enable it later, bind it to loopback only and do not expose the port to the internet.
-
-## 4. Check capabilities
-
-From the Local AI Node folder with the virtual environment active:
-
-```powershell
 vanndik-node doctor
 ```
 
-This reports detected tools only. It does not send your prompts or files to a hosted AI service.
+Confirm that `gemma3:1b` appears in the Ollama model list. The node reads the existing `vanndik_memory.db` `project_memory` table in read-only mode. If the database is in a different folder, set its path before starting the node:
 
-## 5. Optional media tools
+```powershell
+$env:VANNDIK_MEMORY_DB = "C:\Users\lenovo\VANNDIK\tools\local-ai-node\vanndik_memory.db"
+```
 
-Install only what you need:
-- FFmpeg for media conversion and inspection
-- Upscayl for image upscaling
-- UVR for vocal/instrument separation
-- Meetily for meeting transcription
-- LangGraph and Browser Use only when their workflows are enabled and tested
+## 4. Enroll this computer from Admin CMS
 
-Check the exact software release license, model license, and third-party model/data terms before commercial use. Tool installation alone does not establish rights to input media or generated output.
+1. Sign in to `https://vanndik.pages.dev/admin/`.
+2. Open **AI Publishing Assistant**.
+3. In **HUB VANNDIK AI LOKAL**, select **Hubungkan komputer ini**.
+4. Copy the generated one-time PowerShell command. The code expires after 10 minutes and can only be used once.
+5. Paste and run that command in the PowerShell window from step 2.
 
-## 6. Important current limitation
+The command has this form:
 
-Do not run `vanndik-node serve` yet. Secure enrollment, server-side device routes, job leasing, and tested task handlers have not been deployed. The node deliberately refuses to execute cloud jobs until those components exist.
+```powershell
+vanndik-node enroll --hub-url https://vanndik.pages.dev --code ONE_TIME_CODE
+```
 
-Never paste device tokens, OAuth tokens, passwords, or recovery codes into chat or commit them to Git.
+The device token is saved under `%APPDATA%\VANNDIK\local-node.json`. The token is not printed. Do not share or commit this file.
+
+## 5. Start VANNDIK AI
+
+Keep the same PowerShell window open and run:
+
+```powershell
+vanndik-node serve
+```
+
+Leave it running while you use the Admin AI chat. The node polls the Hub every few seconds. Replies appear in the existing AI Room history; the browser refreshes the conversation automatically.
+
+## Security and cost boundaries
+
+- Ollama stays on `127.0.0.1:11434`; no Cloudflare Tunnel or inbound port is required.
+- Local AI Room conversations use Ollama on this enrolled computer, not hosted model providers.
+- When the computer or node is offline, messages remain queued until the node reconnects.
+- The node does not run arbitrary shell/PowerShell commands, browser automation, CMS mutations, or automatic publishing.
+- The node reads local project memory but does not modify the SQLite database or automatically save new memories.
+- Publishing, deletion, account/security changes, and other consequential actions remain in the Admin approval workflow.
