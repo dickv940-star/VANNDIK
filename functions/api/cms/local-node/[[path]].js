@@ -30,7 +30,7 @@ export async function onRequest({request,env}){
    if(!sameOrigin(request))return json({error:'Origin tidak diizinkan.'},403);
    const admin=await adminFor(request,db);if(!admin)return json({error:'Sesi admin tidak valid.'},401);
    const rows=await db.prepare('SELECT id,label,status,capabilities_json,last_seen_at,created_at,revoked_at FROM cms_local_nodes ORDER BY created_at DESC LIMIT 20').all();
-   const devices=(rows.results||[]).map(n=>({...n,online:n.status==='active'&&!!n.last_seen_at&&Date.now()-Date.parse(n.last_seen_at.replace(' ','T')+'Z')<120000}));
+   const devices=(rows.results||[]).map(n=>({...n,online:n.status==='active'&&!!n.last_seen_at&&Date.now()-Date.parse(n.last_seen_at.replace(' ','T')+'Z')<300000}));
    return json({ok:true,devices,policy:{paid_fallback:false,arbitrary_commands:false,public_local_ports:false}});
   }
   if(method==='POST'&&path==='enrollment-codes'){
@@ -61,7 +61,6 @@ export async function onRequest({request,env}){
   }
   if(method==='POST'&&path==='jobs/claim'){
    const node=await deviceFor(request,db);if(!node)return json({error:'Perangkat tidak terdaftar atau token dicabut.'},401);
-   await db.prepare('UPDATE cms_local_nodes SET last_seen_at=CURRENT_TIMESTAMP WHERE id=?').bind(node.id).run();
    const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE admin_id=(SELECT owner_admin_id FROM cms_local_nodes WHERE id=?) AND (status='queued' OR (status='leased' AND datetime(lease_expires_at)<CURRENT_TIMESTAMP)) ORDER BY created_at LIMIT 1").bind(node.id).first();
    if(!candidate)return json({ok:true,job:null});
    const lease=hex(32),expiry=new Date(Date.now()+300000).toISOString();
