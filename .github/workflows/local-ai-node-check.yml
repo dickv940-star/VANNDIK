@@ -25,6 +25,8 @@ jobs:
         run: |
           node --check 'functions/api/cms/[[path]].js'
           node --check 'functions/api/cms/local-node/[[path]].js'
+      - name: Check whitespace errors
+        run: git diff --check
       - name: Install website dependencies
         run: npm install
       - name: Build Astro website
