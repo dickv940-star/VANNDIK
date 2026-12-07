@@ -1,2 +1,2 @@
-"""VANNDIK Local AI Node — safe local capability discovery starter."""
-__version__ = "0.1.0"
+"""VANNDIK Local AI Node — outbound-only Ollama companion."""
+__version__ = "0.2.0"
