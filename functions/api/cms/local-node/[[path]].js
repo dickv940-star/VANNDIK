@@ -70,7 +70,7 @@ export async function onRequest({request,env}){
   }
   if(method==='POST'&&path==='jobs/claim'){
    const node=await deviceFor(request,db);if(!node)return json({error:'Perangkat tidak terdaftar atau token dicabut.'},401);
-   const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE admin_id=(SELECT owner_admin_id FROM cms_local_nodes WHERE id=?) AND (status='queued' OR (status='leased' AND datetime(lease_expires_at)<CURRENT_TIMESTAMP)) undefined").bind(node.id).first();
+   const candidate=await db.prepare("SELECT id FROM cms_local_node_jobs WHERE admin_id=(SELECT owner_admin_id FROM cms_local_nodes WHERE id=?) AND (status='queued' OR (status='leased' AND datetime(lease_expires_at)<CURRENT_TIMESTAMP) ORDER BY created_at,rowid LIMIT 1").bind(node.id).first();
    if(!candidate)return json({ok:true,job:null});
    const lease=hex(32),expiry=new Date(Date.now()+300000).toISOString();
    const updated=await db.prepare("UPDATE cms_local_node_jobs SET status='leased',node_id=?,lease_token_hash=?,lease_expires_at=?,attempts=attempts+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND (status='queued' OR (status='leased' AND datetime(lease_expires_at)<CURRENT_TIMESTAMP))").bind(node.id,await sha(lease),expiry,candidate.id).run();
