@@ -25,10 +25,10 @@ export async function onRequest({request,env}){
  if(!env.CMS_DB)return json({error:'Database CMS belum terhubung.'},503);
  const url=new URL(request.url),path=url.pathname.replace(/^\/api\/cms\/local-node\/?/,'').replace(/\/$/,''),method=request.method.toUpperCase(),db=env.CMS_DB;
  try{
-  if(['','status','devices','enrollment-codes','claim'].includes(path))await ensure(db);
   if(method==='GET'&&(path===''||path==='status'||path==='devices')){
    if(!sameOrigin(request))return json({error:'Origin tidak diizinkan.'},403);
    const admin=await adminFor(request,db);if(!admin)return json({error:'Sesi admin tidak valid.'},401);
+   await ensure(db);
    const rows=await db.prepare('SELECT id,label,status,capabilities_json,last_seen_at,created_at,revoked_at FROM cms_local_nodes ORDER BY created_at DESC LIMIT 20').all();
    const devices=(rows.results||[]).map(n=>({...n,online:n.status==='active'&&!!n.last_seen_at&&Date.now()-Date.parse(n.last_seen_at.replace(' ','T')+'Z')<300000}));
    return json({ok:true,devices,policy:{paid_fallback:false,arbitrary_commands:false,public_local_ports:false}});
@@ -37,6 +37,7 @@ export async function onRequest({request,env}){
    if(!sameOrigin(request,true))return json({error:'Origin tidak diizinkan.'},403);
    const admin=await adminFor(request,db);if(!admin)return json({error:'Sesi admin tidak valid.'},401);
    if(admin.role!=='owner')return json({error:'Hanya owner yang dapat mendaftarkan perangkat AI lokal.'},403);
+   await ensure(db);
    const data=await body(request,4000),label=String(data.label||'VANNDIK Windows Node').trim().slice(0,80)||'VANNDIK Local Node',code=hex(24),expires=new Date(Date.now()+600000).toISOString();
    await db.prepare("DELETE FROM cms_local_node_enrollment_codes WHERE used_at IS NOT NULL OR expires_at<?").bind(new Date().toISOString()).run();
    await db.prepare('INSERT INTO cms_local_node_enrollment_codes(id,code_hash,created_by,expires_at) VALUES(?,?,?,?)').bind(uid(),await sha(code),admin.id,expires).run();
