@@ -2657,7 +2657,7 @@ export async function onRequest({ request, env }) {
       return json({stats,activity:activity.results||[]});
     }
     if(path==='policy-review'&&method==='GET'){
-      const rows=await env.CMS_DB.prepare("SELECT id,type,title,slug,excerpt,category,status,image_url,image_rights_confirmed,policy_review_confirmed,image_credit,image_license_url,published_at,updated_at FROM cms_content WHERE type IN ('article','news') AND status IN ('published','draft','scheduled') ORDER BY CASE WHEN status='published' THEN 0 ELSE 1 END,updated_at DESC LIMIT 500").all();
+      const rows=await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.category,c.status,c.image_url,c.image_rights_confirmed,c.policy_review_confirmed,c.image_credit,c.image_license_url,c.published_at,c.updated_at,LENGTH(COALESCE(c.body,'')) AS body_chars,COALESCE(s.seo_score,0) AS seo_score,COALESCE(s.seo_title,'') AS seo_title,COALESCE(s.seo_description,'') AS seo_description,COALESCE(s.seo_checks,'{}') AS seo_checks FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.type IN ('article','news') AND c.status IN ('published','draft','scheduled') ORDER BY CASE WHEN c.status='published' THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 500").all();
       const items=rows.results||[];
       const published=items.filter(item=>item.status==='published');
       const unverified=published.filter(item=>Number(item.image_rights_confirmed)!==1||Number(item.policy_review_confirmed)!==1||!String(item.image_credit||'').trim());
