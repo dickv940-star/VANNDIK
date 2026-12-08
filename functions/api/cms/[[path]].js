@@ -2657,7 +2657,7 @@ export async function onRequest({ request, env }) {
       return json({stats,activity:activity.results||[]});
     }
     if(path==='policy-review'&&method==='GET'){
-      const rows=await env.CMS_DB.prepare("SELECT id,type,title,slug,status,image_url,image_rights_confirmed,policy_review_confirmed,image_credit,image_license_url,published_at,updated_at FROM cms_content WHERE type IN ('article','news') AND status IN ('published','draft','scheduled') ORDER BY CASE WHEN status='published' THEN 0 ELSE 1 END,updated_at DESC LIMIT 500").all();
+      const rows=await env.CMS_DB.prepare("SELECT id,type,title,slug,excerpt,category,status,image_url,image_rights_confirmed,policy_review_confirmed,image_credit,image_license_url,published_at,updated_at FROM cms_content WHERE type IN ('article','news') AND status IN ('published','draft','scheduled') ORDER BY CASE WHEN status='published' THEN 0 ELSE 1 END,updated_at DESC LIMIT 500").all();
       const items=rows.results||[];
       const published=items.filter(item=>item.status==='published');
       const unverified=published.filter(item=>Number(item.image_rights_confirmed)!==1||Number(item.policy_review_confirmed)!==1||!String(item.image_credit||'').trim());
