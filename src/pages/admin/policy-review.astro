@@ -31,92 +31,29 @@
   <p class="sub">Periksa hak gambar dan lima unsur editorial secara terpisah. Review hanya dinyatakan selesai setelah semua unsur diperiksa manusia dan catatan bukti ditulis. Tanda centang bukan hasil deteksi otomatis.</p>
   <div class="stats">
     <article class="stat"><span>Konten terbit</span><b id="published">—</b><small>Berita dan artikel</small></article>
-    <article class="stat"><span>Sudah diverifikasi</span><b id="verified">—</b><small>Hak gambar + review redaksi</small></article>
+    <article class="stat"><span>Sudah diverifikasi</span><b id="verified">—</b><small>Status bukti sah yang tercatat</small></article>
     <article class="stat"><span>Menunggu pemeriksaan</span><b id="remaining">—</b><small>Termasuk kredit gambar kosong</small></article>
-    <article class="stat"><span>Total dalam antrean</span><b id="total">—</b><small>Termasuk draft dan terjadwal</small></article>
+    <article class="stat"><span>Disaring otomatis</span><b id="autoScreened">—</b><small>Lolos pola awal, belum terverifikasi</small></article>
   </div>
-  <div class="notice">
-    Checklist ini adalah kontrol mutu internal, bukan jaminan persetujuan AdSense. Untuk gambar pihak ketiga, periksa izin/lisensi, batas pemakaian, atribusi, dan penggunaan komersial. Untuk gambar AI, pastikan asal-usul prompt dan tidak ada unsur pihak ketiga yang melanggar hak. Jangan tandai review selesai tanpa membaca naskah dan memeriksa sumber.
-  </div>
+  <div class="notice">Pemeriksaan otomatis membaca naskah, mendeteksi tautan sumber, dan memeriksa kelengkapan metadata gambar. Hasilnya penyaringan awal, bukan bukti lisensi, verifikasi fakta, atau jaminan persetujuan AdSense. Konten dengan bukti yang tidak dapat diverifikasi tetap ditahan.</div>
   <div class="toolbar">
     <input id="search" class="search" type="search" placeholder="Cari judul, kategori, ringkasan, atau slug…">
     <button class="btn" id="refresh" type="button">↻ Muat ulang</button>
-    <button class="btn primary" id="save" type="button">Simpan verifikasi</button>
+    <span class="btn" id="autoStatus" aria-live="polite">Pemindaian otomatis aktif</span>
   </div>
   <div id="message" class="status" role="status" aria-live="polite">Memuat daftar editorial…</div>
   <div id="list" class="list"><div class="empty">Menyiapkan konten…</div></div>
   <div class="footer">Pemeriksaan ini membantu proses kepatuhan internal VANNDIK. Google tetap menentukan kelayakan situs, konten, dan penayangan iklan.</div>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-let items=[];
-const reviewFields=[
-  ['accuracy','Akurasi fakta','Cocokkan nama, tanggal, angka, kutipan, dan klaim utama dengan sumber primer atau sumber tepercaya.'],
-  ['originality','Orisinalitas','Pastikan naskah bukan salinan atau parafrasa tipis; tambahkan sintesis dan sudut pandang redaksi.'],
-  ['reader_value','Manfaat pembaca','Pastikan ada penjelasan, konteks, langkah, data, atau wawasan yang benar-benar membantu pembaca.'],
-  ['context','Konteks dan keberimbangan','Periksa kronologi, batasan data, atribusi, pembaruan, serta konteks yang mencegah salah tafsir.'],
-  ['publisher_policy','Kebijakan penayang','Periksa privasi, hak cipta, konten sensitif/berbahaya, klaim menyesatkan, dan standar penerbit.']
-];
-const parseChecks=value=>{try{return JSON.parse(value||'{}')}catch{return {}}};
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(method='GET',payload){
-  const response=await fetch('/api/cms/policy-review',{method,credentials:'same-origin',headers:method==='GET'?{}:{'content-type':'application/json'},body:method==='GET'?undefined:JSON.stringify(payload||{})});
-  const data=await response.json().catch(()=>({}));
-  if(response.status===401){location.href='/admin/';throw new Error('Sesi admin berakhir.')}
-  if(!response.ok)throw new Error(data.error||'Permintaan gagal.');
-  return data;
-}
-function summary(data){
-  $('published').textContent=Number(data.published||0).toLocaleString('id-ID');
-  $('verified').textContent=Number(data.verified||0).toLocaleString('id-ID');
-  $('remaining').textContent=Number(data.remaining||0).toLocaleString('id-ID');
-  $('total').textContent=Number(data.total||0).toLocaleString('id-ID');
-}
-function render(){
-  const query=$('search').value.toLowerCase().trim();
-  const filtered=items.filter(item=>(item.title+' '+item.slug+' '+item.type+' '+(item.category||'')+' '+(item.excerpt||'')).toLowerCase().includes(query));
-  $('list').innerHTML=filtered.length?filtered.map(item=>{
-    const status=item.status==='published'?'TERBIT':item.status==='draft'?'DRAFT':'TERJADWAL';
-    const image=item.image_url?'<img src="'+esc(item.image_url)+'" alt="Pratinjau gambar '+esc(item.title)+'" loading="lazy">':'<div class="empty">Gambar belum tersedia</div>';
-    const publicUrl='/konten/?slug='+encodeURIComponent(item.slug||'');const chars=Number(item.body_chars||0);const seo=Number(item.seo_score||0);const checks=parseChecks(item.editorial_checks_json);
-    const reviewMarkup=reviewFields.map(([key,label,description])=>'<label><input data-review-field="'+key+'" type="checkbox" '+(checks[key]===true?'checked':'')+'><span><b>'+label+'</b><br>'+description+'</span></label>').join('');
-    return '<article class="item" data-id="'+esc(item.id)+'"><div class="preview">'+image+(item.image_url?'<a href="'+esc(item.image_url)+'" target="_blank" rel="noopener noreferrer">Buka gambar asli ↗</a>':'')+'<small class="meta">'+status+' · '+esc(item.type)+'</small></div><div class="main"><h2 class="title">'+esc(item.title)+'</h2><div class="meta">/'+esc(item.slug)+'</div><div class="quality"><div><b>'+chars.toLocaleString('id-ID')+' karakter isi</b><small>Ukuran naskah; bukan penilaian mutu otomatis</small></div><div><b>SEO '+seo+'/100</b><small>'+esc(item.seo_title||'Judul SEO belum tersedia')+'</small><small>'+esc(item.seo_description||'Deskripsi SEO belum tersedia')+'</small><a href="'+esc(publicUrl)+'" target="_blank" rel="noopener noreferrer">Buka halaman konten ↗</a></div></div><div class="fields"><label class="field">Kredit / pemilik gambar<input data-field="image_credit" maxlength="300" value="'+esc(item.image_credit||'')+'" placeholder="Nama kreator / Karya sendiri — VANNDIK"></label><label class="field">URL lisensi / sumber gambar<input data-field="image_license_url" type="url" value="'+esc(item.image_license_url||'')+'" placeholder="https://... (bila berlaku)"></label></div><div class="checks"><label><input data-field="image_rights_confirmed" type="checkbox" '+(Number(item.image_rights_confirmed)===1?'checked':'')+'> Saya telah memastikan hak, lisensi, atau izin penggunaan gambar ini, termasuk izin penggunaan komersial bila diperlukan.</label></div><small class="help">Jangan konfirmasi hak gambar hanya karena file tersimpan di Drive. Untuk gambar AI, pastikan benar-benar dibuat dari prompt Anda dan tidak meniru karakter, merek, karya, atau orang yang haknya dimiliki pihak lain. Untuk foto pihak ketiga, periksa lisensi dan syarat atribusi.</small><div class="review-checks">'+reviewMarkup+'</div><label class="review-note">Catatan pemeriksaan redaksi (wajib minimal 30 karakter untuk menyelesaikan review)<textarea data-review-note maxlength="2000" placeholder="Tuliskan sumber yang diperiksa, fakta yang dicocokkan, nilai tambah/orisinalitas, serta perbaikan yang dilakukan…">'+esc(item.editorial_review_note||'')+'</textarea></label><div class="status" data-status>'+(Number(item.image_rights_confirmed)===1&&Number(item.policy_review_confirmed)===1&&String(item.image_credit||'').trim()?'Terverifikasi':'Menunggu pemeriksaan')+'</div></div></article>';
-  }).join(''):'<div class="empty">Tidak ada konten yang cocok.</div>';
-}
-async function load(){
-  $('message').textContent='Memuat daftar editorial…';
-  try{
-    const data=await api();
-    items=data.items||[];
-    summary(data);
-    render();
-    $('message').textContent='Daftar berhasil dimuat. Perubahan centang belum tersimpan sampai tombol “Simpan verifikasi” ditekan.';
-  }catch(error){$('message').textContent=error.message;$('list').innerHTML='<div class="empty">'+esc(error.message)+'</div>';}
-}
-$('list').addEventListener('change',event=>{
-  const row=event.target.closest('.item');if(!row)return;
-  const state=row.querySelector('[data-status]');if(state)state.textContent='Ada perubahan yang belum disimpan';
-});
-$('search').addEventListener('input',render);
-$('refresh').addEventListener('click',load);
-$('save').addEventListener('click',async()=>{
-  const rows=[...$('list').querySelectorAll('.item')];
-  const changes=rows.map(row=>{
-    const current=items.find(item=>String(item.id)===row.dataset.id);if(!current)return null;
-    const value=name=>row.querySelector('[data-field="'+name+'"]');
-    const editorial_checks=Object.fromEntries(reviewFields.map(([key])=>[key,row.querySelector('[data-review-field="'+key+'"]').checked]));
-    return {id:current.id,image_credit:value('image_credit').value.trim(),image_license_url:value('image_license_url').value.trim(),image_rights_confirmed:value('image_rights_confirmed').checked,editorial_checks,editorial_review_note:row.querySelector('[data-review-note]').value.trim()};
-  }).filter(Boolean);
-  if(!changes.length){$('message').textContent='Tidak ada konten untuk disimpan.';return;}
-  const button=$('save');button.disabled=true;button.textContent='Menyimpan…';
-  try{
-    const result=await api('POST',{items:changes});
-    $('message').textContent=result.updated+' konten berhasil diperbarui. Memuat status terbaru…';
-    await load();
-  }catch(error){$('message').textContent=error.message;}
-  finally{button.disabled=false;button.textContent='Simpan verifikasi';}
-});
-load();
+const $=id=>document.getElementById(id);let items=[];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(){const r=await fetch('/api/cms/policy-review',{credentials:'same-origin'});const d=await r.json().catch(()=>({}));if(r.status===401){location.href='/admin/';throw new Error('Sesi admin berakhir.')}if(!r.ok)throw new Error(d.error||'Permintaan gagal.');return d;}
+function summary(d){$('published').textContent=Number(d.published||0).toLocaleString('id-ID');$('verified').textContent=Number(d.verified||0).toLocaleString('id-ID');$('remaining').textContent=Number(d.remaining||0).toLocaleString('id-ID');$('autoScreened').textContent=Number(d.auto_screened||0).toLocaleString('id-ID');}
+const labels={manuscript:'Kelengkapan naskah',source_links:'Tautan sumber',image_origin:'Asal gambar',image_license:'Lisensi dan atribusi',ai_provenance:'Asal-usul gambar AI',editorial_policy:'Penyaringan kebijakan'};
+function render(){const q=$('search').value.toLowerCase().trim();const list=items.filter(x=>(x.title+' '+x.slug+' '+x.type+' '+(x.category||'')+' '+(x.excerpt||'')).toLowerCase().includes(q));$('list').innerHTML=list.length?list.map(x=>{const a=x.auto_review||{checks:{},status:'needs_evidence'};const checks=Object.entries(a.checks||{}).map(([k,v])=>'<div><b>'+esc(labels[k]||k)+' · '+esc(v.status)+'</b><small>'+esc(v.detail)+'</small></div>').join('');const sources=(a.source_urls||[]).map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(u)+'</a>').join('<br>')||'<small>Tidak ada tautan eksternal terdeteksi.</small>';const image=x.image_url?'<img src="'+esc(x.image_url)+'" alt="Pratinjau '+esc(x.title)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="empty">Gambar belum tersedia</div>';return '<article class="item"><div class="preview">'+image+'<a href="/konten/'+encodeURIComponent(x.slug||'')+'/" target="_blank" rel="noopener noreferrer">Buka konten ↗</a><small class="meta">'+esc(x.status)+' · '+esc(x.type)+'</small></div><div class="main"><h2 class="title">'+esc(x.title)+'</h2><div class="meta">Pemindaian otomatis · '+Number(a.word_count||0)+' kata · '+(a.status==='screened_not_verified'?'Penyaringan awal selesai':'BUKTI BELUM LENGKAP')+'</div><div class="quality">'+checks+'</div><div class="quality"><div><b>Sumber terdeteksi</b><small>'+sources+'</small></div><div><b>Keputusan otomatis</b><small>'+(a.status==='screened_not_verified'?'Lolos pemeriksaan pola saja. BUKAN persetujuan editorial atau bukti lisensi.':'Tahan: bukti belum lengkap atau perlu verifikasi lebih lanjut.')+'</small></div></div></div></article>';}).join(''):'<div class="empty">Tidak ada konten yang cocok.</div>';}
+async function load(){$('message').textContent='Memindai seluruh naskah dan metadata secara otomatis…';$('autoStatus').textContent='Pemindaian berlangsung…';try{const d=await api();items=d.items||[];summary(d);render();$('message').textContent='Pemindaian selesai untuk '+items.length+' konten. Tidak ada centang, status review, atau status publikasi yang diubah.';$('autoStatus').textContent='Pemindaian selesai';}catch(e){$('message').textContent=e.message;$('autoStatus').textContent='Pemindaian gagal';$('list').innerHTML='<div class="empty">'+esc(e.message)+'</div>';}}
+$('search').addEventListener('input',render);$('refresh').addEventListener('click',load);load();
 </script>
 </body>
 </html>
