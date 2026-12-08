@@ -2660,13 +2660,33 @@ export async function onRequest({ request, env }) {
       for (const row of rows.results||[]) { stats[row.type]+=Number(row.total); stats[row.status]=(stats[row.status]||0)+Number(row.total); }
       return json({stats,activity:activity.results||[]});
     }
+function automatedPolicyScreen(item) {
+  const plain = value => String(value || '').replace(/<[^>]*>/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[[^\]]+\]\(https?:\/\/[^)]+\)/g, ' ').replace(/https?:\/\/\S+/g, ' ').replace(/[#*_>~]/g, ' ').replace(/\s+/g, ' ').trim();
+  const words = plain(item.body).split(/\s+/).filter(Boolean);
+  const urls = [...new Set((String(item.body || '').match(/https?:\/\/[^\s"'<>\])}]+/gi) || []).map(url => url.replace(/[.,;!?]+$/, '')))];
+  const sources = urls.filter(url => { try { return new URL(url).hostname !== 'vanndik.pages.dev'; } catch { return false; } });
+  const image = String(item.image_url || '').trim(), credit = String(item.image_credit || '').trim(), license = String(item.image_license_url || '').trim();
+  const host = (() => { try { return new URL(image).hostname.toLowerCase(); } catch { return ''; } })();
+  const checks = {
+    manuscript: {status: words.length >= (item.type === 'article' ? 300 : 240) && String(item.title||'').trim().length >= 12 && String(item.excerpt||'').trim().length >= 80 ? 'pass':'hold', detail: words.length+' kata terdeteksi; ini pemeriksaan kelengkapan, bukan kualitas.'},
+    source_links: {status:sources.length?'evidence':'hold', detail:sources.length+' tautan eksternal ditemukan; kecocokan klaim dengan sumber belum diverifikasi.'},
+    image_origin: {status:image?'evidence':'hold', detail:image?'URL gambar tersedia ('+(host||'path lokal')+'); visual dan asal-usul file belum diperiksa.':'Gambar utama tidak tersedia.'},
+    image_license: {status:credit&&license?'evidence':'hold', detail:credit&&license?'Kredit dan URL lisensi tercatat; batas penggunaan, atribusi, dan hak komersial belum dipastikan.':'Kredit atau URL bukti lisensi belum lengkap.'},
+    ai_provenance: {status:/chatgpt|openai|ai-generated|dall.?e|prompt/i.test(credit)&&license?'evidence':'hold', detail:'Prompt asli dan unsur pihak ketiga tidak dapat dibuktikan dari metadata yang tersedia.'},
+    editorial_policy: {status:/(?:SEO VANNDIK Media|BUATKAN BERITA VERSI VANNDIK MEDIA|Berikut versi final|Saran redaksi|Keyword pendukung|Target pembaca\s*:)/i.test(String(item.body||''))?'hold':'screened', detail:'Pola instruksi internal dipindai; akurasi, orisinalitas substantif, dan kebijakan tetap perlu bukti.'}
+  };
+  const issues=Object.entries(checks).filter(([,v])=>v.status==='hold').map(([k])=>k);
+  return {status:issues.length?'needs_evidence':'screened_not_verified',checks,issues,word_count:words.length,source_urls:sources};
+}
+
     if(path==='policy-review'&&method==='GET'){
       await ensureEditorialReviewTable(env);
-      const rows=await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.category,c.status,c.image_url,c.image_rights_confirmed,c.policy_review_confirmed,c.image_credit,c.image_license_url,c.published_at,c.updated_at,LENGTH(COALESCE(c.body,'')) AS body_chars,COALESCE(s.seo_score,0) AS seo_score,COALESCE(s.seo_title,'') AS seo_title,COALESCE(s.seo_description,'') AS seo_description,COALESCE(s.seo_checks,'{}') AS seo_checks,COALESCE(er.checks_json,'{}') AS editorial_checks_json,COALESCE(er.review_note,'') AS editorial_review_note,er.reviewed_at AS editorial_reviewed_at FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_editorial_reviews er ON er.content_id=c.id WHERE c.type IN ('article','news') AND c.status IN ('published','draft','scheduled') ORDER BY CASE WHEN c.status='published' THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 500").all();
-      const items=rows.results||[];
+      const rows=await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.body,c.category,c.status,c.image_url,c.image_rights_confirmed,c.policy_review_confirmed,c.image_credit,c.image_license_url,c.published_at,c.updated_at,LENGTH(COALESCE(c.body,'')) AS body_chars,COALESCE(s.seo_score,0) AS seo_score,COALESCE(s.seo_title,'') AS seo_title,COALESCE(s.seo_description,'') AS seo_description,COALESCE(s.seo_checks,'{}') AS seo_checks,COALESCE(er.checks_json,'{}') AS editorial_checks_json,COALESCE(er.review_note,'') AS editorial_review_note,er.reviewed_at AS editorial_reviewed_at FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_editorial_reviews er ON er.content_id=c.id WHERE c.type IN ('article','news') AND c.status IN ('published','draft','scheduled') ORDER BY CASE WHEN c.status='published' THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 500").all();
+      const items=(rows.results||[]).map(item=>({...item,auto_review:automatedPolicyScreen(item)}));
       const published=items.filter(item=>item.status==='published');
       const unverified=published.filter(item=>Number(item.image_rights_confirmed)!==1||Number(item.policy_review_confirmed)!==1||!String(item.image_credit||'').trim());
-      return json({items,total:items.length,published:published.length,verified:published.length-unverified.length,remaining:unverified.length});
+      const autoScreened=items.filter(item=>item.auto_review.status==='screened_not_verified').length;
+      return json({items,total:items.length,published:published.length,verified:published.length-unverified.length,remaining:unverified.length,auto_screened:autoScreened,automation:'screening_only_no_attestation'});
     }
     if(path==='policy-review'&&method==='POST'){
       await ensureEditorialReviewTable(env);
