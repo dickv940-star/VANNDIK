@@ -19,7 +19,7 @@ const contentPath = row => {
   const encoded = encodeURIComponent(slug);
   if (row.type === 'product') return '/produk/' + encoded + '/';
   // Articles, news, apps, and games use the shared server-rendered content detail route.
-  return '/konten/' + encoded + '/';
+  return '/konten/?slug=' + encoded;
 };
 const canonicalFor = (value, fallback, type) => {
   if (['news', 'article', 'app', 'game'].includes(type)) return fallback ? new URL(fallback, BASE).href : '';
