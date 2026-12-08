@@ -8,7 +8,7 @@ import SecondaryLayout from '../layouts/SecondaryLayout.astro';
     <p>Bagaimana VANNDIK menggunakan informasi untuk menjalankan layanan, memahami penggunaan situs, dan menampilkan iklan.</p>
   </section>
   <main class="privacy-content">
-    <div class="privacy-updated">Terakhir diperbarui: 6 Desember 2026</div>
+    <div class="privacy-updated">Terakhir diperbarui: 8 Desember 2026</div>
     <p class="privacy-intro">VANNDIK menghargai privasi pengunjung. Kebijakan ini menjelaskan informasi yang dapat diproses ketika Anda mengakses <strong>vanndik.pages.dev</strong>, menggunakan fitur situs, berlangganan notifikasi, atau mengikuti tautan ke layanan pihak ketiga.</p>
 
     <section><h2>1. Informasi yang diproses</h2>
@@ -68,17 +68,21 @@ import SecondaryLayout from '../layouts/SecondaryLayout.astro';
     <div class="privacy-note">Kebijakan ini menjelaskan praktik pemrosesan data VANNDIK, tetapi bukan persetujuan otomatis atas cookie atau iklan personalisasi. Penggunaan layanan pihak ketiga tetap tunduk pada ketentuan masing-masing penyedia dan pilihan privasi yang tersedia bagi pengunjung.</div>
   </main>
   <style is:global>
-    .privacy-content{width:min(900px,calc(100% - 48px));margin:0 auto;padding:48px 0 90px;color:#c2ccdc;font-size:14px;line-height:1.9}
-    .privacy-updated{margin-bottom:22px;color:#77b9e8;font-size:11px;font-weight:700;letter-spacing:1px}
-    .privacy-intro{padding:22px 24px;border:1px solid rgba(91,151,224,.25);border-left:3px solid #42d9ff;background:linear-gradient(120deg,#101b2b,#0b111b);color:#e0e9f6}
-    .privacy-content section{padding:22px 0;border-bottom:1px solid rgba(143,160,196,.14)}
-    .privacy-content h2{margin:0 0 12px;color:#f0f5ff;font:700 19px/1.4 Manrope,sans-serif;letter-spacing:-.3px}
+    .privacy-content{width:min(820px,calc(100% - 48px));margin:0 auto;padding:42px 0 88px;color:#c2ccdc;font-size:14px;line-height:1.85}
+    .privacy-updated{display:inline-flex;align-items:center;margin:0 0 18px;padding:6px 10px;border:1px solid rgba(91,151,224,.22);border-radius:999px;background:rgba(17,34,55,.5);color:#93c5fd;font-size:10px;font-weight:700;letter-spacing:.7px}
+    .privacy-intro{margin:0 0 16px;padding:22px 24px;border:1px solid rgba(91,151,224,.22);border-left:3px solid #42d9ff;border-radius:8px;background:linear-gradient(120deg,#101b2b,#0b111b);color:#e0e9f6}
+    .privacy-content section{margin:14px 0;padding:23px 24px;border:1px solid rgba(143,160,196,.14);border-radius:8px;background:linear-gradient(145deg,rgba(17,24,39,.76),rgba(10,14,23,.82))}
+    .privacy-content h2{margin:0 0 12px;color:#f0f5ff;font:750 18px/1.4 Manrope,sans-serif;letter-spacing:-.35px}
     .privacy-content p{margin:9px 0}
-    .privacy-content ul{padding-left:22px}
+    .privacy-content p:last-child{margin-bottom:0}
+    .privacy-content ul{margin:10px 0 0;padding-left:21px}
     .privacy-content li{margin:8px 0;padding-left:4px}
+    .privacy-content li::marker{color:#69b8f6}
     .privacy-content strong{color:#edf5ff}
-    .privacy-content a{color:#70cdeb;text-decoration:underline;text-underline-offset:3px}
-    .privacy-note{margin-top:25px;padding:17px 20px;border:1px solid rgba(91,151,224,.2);border-radius:6px;color:#9fadc2;font-size:12px}
-    @media(max-width:680px){.privacy-content{width:calc(100% - 40px);padding:34px 0 60px}.privacy-content h2{font-size:17px}.privacy-intro{padding:18px}}
+    .privacy-content a{color:#80d5f1;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+    .privacy-content a:hover{color:#c0efff}
+    .privacy-content a:focus-visible{outline:2px solid #70cdeb;outline-offset:3px;border-radius:2px}
+    .privacy-note{margin-top:18px;padding:18px 20px;border:1px solid rgba(91,151,224,.2);border-radius:8px;background:rgba(13,29,48,.45);color:#aab8cb;font-size:12px;line-height:1.85}
+    @media(max-width:680px){.privacy-content{width:calc(100% - 36px);padding:28px 0 60px;font-size:13px}.privacy-intro{padding:18px}.privacy-content section{margin:11px 0;padding:19px 17px}.privacy-content h2{font-size:16px}.privacy-note{padding:15px 16px}}
   </style>
 </SecondaryLayout>
