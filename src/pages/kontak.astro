@@ -1,0 +1,50 @@
+---
+import SecondaryLayout from '../layouts/SecondaryLayout.astro';
+const email = 'dickv940@gmail.com';
+---
+<SecondaryLayout title="Kontak VANNDIK" description="Hubungi tim VANNDIK untuk pertanyaan, koreksi informasi, masukan, kerja sama, dan permintaan terkait privasi." active="/kontak/">
+  <section class="page-hero">
+    <div class="page-eyebrow">KOMUNIKASI & LAYANAN PENGUNJUNG</div>
+    <h1>Hubungi <span>VANNDIK.</span></h1>
+    <p>Kami terbuka terhadap pertanyaan, masukan, koreksi informasi, dan komunikasi profesional mengenai ekosistem digital VANNDIK.</p>
+  </section>
+  <main class="page-content contact-content">
+    <section class="contact-card">
+      <span class="contact-label">KANAL KOMUNIKASI RESMI</span>
+      <h2>Hubungi pengelola VANNDIK</h2>
+      <p>Gunakan alamat email berikut untuk menyampaikan pesan. Agar kami dapat memahami kebutuhan Anda, sertakan subjek yang jelas dan tautan halaman terkait jika pesan menyangkut konten di situs.</p>
+      <a class="contact-email" href={`mailto:${email}`}>{email}</a>
+      <a class="contact-button" href={`mailto:${email}?subject=${encodeURIComponent('Pesan untuk VANNDIK')}`}>Kirim email <span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="contact-topics">
+      <h2>Hal yang dapat disampaikan</h2>
+      <div class="topic-grid">
+        <article><h3>Pertanyaan umum</h3><p>Informasi tentang VANNDIK, fitur, konten, dan cara menggunakan website.</p></article>
+        <article><h3>Koreksi dan klarifikasi</h3><p>Laporkan kekeliruan dengan menyertakan URL, bagian yang perlu diperiksa, serta sumber pendukung yang dapat diverifikasi.</p></article>
+        <article><h3>Hak cipta dan materi</h3><p>Sampaikan pertanyaan atau pemberitahuan terkait penggunaan teks, gambar, merek, maupun materi yang ditampilkan di situs.</p></article>
+        <article><h3>Privasi dan data</h3><p>Ajukan pertanyaan atau permintaan terkait praktik privasi melalui kanal email resmi ini.</p></article>
+        <article><h3>Kerja sama</h3><p>Kirim proposal kerja sama, kemitraan, atau komunikasi profesional yang relevan dengan kegiatan VANNDIK.</p></article>
+        <article><h3>Masukan pengunjung</h3><p>Bagikan saran untuk membantu meningkatkan kualitas informasi, aksesibilitas, dan pengalaman pengguna.</p></article>
+      </div>
+    </section>
+    <p class="contact-note">Pesan akan ditinjau oleh pengelola. Waktu respons dapat berbeda bergantung pada jenis dan kelengkapan permintaan. Mohon jangan mengirimkan kata sandi, kode verifikasi, atau informasi keuangan rahasia melalui email.</p>
+  </main>
+  <style>
+    .contact-content{padding-bottom:85px}
+    .contact-card{padding:34px;border:1px solid rgba(66,217,255,.25);background:radial-gradient(ellipse at 90% 0%,#1769ff20,transparent 45%),linear-gradient(145deg,#111522,#090b12);border-radius:10px}
+    .contact-label{font-size:9px;letter-spacing:1.8px;color:#39ff88;font-weight:700}
+    .contact-card h2,.contact-topics>h2{font:700 25px Manrope,sans-serif;color:#f2f6ff;letter-spacing:-.8px;margin:17px 0 12px}
+    .contact-card p{max-width:720px;color:#a4b1c4;font-size:13px;line-height:1.9}
+    .contact-email{display:block;width:fit-content;margin:23px 0;color:#42d9ff;font-size:clamp(18px,3vw,25px);font-weight:700;text-decoration:underline;text-underline-offset:5px}
+    .contact-button{display:inline-flex;align-items:center;gap:22px;padding:12px 17px;border-radius:5px;background:linear-gradient(105deg,#1769ff,#7545ff);color:white;font-size:11px;font-weight:700}
+    .contact-button span{font-size:16px}
+    .contact-topics{margin-top:50px}
+    .contact-topics>h2{margin:0 0 20px}
+    .topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+    .topic-grid article{padding:22px;border:1px solid rgba(143,160,196,.16);background:#0c101a;border-radius:7px}
+    .topic-grid h3{margin:0 0 9px;color:#eaf1fc;font:700 15px Manrope,sans-serif}
+    .topic-grid p{margin:0;color:#9ba8bb;font-size:12px;line-height:1.85}
+    .contact-note{margin-top:25px;padding:16px 18px;border-left:2px solid #39ff88;background:#39ff880c;color:#9eacc0;font-size:11px;line-height:1.85}
+    @media(max-width:650px){.contact-content{padding-bottom:60px}.contact-card{padding:23px}.contact-card h2,.contact-topics>h2{font-size:21px}.topic-grid{grid-template-columns:1fr}}
+  </style>
+</SecondaryLayout>
