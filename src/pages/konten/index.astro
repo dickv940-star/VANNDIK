@@ -226,7 +226,7 @@ import SecondaryLayout from '../../layouts/SecondaryLayout.astro';
         setMeta('meta[name="description"]','name',seoDescription);
         setMeta('meta[name="keywords"]','name',item.seo_keywords||'');
         setMeta('meta[name="robots"]','name','index,follow,max-image-preview:large');
-        const canonical=['news','article','app','game'].includes(String(item.type||'').toLowerCase())?location.origin+'/konten/?slug='+encodeURIComponent(item.slug||slug):(item.canonical_url||location.origin+'/konten/?slug='+encodeURIComponent(item.slug||slug));
+        const canonical=item.canonical_url||location.origin+'/konten/?slug='+encodeURIComponent(item.slug||slug);
         let canonicalNode=document.head.querySelector('link[rel="canonical"]');if(!canonicalNode){canonicalNode=document.createElement('link');canonicalNode.rel='canonical';document.head.appendChild(canonicalNode);}canonicalNode.href=canonical;
         setMeta('meta[property="og:type"]','property',item.type==='article'?'article':item.type==='news'?'article':'website');
         setMeta('meta[property="og:title"]','property',seoTitle);
