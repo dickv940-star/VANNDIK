@@ -1,6 +1,6 @@
 ---
 import SecondaryLayout from '../layouts/SecondaryLayout.astro';
-const email = 'dickv940@gmail.com';
+const instagram = 'https://www.instagram.com/titik__sunyi/';
 ---
 <SecondaryLayout title="Kontak VANNDIK" description="Hubungi tim VANNDIK untuk pertanyaan, koreksi informasi, masukan, kerja sama, dan permintaan terkait privasi." active="/kontak/">
   <section class="page-hero">
@@ -12,9 +12,9 @@ const email = 'dickv940@gmail.com';
     <section class="contact-card">
       <span class="contact-label">KANAL KOMUNIKASI RESMI</span>
       <h2>Hubungi pengelola VANNDIK</h2>
-      <p>Gunakan alamat email berikut untuk menyampaikan pesan. Agar kami dapat memahami kebutuhan Anda, sertakan subjek yang jelas dan tautan halaman terkait jika pesan menyangkut konten di situs.</p>
-      <a class="contact-email" href={`mailto:${email}`}>{email}</a>
-      <a class="contact-button" href={`mailto:${email}?subject=${encodeURIComponent('Pesan untuk VANNDIK')}`}>Kirim email <span aria-hidden="true">↗</span></a>
+      <p>Hubungi pengelola melalui akun Instagram VANNDIK. Untuk koreksi atau pertanyaan tentang konten, sertakan tautan halaman terkait dan penjelasan yang jelas melalui pesan langsung (DM).</p>
+      <a class="contact-email" href={instagram} target="_blank" rel="noopener noreferrer">@titik__sunyi</a>
+      <a class="contact-button" href={instagram} target="_blank" rel="noopener noreferrer">Kunjungi Instagram <span aria-hidden="true">↗</span></a>
     </section>
     <section class="contact-topics">
       <h2>Hal yang dapat disampaikan</h2>
@@ -22,12 +22,12 @@ const email = 'dickv940@gmail.com';
         <article><h3>Pertanyaan umum</h3><p>Informasi tentang VANNDIK, fitur, konten, dan cara menggunakan website.</p></article>
         <article><h3>Koreksi dan klarifikasi</h3><p>Laporkan kekeliruan dengan menyertakan URL, bagian yang perlu diperiksa, serta sumber pendukung yang dapat diverifikasi.</p></article>
         <article><h3>Hak cipta dan materi</h3><p>Sampaikan pertanyaan atau pemberitahuan terkait penggunaan teks, gambar, merek, maupun materi yang ditampilkan di situs.</p></article>
-        <article><h3>Privasi dan data</h3><p>Ajukan pertanyaan atau permintaan terkait praktik privasi melalui kanal email resmi ini.</p></article>
+        <article><h3>Privasi dan data</h3><p>Ajukan pertanyaan atau permintaan terkait praktik privasi melalui pesan langsung Instagram. Jangan sertakan data rahasia.</p></article>
         <article><h3>Kerja sama</h3><p>Kirim proposal kerja sama, kemitraan, atau komunikasi profesional yang relevan dengan kegiatan VANNDIK.</p></article>
         <article><h3>Masukan pengunjung</h3><p>Bagikan saran untuk membantu meningkatkan kualitas informasi, aksesibilitas, dan pengalaman pengguna.</p></article>
       </div>
     </section>
-    <p class="contact-note">Pesan akan ditinjau oleh pengelola. Waktu respons dapat berbeda bergantung pada jenis dan kelengkapan permintaan. Mohon jangan mengirimkan kata sandi, kode verifikasi, atau informasi keuangan rahasia melalui email.</p>
+    <p class="contact-note">Pesan akan ditinjau oleh pengelola. Waktu respons dapat berbeda bergantung pada jenis dan kelengkapan permintaan. Mohon jangan mengirimkan kata sandi, kode verifikasi, atau informasi keuangan rahasia melalui Instagram.</p>
   </main>
   <style>
     .contact-content{padding-bottom:85px}
