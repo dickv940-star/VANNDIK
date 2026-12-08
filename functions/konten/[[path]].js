@@ -247,7 +247,9 @@ export async function onRequest({ request, env, next }) {
     };
     const preloaded = { ...item, canonical_url: canonical };
 
-    const shell = await next();
+    // A deep /konten/:slug URL has no matching static file. Load the real detail-page shell explicitly,
+    // instead of letting Pages' not-found fallback return the homepage HTML.
+    const shell = await env.ASSETS.fetch(new URL('/konten/', request.url));
     fallbackShell = shell;
     let html = await shell.text();
     html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escapeHtml(title) + '</title>');
