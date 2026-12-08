@@ -9,42 +9,69 @@ const instagram = 'https://www.instagram.com/titik__sunyi/';
     <p>Kami terbuka terhadap pertanyaan, masukan, koreksi informasi, dan komunikasi profesional mengenai ekosistem digital VANNDIK.</p>
   </section>
   <main class="page-content contact-content">
-    <section class="contact-card">
-      <span class="contact-label">KANAL KOMUNIKASI RESMI</span>
-      <h2>Hubungi pengelola VANNDIK</h2>
-      <p>Hubungi pengelola melalui akun Instagram VANNDIK. Untuk koreksi atau pertanyaan tentang konten, sertakan tautan halaman terkait dan penjelasan yang jelas melalui pesan langsung (DM).</p>
-      <a class="contact-email" href={instagram} target="_blank" rel="noopener noreferrer">@titik__sunyi</a>
-      <a class="contact-button" href={instagram} target="_blank" rel="noopener noreferrer">Kunjungi Instagram <span aria-hidden="true">↗</span></a>
+    <section class="contact-card" aria-labelledby="contact-card-title">
+      <div class="contact-copy">
+        <span class="contact-label">KANAL KOMUNIKASI RESMI</span>
+        <h2 id="contact-card-title">Terhubung dengan VANNDIK</h2>
+        <p>Untuk pertanyaan, masukan, koreksi konten, atau kerja sama, silakan hubungi pengelola melalui akun Instagram. Sertakan tautan halaman dan penjelasan yang jelas agar pesan lebih mudah ditindaklanjuti.</p>
+      </div>
+      <div class="contact-channel">
+        <span class="channel-kicker">INSTAGRAM RESMI</span>
+        <a class="contact-profile" href={instagram} target="_blank" rel="noopener noreferrer">
+          <span class="profile-mark" aria-hidden="true">@</span>
+          <span class="profile-details"><strong>@titik__sunyi</strong><small>Pesan langsung melalui DM</small></span>
+          <span class="profile-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="contact-button" href={instagram} target="_blank" rel="noopener noreferrer">Buka profil Instagram <span aria-hidden="true">↗</span></a>
+      </div>
     </section>
-    <section class="contact-topics">
-      <h2>Hal yang dapat disampaikan</h2>
+
+    <section class="contact-topics" aria-labelledby="contact-topics-title">
+      <div class="topics-heading">
+        <div><span class="section-kicker">KAMI SIAP MENERIMA</span><h2 id="contact-topics-title">Apa yang ingin Anda sampaikan?</h2></div>
+        <p>Pilih topik yang paling sesuai agar komunikasi lebih terarah.</p>
+      </div>
       <div class="topic-grid">
         <article><h3>Pertanyaan umum</h3><p>Informasi tentang VANNDIK, fitur, konten, dan cara menggunakan website.</p></article>
         <article><h3>Koreksi dan klarifikasi</h3><p>Laporkan kekeliruan dengan menyertakan URL, bagian yang perlu diperiksa, serta sumber pendukung yang dapat diverifikasi.</p></article>
         <article><h3>Hak cipta dan materi</h3><p>Sampaikan pertanyaan atau pemberitahuan terkait penggunaan teks, gambar, merek, maupun materi yang ditampilkan di situs.</p></article>
-        <article><h3>Privasi dan data</h3><p>Ajukan pertanyaan atau permintaan terkait praktik privasi melalui pesan langsung Instagram. Jangan sertakan data rahasia.</p></article>
+        <article><h3>Privasi dan data</h3><p>Ajukan pertanyaan atau permintaan terkait praktik privasi. Hindari menyertakan data pribadi yang tidak diperlukan.</p></article>
         <article><h3>Kerja sama</h3><p>Kirim proposal kerja sama, kemitraan, atau komunikasi profesional yang relevan dengan kegiatan VANNDIK.</p></article>
         <article><h3>Masukan pengunjung</h3><p>Bagikan saran untuk membantu meningkatkan kualitas informasi, aksesibilitas, dan pengalaman pengguna.</p></article>
       </div>
     </section>
-    <p class="contact-note">Pesan akan ditinjau oleh pengelola. Waktu respons dapat berbeda bergantung pada jenis dan kelengkapan permintaan. Mohon jangan mengirimkan kata sandi, kode verifikasi, atau informasi keuangan rahasia melalui Instagram.</p>
+    <p class="contact-note"><strong>Catatan keamanan</strong><span>Pesan akan ditinjau oleh pengelola dan waktu respons dapat berbeda. Jangan pernah mengirimkan kata sandi, kode verifikasi, atau informasi keuangan rahasia melalui DM.</span></p>
   </main>
   <style>
-    .contact-content{padding-bottom:85px}
-    .contact-card{padding:34px;border:1px solid rgba(66,217,255,.25);background:radial-gradient(ellipse at 90% 0%,#1769ff20,transparent 45%),linear-gradient(145deg,#111522,#090b12);border-radius:10px}
-    .contact-label{font-size:9px;letter-spacing:1.8px;color:#39ff88;font-weight:700}
-    .contact-card h2,.contact-topics>h2{font:700 25px Manrope,sans-serif;color:#f2f6ff;letter-spacing:-.8px;margin:17px 0 12px}
-    .contact-card p{max-width:720px;color:#a4b1c4;font-size:13px;line-height:1.9}
-    .contact-email{display:block;width:fit-content;margin:23px 0;color:#42d9ff;font-size:clamp(18px,3vw,25px);font-weight:700;text-decoration:underline;text-underline-offset:5px}
-    .contact-button{display:inline-flex;align-items:center;gap:22px;padding:12px 17px;border-radius:5px;background:linear-gradient(105deg,#1769ff,#7545ff);color:white;font-size:11px;font-weight:700}
+    .contact-content{padding-top:42px;padding-bottom:88px}
+    .contact-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);align-items:center;gap:38px;padding:38px;border:1px solid rgba(91,151,224,.22);border-radius:12px;background:radial-gradient(ellipse at 12% 0%,rgba(23,105,255,.13),transparent 48%),linear-gradient(145deg,#111827,#0a0e17)}
+    .contact-label,.channel-kicker,.section-kicker{color:#79b8ff;font-size:10px;font-weight:700;letter-spacing:1.6px}
+    .contact-copy h2{margin:14px 0 12px;color:#f2f6ff;font:800 clamp(24px,3vw,32px)/1.2 Manrope,sans-serif;letter-spacing:-1px}
+    .contact-copy p{max-width:590px;margin:0;color:#aab7c9;font-size:14px;line-height:1.9}
+    .contact-channel{padding:23px;border:1px solid rgba(143,160,196,.17);border-radius:9px;background:rgba(5,9,17,.62)}
+    .channel-kicker{display:block;margin-bottom:13px;color:#9cabc0;font-size:9px}
+    .contact-profile{display:flex;align-items:center;gap:13px;padding:13px;border:1px solid rgba(143,160,196,.14);border-radius:7px;background:rgba(255,255,255,.025);color:#f2f6ff}
+    .profile-mark{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#ff8b55,#d94aa8 55%,#7655d9);color:#fff;font:800 22px Manrope,sans-serif}
+    .profile-details{display:grid;gap:4px;min-width:0}
+    .profile-details strong{font:700 14px Manrope,sans-serif;overflow-wrap:anywhere}
+    .profile-details small{color:#93a1b5;font-size:11px}
+    .profile-arrow{margin-left:auto;color:#78b9ff;font-size:18px}
+    .contact-button{display:flex;justify-content:space-between;align-items:center;gap:18px;width:100%;margin-top:12px;padding:13px 15px;border:1px solid rgba(111,160,255,.25);border-radius:6px;background:linear-gradient(105deg,#1769ff,#6549dd);color:#fff;font-size:12px;font-weight:700;transition:filter .2s ease,transform .2s ease}
+    .contact-button:hover{filter:brightness(1.12);transform:translateY(-1px)}
     .contact-button span{font-size:16px}
-    .contact-topics{margin-top:50px}
-    .contact-topics>h2{margin:0 0 20px}
-    .topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-    .topic-grid article{padding:22px;border:1px solid rgba(143,160,196,.16);background:#0c101a;border-radius:7px}
-    .topic-grid h3{margin:0 0 9px;color:#eaf1fc;font:700 15px Manrope,sans-serif}
+    .contact-topics{margin-top:54px}
+    .topics-heading{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:20px}
+    .topics-heading h2{margin:8px 0 0;color:#f2f6ff;font:750 clamp(22px,3vw,27px)/1.25 Manrope,sans-serif;letter-spacing:-.8px}
+    .topics-heading>p{max-width:280px;margin:0;color:#8f9db1;font-size:12px;line-height:1.8}
+    .topic-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .topic-grid article{min-height:146px;padding:21px;border:1px solid rgba(143,160,196,.15);border-radius:8px;background:linear-gradient(145deg,rgba(17,24,39,.88),rgba(10,14,23,.92));transition:border-color .2s ease,transform .2s ease}
+    .topic-grid article:hover{border-color:rgba(89,166,255,.38);transform:translateY(-2px)}
+    .topic-grid h3{margin:0 0 9px;color:#edf3fc;font:700 14px/1.45 Manrope,sans-serif}
     .topic-grid p{margin:0;color:#9ba8bb;font-size:12px;line-height:1.85}
-    .contact-note{margin-top:25px;padding:16px 18px;border-left:2px solid #39ff88;background:#39ff880c;color:#9eacc0;font-size:11px;line-height:1.85}
-    @media(max-width:650px){.contact-content{padding-bottom:60px}.contact-card{padding:23px}.contact-card h2,.contact-topics>h2{font-size:21px}.topic-grid{grid-template-columns:1fr}}
+    .contact-note{display:flex;gap:14px;align-items:flex-start;margin:23px 0 0;padding:16px 18px;border:1px solid rgba(91,151,224,.18);border-radius:7px;background:rgba(13,29,48,.48);color:#9eacc0;font-size:11px;line-height:1.8}
+    .contact-note strong{flex:0 0 auto;color:#b9d9ff;font-size:11px}
+    @media(max-width:900px){.contact-card{grid-template-columns:minmax(0,1fr) minmax(250px,.85fr);gap:24px;padding:28px}.topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:680px){.contact-content{padding-top:28px;padding-bottom:60px}.contact-card{grid-template-columns:1fr;gap:23px;padding:22px}.contact-channel{padding:17px}.topics-heading{display:block}.topics-heading>p{margin-top:8px}.topic-grid{grid-template-columns:1fr;gap:10px}.topic-grid article{min-height:0;padding:18px}.contact-note{display:block}.contact-note strong{display:block;margin-bottom:4px}}
+    @media(prefers-reduced-motion:reduce){.contact-button,.topic-grid article{transition:none}}
   </style>
 </SecondaryLayout>
