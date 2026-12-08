@@ -851,6 +851,10 @@ async function publicationSeoError(env, item) {
   return '';
 }
 
+async function ensureEditorialReviewTable(env) {
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_editorial_reviews (content_id TEXT PRIMARY KEY, checks_json TEXT NOT NULL DEFAULT '{}', review_note TEXT NOT NULL DEFAULT '', reviewed_by TEXT NOT NULL DEFAULT '', reviewed_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+}
+
 function editorialPublishError(item, plainBody) {
   const excerpt = seoClean(item.excerpt);
   const category = seoClean(item.category);
@@ -2657,31 +2661,38 @@ export async function onRequest({ request, env }) {
       return json({stats,activity:activity.results||[]});
     }
     if(path==='policy-review'&&method==='GET'){
-      const rows=await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.category,c.status,c.image_url,c.image_rights_confirmed,c.policy_review_confirmed,c.image_credit,c.image_license_url,c.published_at,c.updated_at,LENGTH(COALESCE(c.body,'')) AS body_chars,COALESCE(s.seo_score,0) AS seo_score,COALESCE(s.seo_title,'') AS seo_title,COALESCE(s.seo_description,'') AS seo_description,COALESCE(s.seo_checks,'{}') AS seo_checks FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id WHERE c.type IN ('article','news') AND c.status IN ('published','draft','scheduled') ORDER BY CASE WHEN c.status='published' THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 500").all();
+      await ensureEditorialReviewTable(env);
+      const rows=await env.CMS_DB.prepare("SELECT c.id,c.type,c.title,c.slug,c.excerpt,c.category,c.status,c.image_url,c.image_rights_confirmed,c.policy_review_confirmed,c.image_credit,c.image_license_url,c.published_at,c.updated_at,LENGTH(COALESCE(c.body,'')) AS body_chars,COALESCE(s.seo_score,0) AS seo_score,COALESCE(s.seo_title,'') AS seo_title,COALESCE(s.seo_description,'') AS seo_description,COALESCE(s.seo_checks,'{}') AS seo_checks,COALESCE(er.checks_json,'{}') AS editorial_checks_json,COALESCE(er.review_note,'') AS editorial_review_note,er.reviewed_at AS editorial_reviewed_at FROM cms_content c LEFT JOIN cms_content_seo s ON s.content_id=c.id LEFT JOIN cms_editorial_reviews er ON er.content_id=c.id WHERE c.type IN ('article','news') AND c.status IN ('published','draft','scheduled') ORDER BY CASE WHEN c.status='published' THEN 0 ELSE 1 END,c.updated_at DESC LIMIT 500").all();
       const items=rows.results||[];
       const published=items.filter(item=>item.status==='published');
       const unverified=published.filter(item=>Number(item.image_rights_confirmed)!==1||Number(item.policy_review_confirmed)!==1||!String(item.image_credit||'').trim());
       return json({items,total:items.length,published:published.length,verified:published.length-unverified.length,remaining:unverified.length});
     }
     if(path==='policy-review'&&method==='POST'){
+      await ensureEditorialReviewTable(env);
       const data=await body(request);
       const items=Array.isArray(data.items)?data.items.slice(0,100):[];
       if(!items.length)return json({error:'Pilih setidaknya satu konten untuk diperbarui.'},400);
+      const requiredChecks=['accuracy','originality','reader_value','context','publisher_policy'];
       const updated=[];
       for(const entry of items){
         const id=String(entry.id||'').trim();
         if(!id)continue;
         const rights=[true,1,'1','true','on'].includes(entry.image_rights_confirmed);
-        const reviewed=[true,1,'1','true','on'].includes(entry.policy_review_confirmed);
         const credit=String(entry.image_credit||'').trim().slice(0,300);
         const license=String(entry.image_license_url||'').trim().slice(0,2000);
+        const note=String(entry.editorial_review_note||'').trim().slice(0,2000);
+        const supplied=entry.editorial_checks&&typeof entry.editorial_checks==='object'&&!Array.isArray(entry.editorial_checks)?entry.editorial_checks:{};
+        const checks=Object.fromEntries(requiredChecks.map(key=>[key,supplied[key]===true||supplied[key]===1||supplied[key]==='1']));
+        const allChecks=requiredChecks.every(key=>checks[key]);
+        const reviewed=allChecks&&note.length>=30&&rights&&!!credit;
         if(rights&&!credit)return json({error:'Konten '+id+': isi kredit gambar sebelum mengonfirmasi hak penggunaan.'},400);
         if(license&&!/^https:\/\//i.test(license))return json({error:'Konten '+id+': URL lisensi harus menggunakan HTTPS.'},400);
-        if(reviewed&&!rights)return json({error:'Konten '+id+': verifikasi hak gambar harus selesai sebelum review kebijakan ditandai selesai.'},400);
         const result=await env.CMS_DB.prepare("UPDATE cms_content SET image_rights_confirmed=?,policy_review_confirmed=?,image_credit=?,image_license_url=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND type IN ('article','news')").bind(rights?1:0,reviewed?1:0,credit,license,id).run();
         if(Number(result.meta?.changes||0)){
+          await env.CMS_DB.prepare("INSERT INTO cms_editorial_reviews(content_id,checks_json,review_note,reviewed_by,reviewed_at,updated_at) VALUES(?,?,?,?,CASE WHEN ?=1 THEN CURRENT_TIMESTAMP ELSE NULL END,CURRENT_TIMESTAMP) ON CONFLICT(content_id) DO UPDATE SET checks_json=excluded.checks_json,review_note=excluded.review_note,reviewed_by=excluded.reviewed_by,reviewed_at=excluded.reviewed_at,updated_at=CURRENT_TIMESTAMP").bind(id,JSON.stringify(checks),note,admin.id||'',reviewed?1:0).run();
           updated.push(id);
-          await audit(env,admin,'content.policy_review_updated','content',id,{imageRightsConfirmed:rights,policyReviewConfirmed:reviewed,hasImageCredit:!!credit,hasLicenseUrl:!!license});
+          await audit(env,admin,'content.policy_review_updated','content',id,{imageRightsConfirmed:rights,policyReviewConfirmed:reviewed,editorialChecksComplete:allChecks,hasReviewNote:note.length>=30,hasImageCredit:!!credit,hasLicenseUrl:!!license});
         }
       }
       return json({ok:true,updated:updated.length,ids:updated});
