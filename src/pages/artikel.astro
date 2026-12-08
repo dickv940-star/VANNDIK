@@ -132,7 +132,7 @@ const categories = ['Semua Artikel', 'Sport', 'Politik', 'Luar Negeri', 'Teknolo
         const img=document.createElement('img');img.className=className;img.src=src;img.alt=alt||'';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.onload=()=>{if(img.naturalWidth&&img.naturalHeight){container.style.aspectRatio=img.naturalWidth+'/'+img.naturalHeight;container.style.height='auto';}};
         img.onerror=()=>img.remove();container.classList.add('has-cover');container.prepend(img);
       };
-      const detail=item=>{const slug=String(item.slug||'').trim();const id=String(item.id||item.content_id||'').trim();return slug?'/konten/'+encodeURIComponent(slug)+'/':id?'/konten/?id='+encodeURIComponent(id):'/konten/';};
+      const detail=item=>{const slug=String(item.slug||'').trim();const id=String(item.id||item.content_id||'').trim();return slug?'/konten/?slug='+encodeURIComponent(slug):id?'/konten/?id='+encodeURIComponent(id):'/konten/';};
       function render(){
         const q=search.value.trim().toLocaleLowerCase('id-ID');
         const aliases={Sport:['sport','olahraga'],Politik:['politik','politics'],'Luar Negeri':['luar negeri','internasional','international','world','global'],Teknologi:['teknologi','technology','tech'],'Ekonomi & Bisnis':['ekonomi','bisnis','business','finance'],Hiburan:['hiburan','entertainment'],Cerpen:['cerpen','cerita pendek','short story'],Puisi:['puisi','poetry','poem'],Kreativitas:['kreativitas','creative'],'Bisnis Digital':['bisnis digital','digital business'],'Tips & Panduan':['tips','panduan','tutorial']};
