@@ -484,7 +484,7 @@ export async function onRequest({ request, env }) {
             ids: 'channel==MINE',
             startDate: dateDaysAgo(days + 2),
             endDate: dateDaysAgo(2),
-            metrics: 'estimatedRevenue,adImpressions,cpm,playbackBasedCpm',
+            metrics: 'estimatedRevenue,views,adImpressions,cpm,playbackBasedCpm',
             dimensions: 'day',
             sort: 'day',
             maxResults: '200'
@@ -495,10 +495,12 @@ export async function onRequest({ request, env }) {
           const total = key => moneyRows.reduce((value, row) => value + Number(row[key] || 0), 0);
           result.youtube.revenueRows = moneyRows;
           result.youtube.revenue = total('estimatedRevenue');
+          result.youtube.channelViews = total('views');
           result.youtube.adImpressions = total('adImpressions');
-          result.youtube.cpm = moneyRows.length ? total('cpm') / moneyRows.length : null;
+          const adImpressionTotal = total('adImpressions');
+          result.youtube.cpm = adImpressionTotal > 0 ? moneyRows.reduce((value, row) => value + Number(row.cpm || 0) * Number(row.adImpressions || 0), 0) / adImpressionTotal : null;
           result.youtube.playbackBasedCpm = moneyRows.length ? total('playbackBasedCpm') / moneyRows.length : null;
-          result.youtube.rpm = result.youtube.shortsViews > 0 ? (result.youtube.revenue / result.youtube.shortsViews) * 1000 : null;
+          result.youtube.rpm = result.youtube.channelViews > 0 ? (result.youtube.revenue / result.youtube.channelViews) * 1000 : null;
         } catch (e) {
           result.warnings.push('YouTube revenue metrics: ' + e.message);
         }
