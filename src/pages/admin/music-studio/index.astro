@@ -8,7 +8,7 @@ const title = 'VANNDIK Music Video Studio';
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#080d17">
 <title>{title}</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080d17;color:#edf4ff}*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}.wrap{max-width:1440px;margin:auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.brand{font-weight:800;letter-spacing:.08em}.brand small{display:block;color:#8da3c1;font-size:10px;margin-top:5px}.btn{border:1px solid #355276;background:#14243a;color:#eaf3ff;border-radius:8px;padding:10px 14px}.primary{background:#1769ff;border-color:#438aff;color:white}.danger{border-color:#75404b;color:#ffc1c1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{border:1px solid #293b54;background:#101a2a;border-radius:12px;padding:18px;min-width:0}.panel h2{font-size:15px;margin:0 0 14px}.muted{color:#8fa2bd;font-size:12px;line-height:1.6}.field{display:grid;gap:7px;margin:12px 0;color:#aebfd5;font-size:12px}.field input,.field textarea,.field select{width:100%;background:#0b1422;color:#edf4ff;border:1px solid #30435e;border-radius:7px;padding:11px}.field textarea{min-height:145px;resize:vertical}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.track{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border:1px solid #293b54;border-radius:8px;margin:8px 0}.track small{display:block;color:#8fa2bd;margin-top:4px}.track button{flex:0 0 auto}.preview{height:310px;background:#05080e;border-radius:10px;overflow:hidden;position:relative;display:grid;place-items:center;text-align:center;background-size:cover;background-position:center}.preview:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#000b,#0003)}.preview.light-preview:before{background:linear-gradient(0deg,#fff3,#fff1)}.preview.light-preview .lyric{color:#182235;text-shadow:0 2px 12px #fff}.preview>*{position:relative;z-index:1}.lyric{font-size:clamp(20px,3vw,38px);font-weight:800;text-shadow:0 2px 14px #000;max-width:90%}.status{padding:10px;border-radius:8px;background:#17283e;color:#b9d4f5;font-size:12px;line-height:1.6}.status.warn{background:#392d18;color:#ffe0a3}.status.good{background:#123528;color:#a8f0ce}.list{max-height:260px;overflow:auto}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}.hidden{display:none!important}.full{grid-column:1/-1}.tiny{font-size:10px;color:#8397b3}@media(max-width:850px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{padding:15px}.top{align-items:flex-start;flex-direction:column}}
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080d17;color:#edf4ff}*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}.wrap{max-width:1440px;margin:auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.brand{font-weight:800;letter-spacing:.08em}.brand small{display:block;color:#8da3c1;font-size:10px;margin-top:5px}.btn{border:1px solid #355276;background:#14243a;color:#eaf3ff;border-radius:8px;padding:10px 14px}.primary{background:#1769ff;border-color:#438aff;color:white}.danger{border-color:#75404b;color:#ffc1c1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{border:1px solid #293b54;background:#101a2a;border-radius:12px;padding:18px;min-width:0}.panel h2{font-size:15px;margin:0 0 14px}.muted{color:#8fa2bd;font-size:12px;line-height:1.6}.field{display:grid;gap:7px;margin:12px 0;color:#aebfd5;font-size:12px}.field input,.field textarea,.field select{width:100%;background:#0b1422;color:#edf4ff;border:1px solid #30435e;border-radius:7px;padding:11px}.field textarea{min-height:145px;resize:vertical}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.track{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border:1px solid #293b54;border-radius:8px;margin:8px 0}.track small{display:block;color:#8fa2bd;margin-top:4px}.track button{flex:0 0 auto}.preview{height:310px;background:#05080e;border-radius:10px;overflow:hidden;position:relative;display:grid;place-items:center;text-align:center;background-size:cover;background-position:center}.preview:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#000b,#0003)}.preview.light-preview:before{background:linear-gradient(0deg,#fff3,#fff1)}.preview.light-preview .lyric{color:#182235;text-shadow:0 2px 12px #fff}.preview>*{position:relative;z-index:1}.lyric{font-size:clamp(20px,3vw,38px);font-weight:800;text-shadow:0 2px 14px #000;max-width:90%}.status{padding:10px;border-radius:8px;background:#17283e;color:#b9d4f5;font-size:12px;line-height:1.6}.status.warn{background:#392d18;color:#ffe0a3}.status.good{background:#123528;color:#a8f0ce}.list{max-height:260px;overflow:auto}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}.hidden{display:none!important}.full{grid-column:1/-1}.tiny{font-size:10px;color:#8397b3}.music-search-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:10px}.source-card{border:1px solid #293b54;border-radius:9px;padding:12px;background:#0b1422}.source-card strong{display:block;margin-bottom:5px}.catalog-item{border:1px solid #293b54;border-radius:9px;padding:11px;margin:8px 0;background:#0b1422}.catalog-item strong{display:block}.catalog-item small{display:block;color:#8fa2bd;line-height:1.5;margin-top:4px}.catalog-item .row{margin-top:8px}.catalog-item .row button{flex:0 1 auto}.check-row{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#aebfd5}.check-row input{width:auto;margin-top:2px}.search-results{max-height:360px;overflow:auto}.source-link{display:inline-block;color:#8dc7ff;text-decoration:underline;margin-top:5px;font-size:12px}@media(max-width:850px){.music-search-grid{grid-template-columns:1fr}}@media(max-width:850px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{padding:15px}.top{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
@@ -17,6 +17,49 @@ const title = 'VANNDIK Music Video Studio';
 <div id="authState" class="status">Memeriksa sesi admin…</div>
 <div id="studio" class="hidden">
 <div class="grid">
+<section class="panel full" id="musicLibraryPanel">
+<h2>00 · Cari musik legal untuk video lirik & playlist</h2>
+<p class="muted">Cari lagu dari sumber resmi langsung dari ruang Admin. Hasil pencarian dibuka pada situs pemiliknya; unduh hanya dari halaman resmi. Setelah mengunduh, catat lisensi dan bukti di katalog ini, lalu unggah MP3 ke bagian proyek. Lagu tidak otomatis dinyatakan bebas klaim atau layak monetisasi.</p>
+<div class="row">
+<label class="field">Kata kunci lagu / genre / mood<input id="musicSearchQuery" placeholder="Contoh: acoustic relaxing, piano cinematic, lo-fi"></label>
+<label class="field">Kebutuhan penggunaan<select id="musicSearchUse"><option value="background">Musik latar</option><option value="lyrics">Video lirik / lagu lengkap</option><option value="playlist">Playlist / kompilasi lagu lengkap</option></select></label>
+</div>
+<div class="actions">
+<button class="btn primary" id="searchMusicSources">Cari di semua sumber</button>
+<button class="btn" id="searchOfficialAudioLibrary">Buka YouTube Audio Library</button>
+</div>
+<div class="music-search-grid" style="margin-top:12px">
+<div class="source-card"><strong>YouTube Audio Library</strong><span class="muted">Prioritas utama untuk musik video YouTube. Periksa atribusi setiap lagu.</span><a class="source-link" href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
+<div class="source-card"><strong>Pixabay Music</strong><span class="muted">Periksa Content License dan kemungkinan klaim Content ID pada setiap lagu.</span><a class="source-link" href="https://pixabay.com/music/" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
+<div class="source-card"><strong>Free Music Archive</strong><span class="muted">Pilih lisensi yang mengizinkan komersial dan adaptasi; cek CC BY / CC0.</span><a class="source-link" href="https://freemusicarchive.org/" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
+<div class="source-card"><strong>ccMixter</strong><span class="muted">Periksa lisensi spesifik track dan ketentuan atribusi.</span><a class="source-link" href="https://dig.ccmixter.org/" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
+</div>
+<div class="status warn" id="musicSearchNotice" style="margin-top:12px">Pencarian eksternal membuka hasil pada situs sumber. CMS tidak mengunduh atau menyalin lagu dari situs tersebut. Pastikan izin mencakup sinkronisasi video, penggunaan komersial, dan penggunaan lagu lengkap bila diperlukan.</div>
+<h3 style="font-size:13px;margin:18px 0 8px">Simpan lagu dan bukti lisensinya</h3>
+<div class="row">
+<label class="field">Nama lagu<input id="catalogTitle" placeholder="Judul lagu"></label>
+<label class="field">Artis / pencipta<input id="catalogArtist" placeholder="Nama artis atau pencipta"></label>
+</div>
+<div class="row">
+<label class="field">Sumber<select id="catalogSource"><option value="YouTube Audio Library">YouTube Audio Library</option><option value="Pixabay">Pixabay</option><option value="Free Music Archive">Free Music Archive</option><option value="ccMixter">ccMixter</option><option value="Original VANNDIK">Original VANNDIK</option><option value="Other">Sumber lain</option></select></label>
+<label class="field">Jenis lisensi<select id="catalogLicense"><option value="">Pilih lisensi…</option><option value="YouTube Audio Library">YouTube Audio Library</option><option value="Pixabay Content License">Pixabay Content License</option><option value="CC0">CC0 / Public Domain dedication</option><option value="CC BY">Creative Commons Attribution (CC BY)</option><option value="CC BY-SA">Creative Commons Attribution-ShareAlike</option><option value="Original">Karya original / hak milik sendiri</option><option value="Other">Lisensi lain (perlu pemeriksaan)</option></select></label>
+</div>
+<label class="field">URL halaman lagu / sumber<input id="catalogSourceUrl" type="url" placeholder="https://..."></label>
+<label class="field">URL lisensi / bukti izin<input id="catalogLicenseUrl" type="url" placeholder="https://..."></label>
+<label class="field">Catatan atribusi / bukti tambahan<textarea id="catalogProofNotes" rows="2" placeholder="Nama pencipta, teks atribusi wajib, tanggal unduh, nomor sertifikat, masa berlaku, dan batasan lisensi."></textarea></label>
+<div class="row">
+<label class="check-row"><input id="catalogCommercial" type="checkbox"> Lisensi mengizinkan penggunaan komersial / monetisasi</label>
+<label class="check-row"><input id="catalogSync" type="checkbox"> Lisensi mengizinkan sinkronisasi ke video YouTube</label>
+<label class="check-row"><input id="catalogFullTrack" type="checkbox"> Lisensi mengizinkan penggunaan lagu lengkap / playlist</label>
+</div>
+<div class="actions"><button class="btn primary" id="saveCatalogTrack">Simpan ke katalog musik</button><button class="btn" id="clearCatalogForm">Kosongkan formulir</button><button class="btn" id="chooseCatalogAudio">Pilih MP3 untuk proyek</button></div>
+<p class="tiny">Centang hanya setelah membaca syarat lisensi. Jangan mencentang berdasarkan nama situs atau label “free” saja. Untuk CC BY-SA, CC BY-ND, atau lisensi khusus, tinjau kewajiban tambahannya sebelum penggunaan.</p>
+<h3 style="font-size:13px;margin:18px 0 8px">Katalog musik tersimpan di perangkat ini</h3>
+<div class="row"><label class="field">Cari dalam katalog<input id="catalogFilter" placeholder="Cari judul, artis, sumber, atau lisensi"></label><label class="field">Filter status<select id="catalogStatusFilter"><option value="all">Semua status</option><option value="ready">Bukti & izin terisi</option><option value="review">Perlu peninjauan</option></select></label></div>
+<div class="search-results" id="musicCatalogList"><p class="muted">Belum ada lagu tersimpan. Cari dari sumber resmi lalu masukkan detail lisensinya.</p></div>
+<div class="actions"><button class="btn" id="exportMusicCatalog">Ekspor katalog & bukti (JSON)</button><button class="btn danger" id="clearMusicCatalog">Hapus katalog lokal</button></div>
+<p class="tiny">Katalog disimpan di localStorage browser ini, bukan di server atau lintas perangkat. JSON ekspor menyimpan metadata dan catatan bukti, bukan file MP3 atau dokumen bukti fisik. Simpan salinan bukti asli secara terpisah.</p>
+</section>
 <section class="panel">
 <h2>01 · Buat proyek</h2>
 <div class="row"><label class="field">Mode<select id="mode"><option value="single">Video lirik satu lagu</option><option value="playlist">Playlist beberapa lagu</option></select></label><label class="field">Resolusi<select id="resolution"><option value="1920x1080">1080p Full HD</option><option value="3840x2160">4K Ultra HD</option></select></label><label class="field">Transisi antar lagu<select id="transition"><option value="fade">Fade 1,2 detik</option><option value="cut">Potong langsung</option></select></label></div>
@@ -105,6 +148,70 @@ const title = 'VANNDIK Music Video Studio';
 <script>
 const $=id=>document.getElementById(id);
 let tracks=[],activeUrl='',backgroundUrl='',backgroundVideoUrl='',audioCtx=null,sourceNode=null,restoredProject=null;
+const MUSIC_CATALOG_KEY='vanndik_music_rights_catalog_v1';
+function readMusicCatalog(){try{const value=JSON.parse(localStorage.getItem(MUSIC_CATALOG_KEY)||'[]');return Array.isArray(value)?value:[]}catch{return []}}
+function writeMusicCatalog(items){localStorage.setItem(MUSIC_CATALOG_KEY,JSON.stringify(items))}
+function catalogItemStatus(item){return !!(item.title&&item.sourceUrl&&item.license&&item.licenseUrl&&item.commercial&&item.sync&&item.fullTrack)}
+function renderMusicCatalog(){
+ const list=$('musicCatalogList');if(!list)return;const q=($('catalogFilter')?.value||'').trim().toLowerCase(),filter=$('catalogStatusFilter')?.value||'all';
+ const items=readMusicCatalog().filter(item=>{const hay=[item.title,item.artist,item.source,item.license].join(' ').toLowerCase(),ready=catalogItemStatus(item);return (!q||hay.includes(q))&&(filter==='all'||(filter==='ready'?ready:!ready))});
+ list.replaceChildren();
+ if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='Tidak ada lagu yang cocok. Tambahkan lagu dari sumber resmi di atas.';list.append(p);return}
+ items.forEach(item=>{
+  const card=document.createElement('article');card.className='catalog-item';
+  const title=document.createElement('strong');title.textContent=item.title+(item.artist?' — '+item.artist:'');card.append(title);
+  const meta=document.createElement('small');meta.textContent=item.source+' · '+item.license+' · '+(catalogItemStatus(item)?'Bukti & izin terisi; tetap perlu verifikasi':'Perlu peninjauan / data lisensi belum lengkap');card.append(meta);
+  const links=document.createElement('small');links.textContent='Sumber: '+(item.sourceUrl||'belum dicatat')+' | Lisensi: '+(item.licenseUrl||'belum dicatat');card.append(links);
+  if(item.proofNotes){const notes=document.createElement('small');notes.textContent='Catatan: '+item.proofNotes;card.append(notes)}
+  const actions=document.createElement('div');actions.className='row';
+  const use=document.createElement('button');use.className='btn';use.textContent='Gunakan untuk proyek';use.onclick=()=>applyCatalogTrack(item.id);
+  const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.onclick=()=>{if(!confirm('Hapus catatan lagu ini dari katalog lokal?'))return;writeMusicCatalog(readMusicCatalog().filter(x=>x.id!==item.id));renderMusicCatalog()};
+  actions.append(use,del);card.append(actions);list.append(card);
+ });
+}
+function applyCatalogTrack(id){
+ const item=readMusicCatalog().find(x=>x.id===id);if(!item)return;
+ $('musicRights').value=item.source==='Original VANNDIK'?'original':(item.commercial&&item.sync?'licensed':'thirdparty');
+ $('musicProof').value=item.licenseUrl||item.sourceUrl||'';
+ const note='Katalog VANNDIK · '+item.title+' — '+(item.artist||'artis tidak dicatat')+'\nSumber: '+item.source+' ('+(item.sourceUrl||'URL belum dicatat')+')\nLisensi: '+item.license+' ('+(item.licenseUrl||'URL lisensi belum dicatat')+')\nPenggunaan komersial: '+(item.commercial?'dinyatakan diizinkan':'belum dikonfirmasi')+'; sinkronisasi video: '+(item.sync?'dinyatakan diizinkan':'belum dikonfirmasi')+'; lagu lengkap/playlist: '+(item.fullTrack?'dinyatakan diizinkan':'belum dikonfirmasi')+'\nAtribusi/bukti: '+(item.proofNotes||'belum ada catatan')+'\nCatatan: status katalog bukan verifikasi hukum atau Content ID.';
+ $('rightsNotes').value=[$('rightsNotes').value.trim(),note].filter(Boolean).join('\n\n');
+ $('musicSearchNotice').textContent='Detail lagu dimasukkan ke pemeriksaan hak proyek. Pastikan bukti asli sesuai dengan track yang benar. Sekarang unggah file MP3/WAV lagu tersebut di bagian Buat Proyek.';
+ $('musicSearchNotice').className='status warn';
+ $('audioFiles').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function clearCatalogForm(){['catalogTitle','catalogArtist','catalogSourceUrl','catalogLicenseUrl','catalogProofNotes'].forEach(id=>$(id).value='');$('catalogCommercial').checked=false;$('catalogSync').checked=false;$('catalogFullTrack').checked=false;$('catalogLicense').value='';}
+function saveCatalogTrack(){
+ const title=$('catalogTitle').value.trim(),source=$('catalogSource').value,license=$('catalogLicense').value,sourceUrl=$('catalogSourceUrl').value.trim(),licenseUrl=$('catalogLicenseUrl').value.trim();
+ if(!title||!license||!sourceUrl||!/^https:\/\//i.test(sourceUrl)){alert('Isi nama lagu, jenis lisensi, dan URL halaman lagu resmi (https://) terlebih dahulu.');return}
+ if(licenseUrl&&!/^https:\/\//i.test(licenseUrl)){alert('URL lisensi harus menggunakan https://');return}
+ const item={id:'VDK-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),title,artist:$('catalogArtist').value.trim(),source,license,sourceUrl,licenseUrl,proofNotes:$('catalogProofNotes').value.trim(),commercial:$('catalogCommercial').checked,sync:$('catalogSync').checked,fullTrack:$('catalogFullTrack').checked,addedAt:new Date().toISOString()};
+ const items=readMusicCatalog();items.unshift(item);writeMusicCatalog(items);renderMusicCatalog();clearCatalogForm();
+ $('musicSearchNotice').textContent=catalogItemStatus(item)?'Catatan tersimpan. Tetap periksa syarat lisensi asli dan simpan bukti unduhan; status ini bukan jaminan bebas klaim.':'Catatan tersimpan sebagai PERLU PENINJAUAN. Lengkapi bukti dan centang izin hanya jika benar-benar tertulis dalam lisensi.';
+ $('musicSearchNotice').className='status '+(catalogItemStatus(item)?'good':'warn');
+}
+function openMusicSourceSearch(){
+ const query=$('musicSearchQuery').value.trim();if(!query){alert('Masukkan kata kunci lagu atau genre terlebih dahulu.');return}
+ const encoded=encodeURIComponent(query),q=encodeURIComponent(query+' free commercial use music license');
+ const urls=[
+  ['YouTube Audio Library','https://www.youtube.com/audiolibrary'],
+  ['Pixabay Music','https://pixabay.com/music/search/'+encoded+'/'],
+  ['Free Music Archive','https://freemusicarchive.org/search/?quicksearch='+encoded],
+  ['ccMixter','https://dig.ccmixter.org/']
+ ];
+ const opened=[];urls.forEach(([name,url])=>{const win=window.open(url,'_blank','noopener');if(win)opened.push(name)});
+ $('musicSearchNotice').textContent='Halaman pencarian resmi dibuka: '+(opened.join(', ')||'browser memblokir pop-up')+'. Untuk pencarian ccMixter dan YouTube Audio Library, masukkan kata kunci di situsnya. Pastikan filter lisensi komersial dan hak sinkronisasi diperiksa secara manual.';
+ $('musicSearchNotice').className='status warn';
+}
+$('searchMusicSources').addEventListener('click',openMusicSourceSearch);
+$('searchOfficialAudioLibrary').addEventListener('click',()=>window.open('https://www.youtube.com/audiolibrary','_blank','noopener'));
+$('saveCatalogTrack').addEventListener('click',saveCatalogTrack);
+$('clearCatalogForm').addEventListener('click',clearCatalogForm);
+$('chooseCatalogAudio').addEventListener('click',()=>{$('audioFiles').click()});
+$('catalogFilter').addEventListener('input',renderMusicCatalog);
+$('catalogStatusFilter').addEventListener('change',renderMusicCatalog);
+$('exportMusicCatalog').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),items:readMusicCatalog()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vanndik-music-rights-catalog.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)});
+$('clearMusicCatalog').addEventListener('click',()=>{if(!confirm('Hapus semua metadata katalog musik yang tersimpan pada browser ini? File musik asli tidak terpengaruh.'))return;localStorage.removeItem(MUSIC_CATALOG_KEY);renderMusicCatalog()});
+renderMusicCatalog();
 async function checkSession(){try{const r=await fetch('/api/cms/me',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error('Sesi admin tidak ditemukan. Silakan login melalui CMS terlebih dahulu.');const d=await r.json();if(!d.authenticated)throw new Error('Akses admin diperlukan.');$('authState').textContent='Sesi admin terverifikasi. Modul hanya dapat digunakan dengan sesi CMS aktif.';$('authState').className='status good';$('studio').classList.remove('hidden')}catch(e){$('authState').textContent=e.message+' Kembali ke halaman login CMS.';$('authState').className='status warn';$('studio').classList.add('hidden')}}
 function renderLyricTrackSelect(){const select=$('lyricTrack'),previous=String(currentTrackIndex);select.innerHTML='';tracks.forEach((t,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=(i+1)+'. '+t.name;select.append(option)});select.disabled=!tracks.length;if(tracks.length)select.value=tracks.some((t,i)=>String(i)===previous)?previous:'0'}
 function renderTracks(){renderLyricTrackSelect();const el=$('trackList');if(!tracks.length){el.innerHTML='<p class="muted">Belum ada audio.</p>';return}el.innerHTML='';tracks.forEach((t,i)=>{const d=document.createElement('div');d.className='track';const info=document.createElement('div');const b=document.createElement('b');b.textContent=(i+1)+'. '+t.name;const sm=document.createElement('small');sm.textContent=(t.file.size/1048576).toFixed(1)+' MB · '+(t.duration?Math.round(t.duration)+' detik':'durasi belum dibaca');info.append(b,sm);const controls=document.createElement('div');controls.className='row';controls.style.flex='0';const up=document.createElement('button');up.className='btn';up.textContent='↑';up.disabled=i===0;up.onclick=()=>{[tracks[i-1],tracks[i]]=[tracks[i],tracks[i-1]];currentTrackIndex=tracks.findIndex(t=>t.url===$('player').src);if(currentTrackIndex<0&&tracks[0])setPlayer(tracks[0]);renderTracks()};const down=document.createElement('button');down.className='btn';down.textContent='↓';down.disabled=i===tracks.length-1;down.onclick=()=>{[tracks[i+1],tracks[i]]=[tracks[i],tracks[i+1]];currentTrackIndex=tracks.findIndex(t=>t.url===$('player').src);renderTracks()};const rm=document.createElement('button');rm.className='btn danger';rm.textContent='×';rm.onclick=()=>{if(tracks[i].url===$('player').src){$('player').pause();$('player').removeAttribute('src')}URL.revokeObjectURL(tracks[i].url);tracks.splice(i,1);currentTrackIndex=tracks.findIndex(t=>t.url===$('player').src);if(currentTrackIndex<0&&tracks[0])setPlayer(tracks[0]);renderTracks()};controls.append(up,down,rm);d.append(info,controls);el.append(d)})}
