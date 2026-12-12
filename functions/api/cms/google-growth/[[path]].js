@@ -252,7 +252,7 @@ export async function onRequest({ request, env }) {
       auth.searchParams.set('client_id', clientId(env));
       auth.searchParams.set('redirect_uri', REDIRECT_URI);
       auth.searchParams.set('response_type', 'code');
-      auth.searchParams.set('scope', 'openid email https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/adsense.readonly');
+      auth.searchParams.set('scope', 'openid email https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/adsense.readonly https://www.googleapis.com/auth/yt-analytics-monetary.readonly');
       auth.searchParams.set('access_type', 'offline');
       auth.searchParams.set('prompt', 'consent');
       // Keep this consent isolated from the Drive drive.file grant; Google rejects
@@ -283,7 +283,8 @@ export async function onRequest({ request, env }) {
     if (path === 'report' && method === 'GET') {
       const days = Math.max(7, Math.min(90, Number(url.searchParams.get('days')) || 30));
       const config = await env.CMS_DB.prepare("SELECT search_console_site,ga4_property_id FROM cms_google_growth_config WHERE id='primary'").first();
-      if (!config?.search_console_site || !config?.ga4_property_id) return json({ error: 'Lengkapi properti Search Console dan GA4 di Pengaturan Growth sebelum sinkronisasi otomatis.' }, 400);
+      // Search Console and GA4 are optional: YouTube Analytics must work independently.
+
       const token = await getAccessToken(env);
       const result = { periodDays: days, searchConsole: null, analytics: null, indexing: null, aiInsights: null, youtube: null, warnings: [] };
       if (config.search_console_site) {
@@ -449,7 +450,7 @@ export async function onRequest({ request, env }) {
           ids: 'channel==MINE',
           startDate: dateDaysAgo(days + 2),
           endDate: dateDaysAgo(2),
-          metrics: 'views,estimatedMinutesWatched,likes,subscribersGained',
+          metrics: 'views,estimatedMinutesWatched,likes,subscribersGained,subscribersLost',
           dimensions: 'day,creatorContentType',
           sort: 'day',
           maxResults: '200'
@@ -465,10 +466,42 @@ export async function onRequest({ request, env }) {
           watchMinutes: sum('estimatedMinutesWatched'),
           likes: sum('likes'),
           subscribersGained: sum('subscribersGained'),
+          subscribersLost: sum('subscribersLost'),
+          netSubscribers: sum('subscribersGained') - sum('subscribersLost'),
           contentType: 'SHORTS',
           startDate: dateDaysAgo(days + 2),
-          endDate: dateDaysAgo(2)
+          endDate: dateDaysAgo(2),
+          revenue: null,
+          revenueRows: [],
+          adImpressions: null,
+          cpm: null,
+          playbackBasedCpm: null,
+          rpm: null
         };
+        // Monetary metrics require the separate yt-analytics-monetary.readonly OAuth grant.
+        try {
+          const moneyParams = new URLSearchParams({
+            ids: 'channel==MINE',
+            startDate: dateDaysAgo(days + 2),
+            endDate: dateDaysAgo(2),
+            metrics: 'estimatedRevenue,adImpressions,cpm,playbackBasedCpm',
+            dimensions: 'day',
+            sort: 'day',
+            maxResults: '200'
+          });
+          const money = await googleGet('https://youtubeanalytics.googleapis.com/v2/reports?' + moneyParams.toString(), token);
+          const moneyHeaders = (money.columnHeaders || []).map(x => x.name);
+          const moneyRows = (money.rows || []).map(row => Object.fromEntries(moneyHeaders.map((key, index) => [key, row[index]])));
+          const total = key => moneyRows.reduce((value, row) => value + Number(row[key] || 0), 0);
+          result.youtube.revenueRows = moneyRows;
+          result.youtube.revenue = total('estimatedRevenue');
+          result.youtube.adImpressions = total('adImpressions');
+          result.youtube.cpm = moneyRows.length ? total('cpm') / moneyRows.length : null;
+          result.youtube.playbackBasedCpm = moneyRows.length ? total('playbackBasedCpm') / moneyRows.length : null;
+          result.youtube.rpm = result.youtube.shortsViews > 0 ? (result.youtube.revenue / result.youtube.shortsViews) * 1000 : null;
+        } catch (e) {
+          result.warnings.push('YouTube revenue metrics: ' + e.message);
+        }
       } catch (e) {
         result.warnings.push('YouTube Analytics: ' + e.message);
       }
