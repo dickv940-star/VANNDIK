@@ -29,10 +29,10 @@ const title = 'VANNDIK Music Video Studio';
 <button class="btn" id="searchOfficialAudioLibrary">Buka YouTube Audio Library</button>
 </div>
 <div class="music-search-grid" style="margin-top:12px">
-<div class="source-card"><strong>YouTube Audio Library</strong><span class="muted">Prioritas utama untuk musik video YouTube. Periksa atribusi setiap lagu.</span><a class="source-link" href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
-<div class="source-card"><strong>Pixabay Music</strong><span class="muted">Periksa Content License dan kemungkinan klaim Content ID pada setiap lagu.</span><a class="source-link" href="https://pixabay.com/music/" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
-<div class="source-card"><strong>Free Music Archive</strong><span class="muted">Pilih lisensi yang mengizinkan komersial dan adaptasi; cek CC BY / CC0.</span><a class="source-link" href="https://freemusicarchive.org/" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
-<div class="source-card"><strong>ccMixter</strong><span class="muted">Periksa lisensi spesifik track dan ketentuan atribusi.</span><a class="source-link" href="https://dig.ccmixter.org/" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
+<div class="source-card"><strong>YouTube Audio Library</strong><span class="muted">Prioritas utama untuk musik video YouTube. Periksa atribusi setiap lagu.</span><a class="source-link" id="musicSourceYoutube" href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener">Buka katalog resmi ↗</a></div>
+<div class="source-card"><strong>Pixabay Music</strong><span class="muted">Periksa Content License dan kemungkinan klaim Content ID pada setiap lagu.</span><a class="source-link" id="musicSourcePixabay" href="https://pixabay.com/music/" target="_blank" rel="noopener">Cari lagu ↗</a></div>
+<div class="source-card"><strong>Free Music Archive</strong><span class="muted">Pilih lisensi yang mengizinkan komersial dan adaptasi; cek CC BY / CC0.</span><a class="source-link" id="musicSourceFma" href="https://freemusicarchive.org/" target="_blank" rel="noopener">Cari lagu ↗</a></div>
+<div class="source-card"><strong>ccMixter</strong><span class="muted">Periksa lisensi spesifik track dan ketentuan atribusi.</span><a class="source-link" id="musicSourceCcmixter" href="https://dig.ccmixter.org/" target="_blank" rel="noopener">Cari lagu ↗</a></div>
 </div>
 <div class="status warn" id="musicSearchNotice" style="margin-top:12px">Pencarian eksternal membuka hasil pada situs sumber. CMS tidak mengunduh atau menyalin lagu dari situs tersebut. Pastikan izin mencakup sinkronisasi video, penggunaan komersial, dan penggunaan lagu lengkap bila diperlukan.</div>
 <h3 style="font-size:13px;margin:18px 0 8px">Simpan lagu dan bukti lisensinya</h3>
@@ -191,15 +191,13 @@ function saveCatalogTrack(){
 }
 function openMusicSourceSearch(){
  const query=$('musicSearchQuery').value.trim();if(!query){alert('Masukkan kata kunci lagu atau genre terlebih dahulu.');return}
- const encoded=encodeURIComponent(query),q=encodeURIComponent(query+' free commercial use music license');
- const urls=[
-  ['YouTube Audio Library','https://www.youtube.com/audiolibrary'],
-  ['Pixabay Music','https://pixabay.com/music/search/'+encoded+'/'],
-  ['Free Music Archive','https://freemusicarchive.org/search/?quicksearch='+encoded],
-  ['ccMixter','https://dig.ccmixter.org/']
- ];
- const opened=[];urls.forEach(([name,url])=>{const win=window.open(url,'_blank','noopener');if(win)opened.push(name)});
- $('musicSearchNotice').textContent='Halaman pencarian resmi dibuka: '+(opened.join(', ')||'browser memblokir pop-up')+'. Untuk pencarian ccMixter dan YouTube Audio Library, masukkan kata kunci di situsnya. Pastikan filter lisensi komersial dan hak sinkronisasi diperiksa secara manual.';
+ const encoded=encodeURIComponent(query),use=$('musicSearchUse').value;
+ const suffix=use==='playlist'?' commercial use full track playlist':(use==='lyrics'?' commercial use lyrics video sync':' commercial use background video');
+ $('musicSourceYoutube').href='https://www.youtube.com/audiolibrary';
+ $('musicSourcePixabay').href='https://pixabay.com/music/search/'+encoded+'/';
+ $('musicSourceFma').href='https://freemusicarchive.org/search/?quicksearch='+encoded;
+ $('musicSourceCcmixter').href='https://www.google.com/search?q='+encodeURIComponent('site:dig.ccmixter.org '+query+suffix);
+ $('musicSearchNotice').textContent='Tautan pencarian diperbarui untuk “'+query+'”. Klik katalog sumber satu per satu di atas. YouTube Audio Library dibuka sebagai katalog resmi; cari kata kunci di dalamnya. ccMixter memakai pencarian web terbatas ke domain resminya. Periksa lisensi, atribusi, hak sinkronisasi, dan penggunaan lagu lengkap sebelum mengunduh.';
  $('musicSearchNotice').className='status warn';
 }
 $('searchMusicSources').addEventListener('click',openMusicSourceSearch);
