@@ -23,6 +23,6 @@ jobs:
       - name: Check Music Studio browser script syntax
         run: sed -n '/<script>/,/<\/script>/p' src/pages/admin/music-studio/index.astro | sed '1d;$d' > /tmp/music-studio.js && node --check /tmp/music-studio.js
       - name: Check Animation Studio scripts
-        run: node --check public/scripts/animation-flow-bridge.js && sed -n '/<script>/,/<\\/script>/p' src/pages/admin/animation-studio/index.astro | sed '1d;$d' > /tmp/animation-studio.js && node --check /tmp/animation-studio.js
+        run: node --check public/scripts/animation-flow-bridge.js && sed -n '/<script>/,/<\/script>/p' src/pages/admin/animation-studio/index.astro | sed '1d;$d' > /tmp/animation-studio.js && node --check /tmp/animation-studio.js
       - name: Build Astro site
         run: npm run build
