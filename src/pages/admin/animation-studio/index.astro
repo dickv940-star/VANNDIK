@@ -9,6 +9,11 @@ const title = 'VANNDIK Animation Studio';
 <title>{title}</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#080d17;color:#edf4ff}*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}.wrap{max-width:1480px;margin:auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.brand{font-weight:850;letter-spacing:.08em}.brand small{display:block;color:#8da3c1;font-size:10px;margin-top:5px}.btn{border:1px solid #355276;background:#14243a;color:#eaf3ff;border-radius:8px;padding:10px 14px}.primary{background:#1769ff;border-color:#438aff;color:white}.btn:disabled{opacity:.45;cursor:not-allowed}.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}.panel{grid-column:span 6;border:1px solid #293b54;background:#101a2a;border-radius:12px;padding:18px;min-width:0}.wide{grid-column:1/-1}.panel h2{font-size:15px;margin:0 0 12px}.muted{color:#8fa2bd;font-size:12px;line-height:1.65}.field{display:grid;gap:7px;margin:12px 0;color:#aebfd5;font-size:12px}.field input,.field textarea,.field select{width:100%;background:#0b1422;color:#edf4ff;border:1px solid #30435e;border-radius:7px;padding:11px}.field textarea{min-height:115px;resize:vertical}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:150px}.status{padding:10px;border-radius:8px;background:#17283e;color:#b9d4f5;font-size:12px;line-height:1.6;margin:10px 0}.warn{background:#392d18;color:#ffe0a3}.good{background:#123528;color:#a8f0ce}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions>*{flex:1}.tiny{font-size:10px;color:#8397b3;line-height:1.5}.scene{border:1px solid #2a3e59;background:#0b1422;border-radius:10px;padding:12px;margin:10px 0}.scene-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.scene img{max-width:100%;max-height:160px;object-fit:contain;border-radius:6px}.storyboard-review{border:1px solid #304763;background:#0b1422;border-radius:10px;padding:14px;margin-top:14px}.board-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:12px}.board-card{border:1px solid #344967;background:#101d30;border-radius:9px;overflow:hidden;min-width:0}.board-image{width:100%;aspect-ratio:16/10;background:#07101e;display:grid;place-items:center;color:#8299b7;font-size:11px;overflow:hidden}.board-image img{width:100%;height:100%;max-height:none;object-fit:cover}.board-copy{padding:10px}.board-copy b{font-size:12px}.board-copy p{font-size:11px;line-height:1.5;color:#a9bad0;max-height:54px;overflow:hidden;margin:7px 0}.board-meta{font-size:10px;color:#8fa2bd;margin-top:5px}.board-actions{display:flex;gap:6px;padding:0 10px 10px}.board-actions button{flex:1;padding:7px 8px;font-size:11px}.review-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.scene-focus{border:1px solid #395575;border-radius:9px;padding:12px;margin:12px 0;background:#0b1422}.scene-focus img{display:block;width:100%;max-height:360px;object-fit:contain;background:#05080e;border-radius:7px}.scene-focus h3{font-size:13px;margin:8px 0}.scene-focus p{font-size:12px;line-height:1.6;color:#b8c8dc;white-space:pre-wrap}.review-note{font-size:11px;color:#91a6c2;line-height:1.6}.scene-preview{min-height:95px;display:grid;place-items:center;border:1px dashed #39506e;border-radius:7px;color:#8299b7;font-size:11px}.scene textarea{min-height:72px}.tag{display:inline-block;border:1px solid #344967;border-radius:20px;padding:4px 8px;color:#9dc7ff;font-size:10px;margin:2px}.progress{height:7px;background:#1d2c40;border-radius:10px;overflow:hidden}.progress>i{display:block;height:100%;width:0;background:#3b8cff}.preview{width:100%;max-width:300px;aspect-ratio:9/16;background:#05080e;border:1px solid #344967;border-radius:10px;object-fit:contain}.hidden{display:none!important}.seo-output{white-space:pre-wrap;background:#0b1422;border:1px solid #293b54;border-radius:8px;padding:12px;font-size:12px;line-height:1.6;min-height:100px}.status-line{display:flex;gap:8px;align-items:center;font-size:12px;color:#9eb3ce}@media(max-width:900px){.panel{grid-column:1/-1}.wrap{padding:14px}.top{align-items:flex-start;flex-direction:column}.scene-grid{grid-template-columns:1fr}}
+
+.flow-studio{border:1px solid #3b6390;background:linear-gradient(145deg,#10243b,#101a2a 65%);border-radius:14px;padding:20px;margin-bottom:16px;grid-column:1/-1}
+.flow-studio h2{font-size:18px;margin:0 0 7px}.flow-kicker{font-size:10px;letter-spacing:.14em;color:#79c9ff;font-weight:800}.flow-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(280px,.95fr);gap:16px}.flow-drop{border:1px dashed #52769e;border-radius:11px;background:#0b1727;padding:18px;min-height:150px;display:grid;place-items:center;text-align:center}.flow-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.flow-thumb{width:86px;height:86px;object-fit:cover;border-radius:8px;border:1px solid #3c5676}.flow-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.flow-controls .field{margin:4px 0}.flow-prompt{min-height:130px!important}.flow-generate{width:100%;padding:14px;font-weight:800;font-size:14px;letter-spacing:.02em}.flow-output{margin-top:15px;border:1px solid #304763;border-radius:10px;background:#080f1b;padding:12px}.flow-video{display:block;width:100%;max-height:620px;background:#000;border-radius:8px;margin-top:10px}.flow-note{font-size:11px;line-height:1.6;color:#a9bdd5}.flow-progress{height:7px;border-radius:9px;background:#1e3047;overflow:hidden}.flow-progress i{display:block;height:100%;width:0;background:#45a3ff;transition:width .15s}
+@media(max-width:850px){.flow-grid{grid-template-columns:1fr}.flow-controls{grid-template-columns:1fr 1fr}}@media(max-width:520px){.flow-controls{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -16,6 +21,42 @@ const title = 'VANNDIK Animation Studio';
 <header class="top"><div class="brand">VANNDIK <span style="color:#45caff">ANIMATION STUDIO</span><small>STORYBOARD · 2D MOTION COMIC · YOUTUBE GROWTH</small></div><a class="btn" href="/admin/">← Kembali ke CMS</a></header>
 <div id="authState" class="status">Memeriksa sesi admin…</div>
 <div id="studio" class="hidden">
+
+<section class="flow-studio">
+ <div class="flow-kicker">VANNDIK · AI VIDEO WORKSPACE</div>
+ <h2>Flow Studio — Image to Motion Video</h2>
+ <p class="muted">Unggah gambar referensi, tulis adegan yang kamu inginkan, lalu tekan Generate Video. MVP ini membuat klip animasi kamera dari gambar di browser, tanpa API atau biaya layanan. Gerakan tubuh/ekspresi generatif memerlukan model video AI terpisah.</p>
+ <div class="flow-grid">
+  <div>
+   <label class="field">01 · Gambar referensi (maksimal 4 gambar)
+    <input id="flowImages" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+   </label>
+   <div class="flow-drop" id="flowDrop"><div><div style="font-size:30px">＋</div><b>Pilih gambar karakter / latar</b><div class="tiny">PNG, JPG, WEBP · maksimal 15 MB per gambar</div></div></div>
+   <div class="flow-thumbs" id="flowThumbs"></div>
+   <div class="flow-note" id="flowImageStatus">Belum ada gambar dipilih.</div>
+  </div>
+  <div>
+   <label class="field">02 · Perintah adegan
+    <textarea id="flowPrompt" class="flow-prompt" maxlength="1800" placeholder="Contoh: Buatlah rusa dan monyet sedang berbincang di pesta ulang tahun gajah. Rusa tersenyum, monyet memberikan hadiah, dan gajah terlihat bahagia. Suasana hangat, gerakan kamera sinematik."></textarea>
+   </label>
+   <div class="flow-controls">
+    <label class="field">Durasi klip<select id="flowDuration"><option value="5">5 detik</option><option value="10" selected>10 detik</option><option value="15">15 detik</option><option value="30">30 detik</option></select></label>
+    <label class="field">Rasio<select id="flowRatio"><option value="9:16">Vertikal 9:16</option><option value="16:9">Horizontal 16:9</option><option value="1:1">Kotak 1:1</option></select></label>
+    <label class="field">Resolusi<select id="flowResolution"><option value="720">720p (lebih ringan)</option><option value="1080">1080p (lebih berat)</option></select></label>
+    <label class="field">Gerakan kamera<select id="flowMotion"><option value="auto">Otomatis dari prompt</option><option value="zoom">Cinematic zoom</option><option value="pan">Pan / tracking</option><option value="float">Floating camera</option></select></label>
+   </div>
+   <button class="btn primary flow-generate" id="flowGenerateVideo">▶ GENERATE VIDEO</button>
+   <div class="status" id="flowStatus">Siap. Pilih gambar dan tulis perintah adegan.</div>
+   <div class="flow-progress"><i id="flowProgress"></i></div>
+  </div>
+ </div>
+ <div class="flow-output hidden" id="flowOutput">
+  <div class="review-toolbar"><b>03 · Hasil video</b><button class="btn" id="flowDownload" disabled>↓ Unduh WebM</button></div>
+  <video id="flowVideo" class="flow-video" controls playsinline></video>
+  <p class="flow-note">Periksa hasil sebelum digunakan. File dibuat di perangkat ini dan tidak dikirim ke server. Format keluaran WebM; tidak ada upload otomatis.</p>
+ </div>
+</section>
+
 <section class="panel wide">
 <h2>01 · Buat cerita dan storyboard dengan AI Agent</h2>
 <p class="muted">Story Agent menyusun naskah dan adegan. Setelah itu Growth Agent otomatis membuat metadata, alternatif judul, dan ide video lanjutan. Keduanya berjalan melalui VANNDIK Local AI Node (Ollama); komputer dan node harus aktif. Tidak ada API AI berbayar yang dipanggil.</p>
@@ -122,6 +163,84 @@ try{const saved=JSON.parse(localStorage.getItem('vanndik_animation_project')||'n
 window.vanndikAnimationStudio={getScenes:()=>scenes};
 function updatePreviewAspect(){const [pw,ph]=$('resolution').value.split('x').map(Number);$('videoPreview').style.aspectRatio=pw+'/'+ph}
 $('resolution').addEventListener('change',updatePreviewAspect);$('duration').addEventListener('change',updateSceneCount);updatePreviewAspect();checkSession();updateSceneCount();
+
+/* Flow Studio: client-side image-to-motion MVP. No external AI/API calls. */
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const input=byId('flowImages'); if(!input)return;
+ let files=[],urls=[],outputUrl='',busy=false;
+ const status=msg=>{byId('flowStatus').textContent=msg};
+ function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+ function setFiles(list){
+  const chosen=Array.from(list||[]).filter(f=>/^image\/(png|jpeg|webp)$/.test(f.type)).slice(0,4);
+  if(chosen.some(f=>f.size>15*1024*1024)){status('Ada gambar melebihi batas 15 MB. Pilih file yang lebih kecil.');return}
+  if(!chosen.length){status('Pilih minimal satu gambar PNG, JPG, atau WEBP.');return}
+  files=chosen;clearUrls();const thumbs=byId('flowThumbs');thumbs.innerHTML='';
+  files.forEach((f,i)=>{const u=URL.createObjectURL(f);urls.push(u);const im=document.createElement('img');im.className='flow-thumb';im.src=u;im.alt='Referensi '+(i+1);thumbs.append(im)});
+  byId('flowImageStatus').textContent=files.length+' gambar siap digunakan.';status('Gambar siap. Tulis perintah adegan lalu Generate Video.');
+ }
+ input.addEventListener('change',()=>setFiles(input.files));
+ const drop=byId('flowDrop');
+ drop.addEventListener('click',()=>input.click());
+ drop.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='#45a3ff'});
+ drop.addEventListener('dragleave',()=>drop.style.borderColor='');
+ drop.addEventListener('drop',e=>{e.preventDefault();drop.style.borderColor='';setFiles(e.dataTransfer.files)});
+ function loadImage(file){return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>resolve({im,url:u});im.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Gagal membaca salah satu gambar.'))};im.src=u})}
+ function fitDraw(ctx,im,w,h,t,mode,index){
+  const base=Math.max(w/im.width,h/im.height);
+  let zoom=1+(.045*t),x=0,y=0;
+  if(mode==='zoom'||(mode==='auto'&&/mendekat|zoom in|close.?up/i.test(byId('flowPrompt').value)))zoom=1+.14*t;
+  if(mode==='pan'||(mode==='auto'&&/pan|tracking|mengikuti|berjalan/i.test(byId('flowPrompt').value))){x=Math.sin(t*Math.PI*1.4+index)*w*.035;y=Math.cos(t*Math.PI+index)*h*.012}
+  if(mode==='float'){x=Math.sin(t*Math.PI*2+index)*w*.025;y=Math.cos(t*Math.PI*2+index)*h*.02}
+  if(mode==='auto'&&/zoom out|menjauh/i.test(byId('flowPrompt').value))zoom=1.12-.10*t;
+  const dw=im.width*base*zoom,dh=im.height*base*zoom;
+  const cx=(w-dw)/2+x,cy=(h-dh)/2+y;
+  ctx.drawImage(im,cx,cy,dw,dh);
+ }
+ async function generate(){
+  if(busy)return;
+  const prompt=byId('flowPrompt').value.trim();
+  if(!files.length){status('Unggah minimal satu gambar terlebih dahulu.');return}
+  if(!prompt){status('Tulis perintah adegan terlebih dahulu.');byId('flowPrompt').focus();return}
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status('Browser ini belum mendukung perekaman video. Gunakan Chrome atau Edge terbaru.');return}
+  const duration=Number(byId('flowDuration').value),ratio=byId('flowRatio').value,res=Number(byId('flowResolution').value),parts=ratio.split(':').map(Number);
+  let w,h;if(parts[0]>parts[1]){w=res===1080?1920:1280;h=Math.round(w/parts[0]*parts[1])}else if(parts[0]===parts[1]){w=res===1080?1080:720;h=w}else{h=res===1080?1920:1280;w=Math.round(h/parts[1]*parts[0])}
+  const button=byId('flowGenerateVideo');busy=true;button.disabled=true;byId('flowDownload').disabled=true;byId('flowProgress').style.width='0%';byId('flowOutput').classList.add('hidden');status('Memuat gambar dan menyiapkan komposisi…');
+  let loaded=[],stream=null,recorder=null,audioEl=null,audioUrl='';
+  try{
+   loaded=await Promise.all(files.map(loadImage));
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas tidak tersedia pada browser ini.');
+   stream=canvas.captureStream(24);
+   const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+   if(!mime)throw new Error('Browser tidak mendukung encoding WebM.');
+   const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:res===1080?6500000:3500000});
+   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+   const done=new Promise((resolve,reject)=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));recorder.onerror=()=>reject(new Error('Perekaman video gagal.'))});
+   const fps=24,totalFrames=duration*fps,mode=byId('flowMotion').value;
+   recorder.start(500);status('Merender video… jangan tutup tab ini.');
+   for(let frame=0;frame<totalFrames;frame++){
+    const elapsed=frame/fps,scenePosition=elapsed/duration*loaded.length,index=Math.min(loaded.length-1,Math.floor(scenePosition)),local=scenePosition-index;
+    ctx.fillStyle='#05080e';ctx.fillRect(0,0,w,h);
+    fitDraw(ctx,loaded[index].im,w,h,local,mode,index);
+    if(index<loaded.length-1&&local>.88){
+      const alpha=(local-.88)/.12;ctx.save();ctx.globalAlpha=alpha;fitDraw(ctx,loaded[index+1].im,w,h,0,mode,index+1);ctx.restore();
+    }
+    await new Promise(r=>setTimeout(r,1000/fps));
+    if(frame%6===0){byId('flowProgress').style.width=Math.round((frame+1)/totalFrames*100)+'%';status('Merender video · '+Math.round((frame+1)/totalFrames*100)+'%')}
+   }
+   recorder.stop();const blob=await done;if(!blob.size)throw new Error('File video kosong. Coba ulangi dengan gambar lain.');
+   if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(blob);
+   byId('flowVideo').src=outputUrl;byId('flowOutput').classList.remove('hidden');byId('flowDownload').disabled=false;
+   byId('flowProgress').style.width='100%';status('Selesai! Video '+duration+' detik berhasil dibuat · '+(blob.size/1048576).toFixed(1)+' MB. Putar pratinjau atau unduh hasilnya.');
+  }catch(e){if(recorder&&recorder.state==='recording')recorder.stop();status('Generate gagal: '+(e.message||'Kesalahan tidak diketahui.'))}
+  finally{if(stream)stream.getTracks().forEach(t=>t.stop());loaded.forEach(x=>URL.revokeObjectURL(x.url));busy=false;button.disabled=false}
+ }
+ byId('flowGenerateVideo').addEventListener('click',generate);
+ byId('flowDownload').addEventListener('click',()=>{if(!outputUrl)return;const a=document.createElement('a');a.href=outputUrl;a.download='vanndik-flow-video-'+Date.now()+'.webm';document.body.append(a);a.click();a.remove()});
+ window.addEventListener('beforeunload',()=>{clearUrls();if(outputUrl)URL.revokeObjectURL(outputUrl)});
+})();
+
 </script>
 <script src="/scripts/animation-flow-bridge.js" defer></script>
 </body></html>
