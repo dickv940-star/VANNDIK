@@ -25,3 +25,6 @@ jobs:
         run: python -m pip install requests
       - name: Compile worker
         run: python -m py_compile workers/animation-worker/worker.py
+      - name: Run worker regression tests
+        working-directory: workers/animation-worker
+        run: python -m unittest discover -s tests -v
