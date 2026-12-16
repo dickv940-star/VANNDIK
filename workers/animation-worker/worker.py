@@ -40,7 +40,7 @@ def complete(job_id,**data):
 
 def _drive_upload_offset(response):
     """Return the next byte Google Drive expects after a 308 response."""
-    match=re.search(r"bytes=0-(\\d+)",response.headers.get("Range",""),re.I)
+    match=re.search(r"bytes=0-(\d+)",response.headers.get("Range",""),re.I)
     return int(match.group(1))+1 if match else 0
 
 def _query_drive_upload_offset(session_url,total_size):
