@@ -103,8 +103,12 @@ def main():
             try: process(job)
             except Exception as e:
                 print("Job gagal:",job["id"],e)
-                try: complete(job["id"],status="failed",error=str(e)[:1400])
-                except Exception as report_error: print("Gagal melaporkan error:",report_error)
+                try:
+                    retry=S.post(API_BASE+"/api/cms/animation-studio/worker/retry",json={"job_id":job["id"],"error":str(e)[:1400]},timeout=45)
+                    retry.raise_for_status()
+                    result=retry.json()
+                    print("Retry job:",job["id"],"status:",result.get("status"),"attempt:",result.get("attempt_count"))
+                except Exception as report_error: print("Gagal menjadwalkan retry:",report_error)
         except KeyboardInterrupt: return
         except Exception as e: print("Koneksi worker:",e);time.sleep(POLL)
 

@@ -63,7 +63,7 @@ Untuk memisahkan workflow, simpan:
 - workflow_custom_api.json untuk workflow khusus
 - workflow_api.json sebagai fallback jika file spesifik belum tersedia
 
-Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. File tidak dibuat publik dan tidak ada publikasi YouTube.
+Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. Jika proses gagal, worker meminta retry terkontrol: maksimal dua kali pengulangan setelah percobaan awal. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. Worker yang sudah kehilangan kepemilikan menerima HTTP 409 pada heartbeat dan tidak dapat mengubah status job. File tidak dibuat publik dan tidak ada publikasi YouTube.
 
 ## ChatGPT MCP (opsional)
 
@@ -99,5 +99,5 @@ Endpoint ini memakai Streamable HTTP stateless dan memerlukan binding `CMS_DB` y
 - Sesi GPU gratis memiliki kuota dan batas waktu; tidak ada jaminan unlimited atau 24/7.
 - Google Drive memakai ruang penyimpanan akun dan batas upload Google yang berlaku.
 - Worker tahap pertama mendukung prompt-to-video. Upload gambar referensi, multi-shot, audio/lip-sync, dan penyusunan multi-scene adalah tahap integrasi berikutnya.
-- Resolusi dan durasi aktual ditentukan workflow/model ComfyUI. Nilai resolusi pada UI disimpan sebagai metadata target dan tidak mengubah node workflow secara otomatis.
+- Resolusi dan durasi aktual ditentukan workflow/model ComfyUI. Profil Wan 2.1 saat ini menggunakan ukuran dasar per rasio 832×480, 480×832, atau 640×640; nilai resolusi tambahan di UI belum menjadi skala render yang terverifikasi.
 - Model weights dan custom nodes tidak disertakan; unduh hanya dari sumber resmi dan periksa lisensinya.
