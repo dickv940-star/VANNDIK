@@ -22,10 +22,14 @@ def replace_tokens(x,job):
     return x
 
 def output_file(history):
-    for node in history.get("outputs",{}).values():
-        for kind in ("videos","gifs","images"):
+    outputs=list(history.get("outputs",{}).values())
+    for kind in ("videos","gifs"):
+        for node in outputs:
             files=node.get(kind) or []
             if files: return files[0]
+    for node in outputs:
+        files=node.get("images") or []
+        if files: return files[0]
     raise RuntimeError("ComfyUI tidak menghasilkan file. Pastikan workflow memiliki node SaveVideo/VideoCombine.")
 
 def complete(job_id,**data):
@@ -34,7 +38,9 @@ def complete(job_id,**data):
 
 def process(job):
     jid=job["id"]
-    flow=replace_tokens(json.loads(WORKFLOW.read_text(encoding="utf-8")),job)
+    workflow_path=WORKFLOW.with_name("workflow_"+str(job.get("workflow","wan"))+"_api.json")
+    if not workflow_path.exists(): workflow_path=WORKFLOW
+    flow=replace_tokens(json.loads(workflow_path.read_text(encoding="utf-8")),job)
     r=requests.post(COMFY+"/prompt",json={"prompt":flow,"client_id":WORKER_ID},timeout=60);r.raise_for_status()
     pid=r.json().get("prompt_id")
     if not pid: raise RuntimeError("ComfyUI tidak mengembalikan prompt_id.")
