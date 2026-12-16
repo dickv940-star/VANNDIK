@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """VANNDIK external ComfyUI worker. Pulls jobs from VANNDIK; no paid inference API."""
-import json, os, time, uuid, mimetypes, random
+import json, os, time, uuid, mimetypes, random, tempfile, re
 from pathlib import Path
 import requests
 
@@ -11,6 +11,8 @@ WORKFLOW=Path(os.environ.get("COMFYUI_WORKFLOW_FILE","workflow_api.json"))
 WORKER_ID=os.environ.get("VANNDIK_WORKER_ID","vanndik-worker-"+str(uuid.uuid4())[:8])
 POLL=max(3,int(os.environ.get("POLL_SECONDS","8")))
 TIMEOUT=max(300,int(os.environ.get("JOB_TIMEOUT_SECONDS","3600")))
+UPLOAD_CHUNK_SIZE=8*1024*1024  # Google Drive requires multiples of 256 KiB.
+MAX_VIDEO_BYTES=max(1, int(os.environ.get("MAX_VIDEO_BYTES", str(2*1024*1024*1024))))
 S=requests.Session()
 S.headers.update({"Authorization":"Bearer "+TOKEN,"X-VANNDIK-Worker":WORKER_ID})
 
@@ -36,22 +38,138 @@ def complete(job_id,**data):
     r=S.post(API_BASE+"/api/cms/animation-studio/worker/complete",json={"job_id":job_id,**data},timeout=45)
     r.raise_for_status()
 
-def upload_to_drive(video_bytes,content_type,filename):
+def _drive_upload_offset(response):
+    """Return the next byte Google Drive expects after a 308 response."""
+    match=re.search(r"bytes=0-(\d+)",response.headers.get("Range",""),re.I)
+    return int(match.group(1))+1 if match else 0
+
+def _query_drive_upload_offset(session_url,total_size):
+    """Ask Drive which bytes it has persisted; also detects a completed upload."""
+    response=requests.put(session_url,data=b"",headers={
+        "Content-Length":"0",
+        "Content-Range":f"bytes */{total_size}",
+    },timeout=(30,60))
+    if response.status_code in (200,201):
+        result=response.json()
+        if result.get("id"): return total_size,result
+        raise RuntimeError("Google Drive menyelesaikan sesi tanpa mengembalikan file ID.")
+    if response.status_code!=308:
+        response.raise_for_status()
+        raise RuntimeError(f"Status sesi upload Google Drive tidak terduga: HTTP {response.status_code}.")
+    return _drive_upload_offset(response),None
+
+def upload_to_drive(video_path,content_type,filename,total_size):
+    """Upload a local video in resumable 8 MiB chunks and reconcile offsets after drops."""
     auth=S.post(API_BASE+"/api/cms/animation-studio/worker/drive-token",json={},timeout=60)
     auth.raise_for_status()
     drive=auth.json()
-    headers={"Authorization":"Bearer "+drive["access_token"],"Content-Type":"application/json","X-Upload-Content-Type":content_type,"X-Upload-Content-Length":str(len(video_bytes))}
     metadata={"name":filename,"parents":[drive["folder_id"]],"mimeType":content_type}
-    start=requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size",
-                       headers=headers,json=metadata,timeout=60)
+    headers={
+        "Authorization":"Bearer "+drive["access_token"],
+        "Content-Type":"application/json",
+        "X-Upload-Content-Type":content_type,
+        "X-Upload-Content-Length":str(total_size),
+    }
+    start=requests.post(
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size",
+        headers=headers,json=metadata,timeout=(30,60),
+    )
     start.raise_for_status()
-    location=start.headers.get("Location")
-    if not location: raise RuntimeError("Google Drive tidak memberikan URL upload resumable.")
-    uploaded=requests.put(location,data=video_bytes,headers={"Content-Type":content_type,"Content-Length":str(len(video_bytes))},timeout=600)
-    uploaded.raise_for_status()
-    result=uploaded.json()
-    if not result.get("id"): raise RuntimeError("Google Drive tidak mengembalikan file ID.")
-    return result["id"]
+    session_url=start.headers.get("Location")
+    if not session_url: raise RuntimeError("Google Drive tidak memberikan URL upload resumable.")
+
+    offset=0
+    with open(video_path,"rb") as source:
+        while offset<total_size:
+            source.seek(offset)
+            chunk=source.read(min(UPLOAD_CHUNK_SIZE,total_size-offset))
+            if not chunk: raise RuntimeError("File video berakhir sebelum seluruh byte terbaca.")
+            chunk_end=offset+len(chunk)-1
+            chunk_headers={
+                "Content-Type":content_type,
+                "Content-Length":str(len(chunk)),
+                "Content-Range":f"bytes {offset}-{chunk_end}/{total_size}",
+            }
+            for attempt in range(5):
+                try:
+                    response=requests.put(session_url,data=chunk,headers=chunk_headers,timeout=(30,180))
+                    if response.status_code in (200,201):
+                        result=response.json()
+                        if not result.get("id"): raise RuntimeError("Google Drive tidak mengembalikan file ID.")
+                        if offset+len(chunk)!=total_size:
+                            raise RuntimeError("Google Drive menyelesaikan upload sebelum semua byte dikirim.")
+                        return result["id"]
+                    if response.status_code==308:
+                        acknowledged=_drive_upload_offset(response)
+                        if acknowledged>total_size or acknowledged<offset:
+                            raise RuntimeError("Posisi byte upload Google Drive tidak valid.")
+                        if acknowledged>offset:
+                            offset=acknowledged
+                            break
+                        raise requests.ConnectionError("Google Drive belum mengonfirmasi kemajuan chunk.")
+                    if response.status_code==429 or response.status_code>=500:
+                        response.raise_for_status()
+                    response.raise_for_status()
+                    raise RuntimeError(f"Status upload Google Drive tidak terduga: HTTP {response.status_code}.")
+                except (requests.RequestException,ValueError) as error:
+                    # The PUT may have reached Drive even when its response was lost.
+                    # Reconcile the server offset before sending any bytes again.
+                    try:
+                        acknowledged,result=_query_drive_upload_offset(session_url,total_size)
+                        if result:
+                            if not result.get("id"): raise RuntimeError("Google Drive tidak mengembalikan file ID.")
+                            return result["id"]
+                        if acknowledged>total_size or acknowledged<offset:
+                            raise RuntimeError("Posisi byte upload Google Drive tidak valid.")
+                        if acknowledged>offset:
+                            offset=acknowledged
+                            break
+                    except Exception as status_error:
+                        if attempt==4:
+                            raise RuntimeError("Upload Google Drive terputus dan posisi resumable tidak dapat dipastikan: "+str(status_error)) from error
+                    if attempt==4:
+                        raise RuntimeError("Upload Google Drive gagal setelah lima percobaan: "+str(error)) from error
+                    time.sleep(min(2**attempt,10))
+            # The next iteration seeks to Drive's acknowledged offset, not the
+            # end of the chunk we attempted to send.
+    raise RuntimeError("Upload Google Drive berakhir tanpa konfirmasi file selesai.")
+
+def download_comfy_output(file_info):
+    """Stream ComfyUI output to disk so large videos are never held fully in RAM."""
+    response=requests.get(
+        COMFY+"/view",
+        params={"filename":file_info["filename"],"subfolder":file_info.get("subfolder",""),"type":file_info.get("type","output")},
+        timeout=(30,180),stream=True,
+    )
+    temp_path=None
+    try:
+        response.raise_for_status()
+        content_type=response.headers.get("content-type") or mimetypes.guess_type(file_info["filename"])[0] or "video/mp4"
+        if not content_type.startswith("video/"):
+            raise RuntimeError("Output bukan video: "+content_type)
+        declared_size=int(response.headers.get("content-length") or 0)
+        if declared_size>MAX_VIDEO_BYTES:
+            raise RuntimeError(f"Video melebihi batas MAX_VIDEO_BYTES ({MAX_VIDEO_BYTES} byte).")
+        with tempfile.NamedTemporaryFile(prefix="vanndik-video-",suffix=Path(file_info["filename"]).suffix,delete=False) as target:
+            temp_path=target.name
+            total=0
+            for part in response.iter_content(chunk_size=1024*1024):
+                if not part: continue
+                total+=len(part)
+                if total>MAX_VIDEO_BYTES:
+                    raise RuntimeError(f"Video melebihi batas MAX_VIDEO_BYTES ({MAX_VIDEO_BYTES} byte).")
+                target.write(part)
+        if total<1: raise RuntimeError("File video hasil ComfyUI kosong.")
+        if declared_size and total!=declared_size:
+            raise RuntimeError("Unduhan video dari ComfyUI tidak lengkap.")
+        return temp_path,content_type,total
+    except Exception:
+        if temp_path:
+            try: os.unlink(temp_path)
+            except OSError: pass
+        raise
+    finally:
+        response.close()
 
 def process(job):
     jid=job["id"]
@@ -84,12 +202,14 @@ def process(job):
         item=h.json().get(pid)
         if item and item.get("outputs"): file=output_file(item);break
     if not file: raise TimeoutError("Waktu proses ComfyUI habis.")
-    r=requests.get(COMFY+"/view",params={"filename":file["filename"],"subfolder":file.get("subfolder",""),"type":file.get("type","output")},timeout=180);r.raise_for_status()
-    ctype=r.headers.get("content-type") or mimetypes.guess_type(file["filename"])[0] or "video/mp4"
-    if not ctype.startswith("video/"): raise RuntimeError("Output bukan video: "+ctype)
-    filename="vanndik-"+jid[:8]+(".webm" if "webm" in ctype else ".mp4")
-    drive_file_id=upload_to_drive(r.content,ctype,filename)
-    complete(jid,status="completed",output_key=drive_file_id,output_name=filename,metadata={"comfy_prompt_id":pid,"content_type":ctype,"storage":"Google Drive"})
+    local_video,ctype,total_size=download_comfy_output(file)
+    try:
+        filename="vanndik-"+jid[:8]+(".webm" if "webm" in ctype else ".mp4")
+        drive_file_id=upload_to_drive(local_video,ctype,filename,total_size)
+    finally:
+        try: os.unlink(local_video)
+        except OSError: pass
+    complete(jid,status="completed",output_key=drive_file_id,output_name=filename,metadata={"comfy_prompt_id":pid,"content_type":ctype,"storage":"Google Drive","upload_bytes":total_size,"upload_chunk_bytes":UPLOAD_CHUNK_SIZE})
     print("Selesai:",jid)
 
 def main():
