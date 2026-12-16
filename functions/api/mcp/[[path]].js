@@ -9,6 +9,7 @@ const sha = async value => {
 };
 const clean = (value, max = 1000) => String(value ?? "").trim().slice(0, max);
 const allowedOrigins = new Set(["https://chatgpt.com", "https://chat.openai.com"]);
+const supportedProtocolVersions = new Set(["2025-03-26", "2025-06-18", "2025-11-25"]);
 const headersFor = origin => {
   const headers = { "cache-control": "no-store", "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id" };
   if (origin && allowedOrigins.has(origin)) {
@@ -151,14 +152,25 @@ export async function onRequest({ request, env }) {
     return new Response(null, { status: 202, headers: responseHeaders });
   }
   const id = rpc.id ?? null;
+  const headerVersion = request.headers.get("mcp-protocol-version") || "";
+  const requestedVersion = rpc.params?.protocolVersion || "";
+  const negotiatedVersion = supportedProtocolVersions.has(requestedVersion) ? requestedVersion : "2025-03-26";
+  if (rpc.method !== "initialize") {
+    const activeVersion = headerVersion || "2025-03-26";
+    if (!supportedProtocolVersions.has(activeVersion)) {
+      return json({ jsonrpc: "2.0", id, error: { code: -32600, message: "Unsupported MCP protocol version. Supported versions: 2025-03-26, 2025-06-18, 2025-11-25." } }, 400, responseHeaders);
+    }
+  } else if (headerVersion && !supportedProtocolVersions.has(headerVersion)) {
+    return json({ jsonrpc: "2.0", id, error: { code: -32600, message: "Unsupported MCP protocol version. Supported versions: 2025-03-26, 2025-06-18, 2025-11-25." } }, 400, responseHeaders);
+  }
   try {
     let result;
     if (rpc.method === "initialize") {
       result = {
-        protocolVersion: "2025-03-26",
+        protocolVersion: negotiatedVersion,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "vanndik-animation-studio", version: "0.1.0" },
-        instructions: "VANNDIK private animation tools. Check health before creating a job. Kaggle must be started manually. Only create a job when the user asks. Never publish videos or make Drive files public."
+        instructions: "VANNDIK private animation tools. Check health before creating a job. Kaggle must be started manually. Only create a job when the user asks. Never publish videos or make Drive files public. Supports MCP protocol versions 2025-03-26, 2025-06-18, and 2025-11-25."
       };
     } else if (rpc.method === "ping") {
       result = {};
