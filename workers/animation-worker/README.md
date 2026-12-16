@@ -65,6 +65,27 @@ Untuk memisahkan workflow, simpan:
 
 Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. File tidak dibuat publik dan tidak ada publikasi YouTube.
 
+## ChatGPT MCP (opsional)
+
+VANNDIK menyediakan remote MCP endpoint di `https://vanndik.pages.dev/api/mcp` untuk menghubungkan ChatGPT dengan Animation Studio.
+
+Tools yang tersedia:
+- `vanndik_animation_health`: status D1, Google Drive, antrean, dan kebutuhan sesi Kaggle manual.
+- `vanndik_list_animation_jobs`: daftar job milik admin yang menghubungkan MCP.
+- `vanndik_get_animation_job`: status satu job dan tautan kembali ke halaman Admin.
+- `vanndik_create_animation_job`: membuat job prompt-to-video Wan 2.1 (3–5 detik) di antrean privat.
+
+Keamanan:
+1. Login ke Admin → Animasi Studio → Buat token ChatGPT MCP.
+2. Token hanya ditampilkan sekali. Simpan di credential Bearer pada konfigurasi MCP, jangan di prompt, source code, atau Git.
+3. D1 hanya menyimpan SHA-256 token. Token worker Kaggle terpisah dan tidak pernah diekspos ke MCP.
+4. Gunakan Cabut token MCP untuk memutus akses. Membuat token baru otomatis mencabut token MCP lama.
+5. MCP hanya dapat melihat dan membuat job milik admin yang menerbitkan token. Tidak ada tool untuk menghapus job, membuat file publik, atau menerbitkan konten.
+
+Endpoint ini memakai Streamable HTTP stateless dan memerlukan binding `CMS_DB` yang sama dengan Pages Functions.
+
+**Ketersediaan ChatGPT:** custom MCP connections pada ChatGPT mengikuti ketersediaan paket dan kebijakan akun OpenAI. Akun Free mungkin tidak menampilkan opsi untuk menambahkan custom MCP server. Backend VANNDIK dapat disiapkan lebih dulu, tetapi koneksi ChatGPT baru dapat diuji setelah opsi tersebut tersedia pada akun.
+
 ## Tes end-to-end
 
 1. Login Admin VANNDIK dan buka Admin → Animation Studio.
