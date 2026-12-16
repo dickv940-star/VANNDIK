@@ -62,8 +62,13 @@ def process(job):
     pid=r.json().get("prompt_id")
     if not pid: raise RuntimeError("ComfyUI tidak mengembalikan prompt_id.")
     end=time.time()+TIMEOUT; file=None
+    last_heartbeat=0
     while time.time()<end:
-        time.sleep(4); h=requests.get(COMFY+"/history/"+pid,timeout=30);h.raise_for_status()
+        time.sleep(4)
+        if time.time()-last_heartbeat>=30:
+            beat=S.post(API_BASE+"/api/cms/animation-studio/worker/heartbeat",json={"job_id":jid,"progress":min(95,1+int((TIMEOUT-(end-time.time()))/TIMEOUT*90))},timeout=20)
+            beat.raise_for_status();last_heartbeat=time.time()
+        h=requests.get(COMFY+"/history/"+pid,timeout=30);h.raise_for_status()
         item=h.json().get(pid)
         if item and item.get("outputs"): file=output_file(item);break
     if not file: raise TimeoutError("Waktu proses ComfyUI habis.")
