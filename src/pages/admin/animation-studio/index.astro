@@ -15,6 +15,116 @@ const title = 'VANNDIK Animation Studio';
 @media(max-width:850px){.flow-grid{grid-template-columns:1fr}.flow-controls{grid-template-columns:1fr 1fr}}@media(max-width:520px){.flow-controls{grid-template-columns:1fr}}
 
 </style>
+
+<style>
+:root{
+ color-scheme:dark;
+ --cy-bg:#070914;--cy-panel:#0d1222;--cy-panel-2:#111a2d;
+ --cy-line:rgba(80,218,255,.22);--cy-cyan:#55e6ff;--cy-magenta:#ff4fd8;
+ --cy-text:#edf6ff;--cy-muted:#9aabc5;--cy-green:#61f7bd;
+}
+html{background:var(--cy-bg);scroll-behavior:smooth}
+body{
+ min-height:100vh;color:var(--cy-text);
+ background:
+  radial-gradient(ellipse at 12% 0%,rgba(0,209,255,.12),transparent 34rem),
+  radial-gradient(ellipse at 92% 18%,rgba(255,45,190,.08),transparent 32rem),
+  linear-gradient(180deg,#080b18 0%,#070914 58%,#090d19 100%);
+ font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.16;
+ background-image:linear-gradient(rgba(80,218,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(80,218,255,.09) 1px,transparent 1px);
+ background-size:44px 44px;mask-image:linear-gradient(to bottom,black,transparent 82%);
+}
+.wrap{position:relative;z-index:1;max-width:1440px;padding:clamp(16px,2.4vw,34px)}
+.top{
+ position:sticky;top:10px;z-index:20;padding:15px 18px;margin-bottom:18px;
+ border:1px solid var(--cy-line);border-radius:14px;
+ background:rgba(9,14,29,.88);backdrop-filter:blur(18px);
+ box-shadow:0 12px 42px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.035);
+}
+.brand{font-size:14px;letter-spacing:.13em;color:#f4fbff}
+.brand span{color:var(--cy-cyan)!important;text-shadow:0 0 18px rgba(85,230,255,.3)}
+.brand small{font-size:9px;letter-spacing:.19em;color:#8296b6}
+.btn{
+ min-height:40px;padding:10px 14px;border-radius:9px;
+ border:1px solid rgba(85,230,255,.28);background:#101a2d;color:#dffaff;
+ transition:background .18s,border-color .18s,box-shadow .18s,transform .18s;
+}
+.btn:hover:not(:disabled){border-color:var(--cy-cyan);background:#14263b;box-shadow:0 0 22px rgba(85,230,255,.12);transform:translateY(-1px)}
+.btn.primary,.primary{
+ color:#06101a;background:linear-gradient(110deg,var(--cy-cyan),#72baff);
+ border-color:transparent;font-weight:800;box-shadow:0 5px 22px rgba(37,205,255,.16)
+}
+.btn.primary:hover:not(:disabled){background:linear-gradient(110deg,#a2f5ff,#9bcaff);box-shadow:0 0 28px rgba(85,230,255,.25)}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{
+ outline:2px solid var(--cy-magenta);outline-offset:2px
+}
+#authState{border:1px solid var(--cy-line);background:#101a2c;border-radius:10px}
+#studio{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:start}
+#studio>.panel{grid-column:span 6;margin:0;min-width:0}
+#studio>.panel.wide,#studio>.flow-studio{grid-column:1/-1}
+.panel,.flow-studio{
+ min-width:0;padding:clamp(16px,2vw,24px);border-radius:14px;
+ border:1px solid rgba(91,151,205,.2);
+ background:linear-gradient(145deg,rgba(16,25,45,.96),rgba(10,15,29,.97));
+ box-shadow:0 14px 42px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025);
+}
+.panel h2,.flow-studio h2{color:#f0f8ff;font-size:clamp(15px,1.2vw,18px);letter-spacing:.01em}
+.flow-studio{
+ border-color:rgba(85,230,255,.34);
+ background:radial-gradient(ellipse at 4% 0%,rgba(0,209,255,.13),transparent 48%),linear-gradient(145deg,#101b31,#0b1121 70%);
+ box-shadow:0 0 36px rgba(34,196,255,.055),0 18px 48px rgba(0,0,0,.25);
+}
+.flow-kicker{color:var(--cy-cyan);letter-spacing:.18em}
+.muted,.review-note,.flow-note{color:var(--cy-muted)}
+.field{color:#c5d4e8;gap:8px;margin:14px 0}
+.field input,.field textarea,.field select{
+ min-height:42px;padding:11px 12px;border-radius:9px;
+ color:#eff8ff;background:#080e1c;border:1px solid rgba(115,160,205,.24);
+}
+.field textarea{line-height:1.6;min-height:112px}
+.field input::placeholder,.field textarea::placeholder{color:#71839e}
+.row{gap:12px}
+.row>.field{min-width:min(220px,100%)}
+.status{
+ border:1px solid rgba(85,230,255,.14);border-radius:9px;
+ background:rgba(23,43,67,.72);color:#c7eaff;padding:11px 13px
+}
+.status.good{background:rgba(14,65,55,.55);border-color:rgba(97,247,189,.24);color:#a9ffdc}
+.status.warn{background:rgba(75,48,23,.55);border-color:rgba(255,190,90,.25);color:#ffe1a8}
+.scene,.storyboard-review,.scene-focus,.flow-output{
+ border:1px solid rgba(91,151,205,.2);border-radius:11px;background:rgba(7,13,26,.72)
+}
+.tag{border-color:rgba(85,230,255,.25);background:rgba(85,230,255,.06);color:#a9f2ff}
+.board-card{border-color:rgba(91,151,205,.24);background:#0c1527}
+.board-image{background:#060b17}
+.progress,.flow-progress{background:#1a2940}
+.progress>i,.flow-progress>i{background:linear-gradient(90deg,var(--cy-cyan),var(--cy-magenta));box-shadow:0 0 14px rgba(85,230,255,.28)}
+.preview,.flow-video{border:1px solid rgba(85,230,255,.24);background:#02040a}
+.actions{gap:9px}
+.actions>*{min-width:130px}
+details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
+.tiny{color:#8295b1}
+#legacyImageMotionPreview,#legacyBrowserMotionComic{display:none!important}
+@media(max-width:900px){
+ #studio>.panel{grid-column:1/-1}
+ .top{position:relative;top:auto}
+}
+@media(max-width:560px){
+ .wrap{padding:12px}
+ .top{align-items:flex-start;gap:12px;padding:13px;flex-direction:column}
+ .top>.btn{width:100%;justify-content:center}
+ .actions{display:grid;grid-template-columns:1fr}
+ .actions>*{width:100%}
+ .row>.field{min-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+</style>
+
 </head>
 <body>
 <main class="wrap">
@@ -22,8 +132,8 @@ const title = 'VANNDIK Animation Studio';
 <div id="authState" class="status">Memeriksa sesi admin…</div>
 <div id="studio" class="hidden">
 
-<section class="flow-studio">
- <div class="flow-kicker">VANNDIK · AI VIDEO WORKSPACE</div>
+<section class="flow-studio" id="legacyImageMotionPreview" aria-hidden="true">
+ <div class="flow-kicker">LEGACY LOCAL PREVIEW</div>
  <h2>Image Motion Preview — Browser Effect</h2>
  <p class="muted">Fitur tambahan non-generatif untuk membuat efek gerak kamera sederhana dari gambar di browser. Untuk pembuatan video AI dari teks, gunakan AI Video Generator di bagian paling atas halaman.</p>
  <div class="flow-grid">
@@ -58,7 +168,7 @@ const title = 'VANNDIK Animation Studio';
 </section>
 
 <section class="panel wide">
-<h2>01 · Buat cerita dan storyboard dengan AI Agent</h2>
+<h2>02 · Buat cerita dan storyboard dengan AI Agent</h2>
 <p class="muted">Story Agent menyusun naskah dan adegan. Setelah itu Growth Agent otomatis membuat metadata, alternatif judul, dan ide video lanjutan. Keduanya berjalan melalui VANNDIK Local AI Node (Ollama); komputer dan node harus aktif. Tidak ada API AI berbayar yang dipanggil.</p>
 <div class="row">
 <label class="field">Ide / tema cerita<input id="storyIdea" maxlength="500" value="Gajah yang menolong semut di hutan" placeholder="Contoh: Buaya dan kancil"></label>
@@ -74,14 +184,14 @@ const title = 'VANNDIK Animation Studio';
 <div class="status" id="agentStatus">Siap. Pastikan VANNDIK Local AI Node aktif di komputer sebelum meminta agen membuat naskah.</div>
 </section>
 <section class="panel wide">
-<h2>02 · Naskah cerita</h2>
+<h2>03 · Naskah cerita</h2>
 <label class="field">Judul cerita<input id="storyTitle" placeholder="Judul cerita animasi"></label>
 <label class="field">Sinopsis<textarea id="synopsis" placeholder="Sinopsis singkat cerita…"></textarea></label>
 <label class="field">Naskah / narasi / dialog<textarea id="script" placeholder="Naskah lengkap akan tampil di sini…" style="min-height:190px"></textarea></label>
 <div class="row"><span class="status-line" id="sceneCount">0 adegan</span><span class="status-line" id="durationCheck">Target 90 detik</span></div>
 </section>
 <section class="panel wide">
-<h2>03 · Storyboard dan aset visual</h2>
+<h2>04 · Storyboard dan aset visual</h2>
 <p class="muted">Setiap adegan dapat memakai gambar yang kamu unggah. Prompt visual dibuat oleh agen untuk menjaga karakter dan gaya tetap konsisten. Untuk versi pertama, gerakan dibuat melalui pan, zoom, parallax ringan, dan transisi; bukan animasi gerak tubuh penuh.</p>
 <div id="scenes"><p class="muted">Storyboard belum dibuat.</p></div>
 <div class="storyboard-review">
@@ -92,7 +202,7 @@ const title = 'VANNDIK Animation Studio';
 <div class="actions"><button class="btn" id="addScene">＋ Tambah adegan manual</button><button class="btn" id="saveScenes">Simpan perubahan storyboard</button><button class="btn primary" id="refreshBoard">↻ Perbarui pratinjau</button></div>
 </section>
 <section class="panel">
-<h2>04 · YouTube Growth Agent</h2>
+<h2>05 · YouTube Growth Agent</h2>
 <p class="muted">Membuat judul alternatif, deskripsi, keyword, tag, hashtag, hook, CTA, brief thumbnail, dan ide video berikutnya berdasarkan cerita. Rekomendasi SEO bukan jaminan views atau ranking.</p>
 <div class="actions"><button class="btn primary" id="generateSeo">✦ Buat metadata & SEO YouTube</button></div>
 <div id="seoStatus" class="status">Metadata belum dibuat.</div>
@@ -104,7 +214,7 @@ const title = 'VANNDIK Animation Studio';
 <label class="field">Brief thumbnail<textarea id="thumbnailBrief" placeholder="Deskripsi thumbnail 16:9"></textarea></label>
 <div class="actions"><button class="btn" id="copySeo">Salin metadata</button></div>
 </section>
-<section class="panel">
+<section class="panel" id="legacyBrowserMotionComic" aria-hidden="true">
 <h2>05 · Render 2D Motion Comic</h2>
 <p class="muted">Pilih format sesuai tujuan publikasi. YouTube Shorts dan Instagram Reels menggunakan format vertikal 9:16. Render dilakukan di browser perangkatmu; resolusi lebih tinggi membutuhkan RAM dan waktu lebih besar. Pastikan semua gambar memiliki izin penggunaan. Generator gambar otomatis memerlukan model/layanan gambar yang terhubung; saat ini panel ini masih menerima gambar melalui unggahan manual.</p>
 <label class="field">Format layar & resolusi<select id="resolution">
@@ -243,6 +353,4 @@ $('resolution').addEventListener('change',updatePreviewAspect);$('duration').add
 
 </script>
 <script src="/scripts/animation-studio-external.js" defer></script>
-<script src="/scripts/animation-flow-bridge.js" defer></script>
-<script src="/scripts/local-puppet-studio.js" defer></script>
 </body></html>

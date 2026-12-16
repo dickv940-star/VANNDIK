@@ -25,20 +25,20 @@ Jangan simpan token worker di GitHub atau JavaScript browser. Worker mengambil a
 
 API ini harus berjalan sebagai Cloudflare Pages Function atau Worker. GitHub Pages sendiri hanya menyajikan file statis dan tidak menjalankan endpoint API. Proyek Cloudflare Pages VANNDIK yang terhubung ke repository sudah menggunakan Functions dan binding CMS_DB.
 
-## Jalankan gratis di Kaggle (jalur yang direkomendasikan)
+## Jalur GPU worker eksternal
 
-Notebook siap pakai tersedia di [vanndik-animation-studio-kaggle.ipynb](./kaggle/vanndik-animation-studio-kaggle.ipynb).
+Rendering Wan 2.1 membutuhkan GPU yang kompatibel. Cloudflare Pages/Workers mengelola Admin, API, autentikasi, antrean, dan akses file; Cloudflare bukan tempat menjalankan ComfyUI/Wan 2.1. Gunakan mesin GPU terpisah yang menjalankan ComfyUI dan worker VANNDIK.
 
-1. Buat/import notebook tersebut ke Kaggle.
-2. Buka Notebook Settings: pilih Accelerator = GPU dan aktifkan Internet.
-3. Di Add-ons → Secrets, tambahkan `VANNDIK_WORKER_TOKEN` berisi token yang dibuat dari Admin → Animasi Studio.
-4. Jalankan cell dari atas ke bawah. Notebook memasang ComfyUI, mengunduh model Wan 2.1 1.3B, memulai ComfyUI hanya di localhost, dan menyiapkan worker.
-5. Buat job di Admin Animasi Studio, lalu jalankan cell worker. Hasil video diunggah ke Google Drive privat VANNDIK.
-6. Hentikan worker dan sesi Kaggle setelah selesai agar kuota GPU tidak terpakai.
+1. Pilih host GPU yang benar-benar memberikan akses GPU NVIDIA dan mengizinkan instalasi model serta proses ComfyUI. Periksa ketersediaan VRAM, durasi sesi, kuota, dan ketentuan platform sebelum menggunakannya.
+2. Instal ComfyUI, model Wan 2.1 yang sesuai, dan workflow API. Jangan membuka port ComfyUI ke internet; worker VANNDIK menggunakan koneksi HTTPS keluar untuk mengambil job.
+3. Login ke Admin VANNDIK → Animasi Studio dan pastikan backend, D1, serta koneksi Google Drive menunjukkan status siap.
+4. Klik **Buat token worker**. Token hanya ditampilkan sekali; simpan sebagai secret environment `ANIMATION_WORKER_TOKEN` pada host GPU. Jangan masukkan token ke notebook publik, Git, atau browser.
+5. Atur `VANNDIK_API_BASE`, `ANIMATION_WORKER_TOKEN`, `COMFYUI_URL`, dan `COMFYUI_WORKFLOW_FILE` sesuai host, lalu jalankan `python worker.py`.
+6. Pastikan health panel menunjukkan backend dan worker siap. Kirim satu job uji berdurasi pendek, tunggu status selesai, lalu verifikasi preview dan unduhan melalui sesi Admin.
 
-Tidak perlu membuka port publik, memakai tunnel, atau mengaktifkan server 24/7. Kaggle GPU gratis memiliki kuota mingguan dan ketersediaan yang dapat berubah. Notebook memproses job saat sesi interaktif dijalankan; jangan menganggapnya sebagai layanan GPU permanen.
+### Notebook Kaggle (opsional, ketersediaan tidak dijamin)
 
-Profil awal Kaggle menggunakan Wan 2.1 T2V 1.3B dengan durasi maksimal 5 detik pada 16 fps. Resolusi workflow: 832×480 (16:9), 480×832 (9:16), atau 640×640 (1:1). Ini adalah profil awal yang relatif ramah GPU gratis; peningkatan model/resolusi memerlukan pengujian VRAM dan waktu render.
+Notebook contoh tersedia di [vanndik-animation-studio-kaggle.ipynb](./kaggle/vanndik-animation-studio-kaggle.ipynb). Notebook ini hanya template untuk sesi Kaggle yang memang diberi akses GPU dan internet. Kuota, izin accelerator, serta ketersediaannya bergantung pada akun dan kebijakan Kaggle. Jika akun menolak permintaan accelerator, jangan menganggap Kaggle dapat dipakai atau mengulanginya sebagai prasyarat; gunakan host GPU lain yang kompatibel. Sesi notebook bersifat sementara, bukan layanan GPU permanen atau worker 24/7.
 
 ## Instalasi worker
 
