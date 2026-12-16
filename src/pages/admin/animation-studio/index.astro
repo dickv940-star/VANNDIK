@@ -107,7 +107,6 @@ body:before{
 .actions>*{min-width:130px}
 details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 .tiny{color:#8295b1}
-#legacyImageMotionPreview,#legacyBrowserMotionComic{display:none!important}
 @media(max-width:900px){
  #studio>.panel{grid-column:1/-1}
  .top{position:relative;top:auto}
@@ -132,40 +131,7 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 <div id="authState" class="status">Memeriksa sesi admin…</div>
 <div id="studio" class="hidden">
 
-<section class="flow-studio" id="legacyImageMotionPreview" aria-hidden="true">
- <div class="flow-kicker">LEGACY LOCAL PREVIEW</div>
- <h2>Image Motion Preview — Browser Effect</h2>
- <p class="muted">Fitur tambahan non-generatif untuk membuat efek gerak kamera sederhana dari gambar di browser. Untuk pembuatan video AI dari teks, gunakan AI Video Generator di bagian paling atas halaman.</p>
- <div class="flow-grid">
-  <div>
-   <label class="field">01 · Gambar referensi (maksimal 4 gambar)
-    <input id="flowImages" type="file" accept="image/png,image/jpeg,image/webp" multiple>
-   </label>
-   <div class="flow-drop" id="flowDrop"><div><div style="font-size:30px">＋</div><b>Pilih gambar karakter / latar</b><div class="tiny">PNG, JPG, WEBP · maksimal 15 MB per gambar</div></div></div>
-   <div class="flow-thumbs" id="flowThumbs"></div>
-   <div class="flow-note" id="flowImageStatus">Belum ada gambar dipilih.</div>
-  </div>
-  <div>
-   <label class="field">02 · Perintah adegan
-    <textarea id="flowPrompt" class="flow-prompt" maxlength="1800" placeholder="Contoh: Buatlah rusa dan monyet sedang berbincang di pesta ulang tahun gajah. Rusa tersenyum, monyet memberikan hadiah, dan gajah terlihat bahagia. Suasana hangat, gerakan kamera sinematik."></textarea>
-   </label>
-   <div class="flow-controls">
-    <label class="field">Durasi klip<select id="flowDuration"><option value="5">5 detik</option><option value="10" selected>10 detik</option><option value="15">15 detik</option><option value="30">30 detik</option></select></label>
-    <label class="field">Rasio<select id="flowRatio"><option value="9:16">Vertikal 9:16</option><option value="16:9">Horizontal 16:9</option><option value="1:1">Kotak 1:1</option></select></label>
-    <label class="field">Resolusi<select id="flowResolution"><option value="720">720p (lebih ringan)</option><option value="1080">1080p (lebih berat)</option></select></label>
-    <label class="field">Gerakan kamera<select id="flowMotion"><option value="auto">Otomatis dari prompt</option><option value="zoom">Cinematic zoom</option><option value="pan">Pan / tracking</option><option value="float">Floating camera</option></select></label>
-   </div>
-   <button class="btn primary flow-generate" id="flowGenerateVideo">▶ GENERATE VIDEO</button>
-   <div class="status" id="flowStatus">Siap. Pilih gambar dan tulis perintah adegan.</div>
-   <div class="flow-progress"><i id="flowProgress"></i></div>
-  </div>
- </div>
- <div class="flow-output hidden" id="flowOutput">
-  <div class="review-toolbar"><b>03 · Hasil video</b><button class="btn" id="flowDownload" disabled>↓ Unduh WebM</button></div>
-  <video id="flowVideo" class="flow-video" controls playsinline></video>
-  <p class="flow-note">Periksa hasil sebelum digunakan. File dibuat di perangkat ini dan tidak dikirim ke server. Format keluaran WebM; tidak ada upload otomatis.</p>
- </div>
-</section>
+
 
 <section class="panel wide">
 <h2>02 · Buat cerita dan storyboard dengan AI Agent</h2>
@@ -214,22 +180,7 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 <label class="field">Brief thumbnail<textarea id="thumbnailBrief" placeholder="Deskripsi thumbnail 16:9"></textarea></label>
 <div class="actions"><button class="btn" id="copySeo">Salin metadata</button></div>
 </section>
-<section class="panel" id="legacyBrowserMotionComic" aria-hidden="true">
-<h2>05 · Render 2D Motion Comic</h2>
-<p class="muted">Pilih format sesuai tujuan publikasi. YouTube Shorts dan Instagram Reels menggunakan format vertikal 9:16. Render dilakukan di browser perangkatmu; resolusi lebih tinggi membutuhkan RAM dan waktu lebih besar. Pastikan semua gambar memiliki izin penggunaan. Generator gambar otomatis memerlukan model/layanan gambar yang terhubung; saat ini panel ini masih menerima gambar melalui unggahan manual.</p>
-<label class="field">Format layar & resolusi<select id="resolution">
-<optgroup label="Vertikal · YouTube Shorts / Instagram Reels · 9:16"><option value="720x1280">720 × 1280 · HD ringan (9:16)</option><option value="1080x1920" selected>1080 × 1920 · Full HD (9:16)</option></optgroup>
-<optgroup label="Horizontal · YouTube reguler · 16:9"><option value="1280x720">1280 × 720 · HD (16:9)</option><option value="1920x1080">1920 × 1080 · Full HD (16:9)</option></optgroup>
-<optgroup label="Kotak · Feed sosial · 1:1"><option value="1080x1080">1080 × 1080 · Square (1:1)</option></optgroup>
-</select></label>
-<label class="field">Transisi<select id="transition"><option value="fade">Fade</option><option value="slide">Slide</option><option value="cut">Cut</option></select></label>
-<label class="field">Musik / narasi audio (opsional)<input type="file" id="audioFile" accept="audio/*"></label>
-<div class="status warn">Video render pertama memakai gambar storyboard + gerakan kamera dan subtitle. Audio narasi TTS belum otomatis dibuat. Gunakan audio milik sendiri atau berlisensi.</div>
-<div class="actions"><button class="btn primary" id="renderVideo">▶ Render video</button><button class="btn" id="stopRender" disabled>Hentikan render</button><button class="btn" id="downloadVideo" disabled>↓ Unduh video</button></div>
-<div class="progress"><i id="renderProgress"></i></div><div class="status" id="renderStatus">Belum ada render.</div>
-<video id="videoPreview" class="preview hidden" controls playsinline></video>
-<p class="tiny">Format keluaran browser: WebM (VP9/VP8 sesuai dukungan browser). File dapat diunduh langsung. Konversi MP4 dapat dilakukan dengan FFmpeg lokal pada tahap integrasi berikutnya.</p>
-</section>
+
 <section class="panel wide">
 <h2>06 · Proyek dan persetujuan</h2>
 <p class="muted">Tidak ada upload otomatis ke YouTube. Tinjau cerita, aset, hak penggunaan, audio, metadata, dan video hasil render sebelum mengunduh serta mengunggahnya sendiri.</p>
@@ -240,7 +191,7 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let scenes=[], renderRecorder=null, renderChunks=[], renderedBlob=null, renderedUrl='', stopRequested=false, audioContext=null;
+let scenes=[];
 async function checkSession(){try{const r=await fetch('/api/cms/me',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error('Sesi admin tidak ditemukan. Silakan login melalui CMS.');const d=await r.json();if(!d.authenticated)throw new Error('Akses admin diperlukan.');$('authState').textContent='Sesi admin terverifikasi. Animasi Studio hanya tersedia untuk admin.';$('authState').className='status good';$('studio').classList.remove('hidden')}catch(e){$('authState').textContent=e.message;$('authState').className='status warn';$('studio').classList.add('hidden')}}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function parseJson(text){let s=String(text||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();let a=s.indexOf('{'),b=s.lastIndexOf('}');if(a>=0&&b>a)s=s.slice(a,b+1);return JSON.parse(s)}
@@ -263,93 +214,9 @@ function saveData(){return {version:1,idea:$('storyIdea').value,language:$('lang
 $('saveProject').onclick=()=>{try{localStorage.setItem('vanndik_animation_project',JSON.stringify(saveData()));$('agentStatus').textContent='Proyek tersimpan pada browser ini. File gambar tidak ikut disimpan; unggah ulang saat membuka kembali.'}catch(e){$('agentStatus').textContent='Gagal menyimpan proyek: '+e.message}};
 $('exportProject').onclick=()=>{const blob=new Blob([JSON.stringify(saveData(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vanndik-animation-storyboard.json';a.click();URL.revokeObjectURL(a.href)};
 $('copySeo').onclick=async()=>{const txt=['TITLE\n'+$('ytTitle').value,'DESCRIPTION\n'+$('ytDescription').value,'TAGS\n'+$('ytTags').value,'HASHTAGS\n'+$('ytHashtags').value,'HOOK\n'+$('ytHook').value,'THUMBNAIL\n'+$('thumbnailBrief').value].join('\n\n');try{await navigator.clipboard.writeText(txt);$('seoStatus').textContent='Metadata disalin.'}catch{$('seoStatus').textContent='Clipboard tidak tersedia. Salin metadata dari kolom secara manual.'}};
-function drawText(ctx,text,x,y,maxWidth,lineHeight){const words=String(text||'').split(/\s+/);let line='',lines=[];for(const w of words){const test=line?line+' '+w:w;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=w}else line=test}if(line)lines.push(line);lines.slice(0,4).forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight))}
-async function renderMotionComic(){if(!scenes.length)throw new Error('Storyboard masih kosong.');if(scenes.some(s=>!s.imageFile&&!s.imageUrl))throw new Error('Unggah gambar untuk setiap adegan sebelum render.');const [w,h]=$('resolution').value.split('x').map(Number),fps=24,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');const stream=canvas.captureStream(fps);let audioEl=null,audioStream=null;if($('audioFile').files?.[0]){audioEl=new Audio(URL.createObjectURL($('audioFile').files[0]));audioEl.loop=false;audioStream=audioEl.captureStream?.();if(audioStream)audioStream.getAudioTracks().forEach(t=>stream.addTrack(t))}const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));if(!mime)throw new Error('Browser tidak mendukung MediaRecorder WebM. Gunakan Chrome/Edge terbaru.');renderChunks=[];renderRecorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000});renderRecorder.ondataavailable=e=>{if(e.data.size)renderChunks.push(e.data)};const finished=new Promise(resolve=>renderRecorder.onstop=()=>resolve(new Blob(renderChunks,{type:mime})));renderRecorder.start(1000);if(audioEl){try{await audioEl.play()}catch{}}stopRequested=false;$('stopRender').disabled=false;$('renderVideo').disabled=true;const images=[];for(const sc of scenes){const img=new Image();img.src=sc.imageUrl||URL.createObjectURL(sc.imageFile);await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Gambar adegan gagal dibaca.'))});images.push(img)}const total=scenes.reduce((a,s)=>a+Math.max(2,Number(s.duration)||8),0);if(total<60||total>180)throw new Error('Total durasi storyboard harus 60–180 detik. Saat ini '+total+' detik. Sesuaikan durasi adegan.');let elapsed=0;for(let i=0;i<scenes.length;i++){const sc=scenes[i],img=images[i],duration=Math.max(2,Number(sc.duration)||8),frames=Math.ceil(duration*fps);for(let f=0;f<frames;f++){if(stopRequested)break;const t=f/frames,global=elapsed+f/fps;ctx.fillStyle='#07101e';ctx.fillRect(0,0,w,h);const scale=Math.max(w/img.width,h/img.height)*(1+0.10*t),dw=img.width*scale,dh=img.height*scale,panX=(w-dw)/2+(i%2===0?-1:1)*t*w*.025,panY=(h-dh)/2-t*h*.018;ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.drawImage(img,panX,panY,dw,dh);ctx.restore();const gradient=ctx.createLinearGradient(0,h*.55,0,h);gradient.addColorStop(0,'rgba(0,0,0,0)');gradient.addColorStop(1,'rgba(0,0,0,.88)');ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);const fade=$('transition').value==='fade'?Math.min(1,f/Math.max(1,fps*.6),(frames-f)/Math.max(1,fps*.6)):1;if(fade<1){ctx.fillStyle='rgba(0,0,0,'+(1-fade)+')';ctx.fillRect(0,0,w,h)}ctx.textAlign='center';ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.font='bold '+Math.round(w*.052)+'px system-ui';drawText(ctx,sc.dialogue||'',w/2,h*.78,w*.84,Math.round(w*.065));ctx.shadowBlur=0;ctx.font=Math.round(w*.027)+'px system-ui';ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillText(($('storyTitle').value||'VANNDIK ANIMATION').slice(0,70),w/2,h*.07);ctx.fillStyle='rgba(255,255,255,.7)';ctx.fillRect(w*.08,h*.94,w*.84,Math.max(3,w*.005));ctx.fillStyle='#45caff';ctx.fillRect(w*.08,h*.94,w*.84*(global/total),Math.max(3,w*.005));await new Promise(r=>setTimeout(r,1000/fps));if(f%Math.max(1,fps)===0){$('renderProgress').style.width=Math.round((global/total)*100)+'%';$('renderStatus').textContent='Merender adegan '+(i+1)+'/'+scenes.length+' · '+Math.round(global)+'/'+total+' detik'}}elapsed+=duration;if(stopRequested)break}if(renderRecorder.state==='recording')renderRecorder.stop();const blob=await finished;stream.getTracks().forEach(t=>t.stop());if(audioEl){audioEl.pause();URL.revokeObjectURL(audioEl.src)}if(stopRequested)throw new Error('Render dihentikan.');if(!blob.size)throw new Error('Hasil render kosong.');if(renderedUrl)URL.revokeObjectURL(renderedUrl);renderedBlob=blob;renderedUrl=URL.createObjectURL(blob);$('videoPreview').src=renderedUrl;updatePreviewAspect();$('videoPreview').classList.remove('hidden');$('downloadVideo').disabled=false;$('renderProgress').style.width='100%';$('renderStatus').className='status good';$('renderStatus').textContent='Render selesai · '+(blob.size/1048576).toFixed(1)+' MB · '+total+' detik. Unduh video WebM di bawah.'}
-$('renderVideo').onclick=async()=>{try{$('renderStatus').className='status';$('renderStatus').textContent='Menyiapkan render…';await renderMotionComic()}catch(e){$('renderStatus').className='status warn';$('renderStatus').textContent=e.message}finally{$('renderVideo').disabled=false;$('stopRender').disabled=true}};
-$('stopRender').onclick=()=>{stopRequested=true;if(renderRecorder&&renderRecorder.state==='recording')renderRecorder.stop()};
-$('downloadVideo').onclick=()=>{if(!renderedBlob)return;const a=document.createElement('a');a.href=renderedUrl;a.download=(($('storyTitle').value||'vanndik-motion-comic').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''))+'.webm';document.body.append(a);a.click();a.remove()};
-$('resetProject').onclick=()=>{if(!confirm('Kosongkan seluruh editor Animasi Studio?'))return;if(renderedUrl)URL.revokeObjectURL(renderedUrl);scenes=[];for(const id of ['storyIdea','storyNotes','storyTitle','synopsis','script','ytTitle','ytDescription','ytTags','ytHashtags','ytHook','thumbnailBrief'])$(id).value='';$('scenes').innerHTML='<p class="muted">Storyboard belum dibuat.</p>';$('videoPreview').classList.add('hidden');$('videoPreview').removeAttribute('src');$('downloadVideo').disabled=true;$('renderProgress').style.width='0%';$('renderStatus').textContent='Belum ada render.';localStorage.removeItem('vanndik_animation_project')};
+$('resetProject').onclick=()=>{if(!confirm('Kosongkan seluruh editor Animasi Studio?'))return;scenes=[];for(const id of ['storyIdea','storyNotes','storyTitle','synopsis','script','ytTitle','ytDescription','ytTags','ytHashtags','ytHook','thumbnailBrief'])$(id).value='';renderScenes();updateSceneCount();localStorage.removeItem('vanndik_animation_project');$('agentStatus').textContent='Editor dikosongkan.'};
 try{const saved=JSON.parse(localStorage.getItem('vanndik_animation_project')||'null');if(saved){$('storyIdea').value=saved.idea||'';$('language').value=saved.language||'Indonesia';$('duration').value=saved.duration||'90';$('visualStyle').value=saved.visualStyle||$('visualStyle').value;$('audience').value=saved.audience||$('audience').value;$('storyNotes').value=saved.notes||'';$('storyTitle').value=saved.title||'';$('synopsis').value=saved.synopsis||'';$('script').value=saved.script||'';$('ytTitle').value=saved.youtube?.title||'';$('ytDescription').value=saved.youtube?.description||'';$('ytTags').value=saved.youtube?.tags||'';$('ytHashtags').value=saved.youtube?.hashtags||'';$('ytHook').value=saved.youtube?.hook||'';$('thumbnailBrief').value=saved.youtube?.thumbnailBrief||'';scenes=saved.scenes||[];renderScenes();$('agentStatus').textContent='Proyek sebelumnya dipulihkan. Unggah ulang gambar adegan sebelum render.'}}catch{}
-window.vanndikAnimationStudio={getScenes:()=>scenes};
-function updatePreviewAspect(){const [pw,ph]=$('resolution').value.split('x').map(Number);$('videoPreview').style.aspectRatio=pw+'/'+ph}
-$('resolution').addEventListener('change',updatePreviewAspect);$('duration').addEventListener('change',updateSceneCount);updatePreviewAspect();checkSession();updateSceneCount();
-
-/* Flow Studio: client-side image-to-motion MVP. No external AI/API calls. */
-(()=>{
- const byId=id=>document.getElementById(id);
- const input=byId('flowImages'); if(!input)return;
- let files=[],urls=[],outputUrl='',busy=false;
- const status=msg=>{byId('flowStatus').textContent=msg};
- function clearUrls(){urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
- function setFiles(list){
-  const chosen=Array.from(list||[]).filter(f=>/^image\/(png|jpeg|webp)$/.test(f.type)).slice(0,4);
-  if(chosen.some(f=>f.size>15*1024*1024)){status('Ada gambar melebihi batas 15 MB. Pilih file yang lebih kecil.');return}
-  if(!chosen.length){status('Pilih minimal satu gambar PNG, JPG, atau WEBP.');return}
-  files=chosen;clearUrls();const thumbs=byId('flowThumbs');thumbs.innerHTML='';
-  files.forEach((f,i)=>{const u=URL.createObjectURL(f);urls.push(u);const im=document.createElement('img');im.className='flow-thumb';im.src=u;im.alt='Referensi '+(i+1);thumbs.append(im)});
-  byId('flowImageStatus').textContent=files.length+' gambar siap digunakan.';status('Gambar siap. Tulis perintah adegan lalu Generate Video.');
- }
- input.addEventListener('change',()=>setFiles(input.files));
- const drop=byId('flowDrop');
- drop.addEventListener('click',()=>input.click());
- drop.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='#45a3ff'});
- drop.addEventListener('dragleave',()=>drop.style.borderColor='');
- drop.addEventListener('drop',e=>{e.preventDefault();drop.style.borderColor='';setFiles(e.dataTransfer.files)});
- function loadImage(file){return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>resolve({im,url:u});im.onerror=()=>{URL.revokeObjectURL(u);reject(new Error('Gagal membaca salah satu gambar.'))};im.src=u})}
- function fitDraw(ctx,im,w,h,t,mode,index){
-  const base=Math.max(w/im.width,h/im.height);
-  let zoom=1+(.045*t),x=0,y=0;
-  if(mode==='zoom'||(mode==='auto'&&/mendekat|zoom in|close.?up/i.test(byId('flowPrompt').value)))zoom=1+.14*t;
-  if(mode==='pan'||(mode==='auto'&&/pan|tracking|mengikuti|berjalan/i.test(byId('flowPrompt').value))){x=Math.sin(t*Math.PI*1.4+index)*w*.035;y=Math.cos(t*Math.PI+index)*h*.012}
-  if(mode==='float'){x=Math.sin(t*Math.PI*2+index)*w*.025;y=Math.cos(t*Math.PI*2+index)*h*.02}
-  if(mode==='auto'&&/zoom out|menjauh/i.test(byId('flowPrompt').value))zoom=1.12-.10*t;
-  const dw=im.width*base*zoom,dh=im.height*base*zoom;
-  const cx=(w-dw)/2+x,cy=(h-dh)/2+y;
-  ctx.drawImage(im,cx,cy,dw,dh);
- }
- async function generate(){
-  if(busy)return;
-  const prompt=byId('flowPrompt').value.trim();
-  if(!files.length){status('Unggah minimal satu gambar terlebih dahulu.');return}
-  if(!prompt){status('Tulis perintah adegan terlebih dahulu.');byId('flowPrompt').focus();return}
-  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){status('Browser ini belum mendukung perekaman video. Gunakan Chrome atau Edge terbaru.');return}
-  const duration=Number(byId('flowDuration').value),ratio=byId('flowRatio').value,res=Number(byId('flowResolution').value),parts=ratio.split(':').map(Number);
-  let w,h;if(parts[0]>parts[1]){w=res===1080?1920:1280;h=Math.round(w/parts[0]*parts[1])}else if(parts[0]===parts[1]){w=res===1080?1080:720;h=w}else{h=res===1080?1920:1280;w=Math.round(h/parts[1]*parts[0])}
-  const button=byId('flowGenerateVideo');busy=true;button.disabled=true;byId('flowDownload').disabled=true;byId('flowProgress').style.width='0%';byId('flowOutput').classList.add('hidden');status('Memuat gambar dan menyiapkan komposisi…');
-  let loaded=[],stream=null,recorder=null,audioEl=null,audioUrl='';
-  try{
-   loaded=await Promise.all(files.map(loadImage));
-   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-   const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw new Error('Canvas tidak tersedia pada browser ini.');
-   stream=canvas.captureStream(24);
-   const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
-   if(!mime)throw new Error('Browser tidak mendukung encoding WebM.');
-   const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:res===1080?6500000:3500000});
-   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-   const done=new Promise((resolve,reject)=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));recorder.onerror=()=>reject(new Error('Perekaman video gagal.'))});
-   const fps=24,totalFrames=duration*fps,mode=byId('flowMotion').value;
-   recorder.start(500);status('Merender video… jangan tutup tab ini.');
-   for(let frame=0;frame<totalFrames;frame++){
-    const elapsed=frame/fps,scenePosition=elapsed/duration*loaded.length,index=Math.min(loaded.length-1,Math.floor(scenePosition)),local=scenePosition-index;
-    ctx.fillStyle='#05080e';ctx.fillRect(0,0,w,h);
-    fitDraw(ctx,loaded[index].im,w,h,local,mode,index);
-    if(index<loaded.length-1&&local>.88){
-      const alpha=(local-.88)/.12;ctx.save();ctx.globalAlpha=alpha;fitDraw(ctx,loaded[index+1].im,w,h,0,mode,index+1);ctx.restore();
-    }
-    await new Promise(r=>setTimeout(r,1000/fps));
-    if(frame%6===0){byId('flowProgress').style.width=Math.round((frame+1)/totalFrames*100)+'%';status('Merender video · '+Math.round((frame+1)/totalFrames*100)+'%')}
-   }
-   recorder.stop();const blob=await done;if(!blob.size)throw new Error('File video kosong. Coba ulangi dengan gambar lain.');
-   if(outputUrl)URL.revokeObjectURL(outputUrl);outputUrl=URL.createObjectURL(blob);
-   byId('flowVideo').src=outputUrl;byId('flowOutput').classList.remove('hidden');byId('flowDownload').disabled=false;
-   byId('flowProgress').style.width='100%';status('Selesai! Video '+duration+' detik berhasil dibuat · '+(blob.size/1048576).toFixed(1)+' MB. Putar pratinjau atau unduh hasilnya.');
-  }catch(e){if(recorder&&recorder.state==='recording')recorder.stop();status('Generate gagal: '+(e.message||'Kesalahan tidak diketahui.'))}
-  finally{if(stream)stream.getTracks().forEach(t=>t.stop());loaded.forEach(x=>URL.revokeObjectURL(x.url));busy=false;button.disabled=false}
- }
- byId('flowGenerateVideo').addEventListener('click',generate);
- byId('flowDownload').addEventListener('click',()=>{if(!outputUrl)return;const a=document.createElement('a');a.href=outputUrl;a.download='vanndik-flow-video-'+Date.now()+'.webm';document.body.append(a);a.click();a.remove()});
- window.addEventListener('beforeunload',()=>{clearUrls();if(outputUrl)URL.revokeObjectURL(outputUrl)});
-})();
+$('duration').addEventListener('change',updateSceneCount);checkSession();updateSceneCount();
 
 </script>
 <script src="/scripts/animation-studio-external.js" defer></script>
