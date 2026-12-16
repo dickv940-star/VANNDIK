@@ -24,15 +24,12 @@ def replace_tokens(x,job):
     return x
 
 def output_file(history):
+    """Return only a ComfyUI video output; never treat images or GIFs as MP4."""
     outputs=list(history.get("outputs",{}).values())
-    for kind in ("videos","gifs"):
-        for node in outputs:
-            files=node.get(kind) or []
-            if files: return files[0]
     for node in outputs:
-        files=node.get("images") or []
+        files=node.get("videos") or []
         if files: return files[0]
-    raise RuntimeError("ComfyUI tidak menghasilkan file. Pastikan workflow memiliki node SaveVideo/VideoCombine.")
+    raise RuntimeError("ComfyUI tidak menghasilkan video. Pastikan workflow memiliki node SaveVideo/VideoCombine yang mengembalikan outputs.videos.")
 
 def complete(job_id,**data):
     r=S.post(API_BASE+"/api/cms/animation-studio/worker/complete",json={"job_id":job_id,**data},timeout=45)
