@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """VANNDIK external ComfyUI worker. Pulls jobs from VANNDIK; no paid inference API."""
-import json, os, time, uuid, mimetypes
+import json, os, time, uuid, mimetypes, random
 from pathlib import Path
 import requests
 
@@ -58,6 +58,18 @@ def process(job):
     workflow_path=WORKFLOW.with_name("workflow_"+str(job.get("workflow","wan"))+"_api.json")
     if not workflow_path.exists(): workflow_path=WORKFLOW
     flow=replace_tokens(json.loads(workflow_path.read_text(encoding="utf-8")),job)
+    # Apply CMS job settings to the native Wan 2.1 text-to-video graph.
+    if job.get("workflow","wan")=="wan" and all(k in flow for k in ("3","40","49","50")):
+        meta=job.get("metadata",{}) or {}
+        ratio=meta.get("aspect_ratio","9:16")
+        width,height={"16:9":(832,480),"9:16":(480,832),"1:1":(640,640)}.get(ratio,(480,832))
+        seconds=max(2,min(5,float(meta.get("duration_seconds",3) or 3)))
+        frames=max(9,min(81,int(round((seconds*16-1)/4))*4+1))
+        seed=int(meta.get("seed",-1) or -1)
+        flow["40"]["inputs"].update({"width":width,"height":height,"length":frames})
+        flow["3"]["inputs"]["seed"]=seed if seed>=0 else random.randint(0,2**63-1)
+        flow["49"]["inputs"]["fps"]=16
+        flow["50"]["inputs"]["filename_prefix"]="vanndik/"+jid[:8]
     r=requests.post(COMFY+"/prompt",json={"prompt":flow,"client_id":WORKER_ID},timeout=60);r.raise_for_status()
     pid=r.json().get("prompt_id")
     if not pid: raise RuntimeError("ComfyUI tidak mengembalikan prompt_id.")
