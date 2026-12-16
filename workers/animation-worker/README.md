@@ -1,0 +1,66 @@
+# VANNDIK Animation Studio — External GPU Worker
+
+Worker ini menghubungkan modul Animasi Studio Admin VANNDIK ke ComfyUI pada GPU eksternal. Model komunikasi pull: worker membuka koneksi HTTPS keluar; tidak ada port GPU yang diekspos ke internet.
+
+## Komponen
+
+- UI: halaman Astro Animation Studio dan public/scripts/animation-studio-external.js
+- API: functions/api/cms/animation-studio/[[path]].js
+- Antrean: D1 CMS_DB yang sudah digunakan CMS
+- Penyimpanan video privat: Google Drive VANNDIK Media melalui koneksi Drive CMS yang sudah ada
+- Generator: ComfyUI API workflow (Wan 2.2, LTX-2, atau workflow kompatibel)
+- Worker: workers/animation-worker/worker.py
+
+Tidak memerlukan bucket R2 tambahan. File video tetap privat di Google Drive dan diputar melalui endpoint admin yang memeriksa sesi CMS.
+
+## Konfigurasi Cloudflare
+
+1. Pastikan integrasi Google Drive di Admin VANNDIK berstatus Connected.
+2. Pastikan secret GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, dan GOOGLE_DRIVE_TOKEN_KEY pada Cloudflare masih aktif. Koneksi Drive tersimpan terenkripsi pada D1.
+3. Tambahkan secret ANIMATION_WORKER_TOKEN dengan nilai acak minimal 32 byte pada konfigurasi environment proyek Cloudflare Pages VANNDIK.
+4. Pertahankan binding D1 CMS_DB yang sudah dipakai CMS. Tabel cms_animation_jobs dan index dibuat otomatis saat API pertama kali dipanggil.
+
+Jangan simpan token worker di GitHub atau JavaScript browser. Worker mengambil access token Google Drive sementara dari API VANNDIK setelah autentikasi worker; token tersebut tidak dikirim ke browser.
+
+API ini harus berjalan sebagai Cloudflare Pages Function atau Worker. GitHub Pages sendiri hanya menyajikan file statis dan tidak menjalankan endpoint API. Proyek Cloudflare Pages VANNDIK yang terhubung ke repository sudah menggunakan Functions dan binding CMS_DB.
+
+## Instalasi worker
+
+Gunakan Python 3.10+ pada komputer GPU atau sesi GPU gratis. Instal ComfyUI dan model yang sesuai secara terpisah.
+
+Windows PowerShell:
+- python -m venv .venv
+- .venv\Scripts\Activate.ps1
+- pip install -r requirements.txt
+
+Atur environment:
+- VANNDIK_API_BASE=https://vanndik.pages.dev (atau origin preview Cloudflare saat menguji PR)
+- ANIMATION_WORKER_TOKEN=secret yang sama dengan Cloudflare
+- COMFYUI_URL=http://127.0.0.1:8188
+- COMFYUI_WORKFLOW_FILE=workflow_api.json
+
+Ekspor workflow dari ComfyUI menggunakan format API. Pada node teks positif, isi marker persis __VANNDIK_PROMPT__. Pada node negative prompt, isi __VANNDIK_NEGATIVE_PROMPT__. Opsional: gunakan __VANNDIK_SEED__ pada field seed. Workflow harus menghasilkan video melalui node yang muncul sebagai videos atau gifs pada history ComfyUI (misalnya SaveVideo atau VHS Video Combine).
+
+Untuk memisahkan workflow, simpan:
+- workflow_wan_api.json untuk Wan 2.2
+- workflow_ltx_api.json untuk LTX-2
+- workflow_custom_api.json untuk workflow khusus
+- workflow_api.json sebagai fallback jika file spesifik belum tersedia
+
+Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. File tidak dibuat publik dan tidak ada publikasi YouTube.
+
+## Tes end-to-end
+
+1. Login Admin VANNDIK dan buka Admin → Animation Studio.
+2. Health harus menampilkan D1 OK, Google Drive terhubung, dan worker token terpasang.
+3. Jalankan ComfyUI dan worker pada mesin GPU.
+4. Kirim prompt singkat 3–5 detik pada resolusi rendah.
+5. Setelah status COMPLETED, preview dan unduh muncul di halaman yang sama.
+
+## Batasan
+
+- Sesi GPU gratis memiliki kuota dan batas waktu; tidak ada jaminan unlimited atau 24/7.
+- Google Drive memakai ruang penyimpanan akun dan batas upload Google yang berlaku.
+- Worker tahap pertama mendukung prompt-to-video. Upload gambar referensi, multi-shot, audio/lip-sync, dan penyusunan multi-scene adalah tahap integrasi berikutnya.
+- Resolusi dan durasi aktual ditentukan workflow/model ComfyUI. Nilai resolusi pada UI disimpan sebagai metadata target dan tidak mengubah node workflow secara otomatis.
+- Model weights dan custom nodes tidak disertakan; unduh hanya dari sumber resmi dan periksa lisensinya.
