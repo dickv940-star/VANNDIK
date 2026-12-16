@@ -121,6 +121,26 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+.studio-intro{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:8px 2px 4px}
+.studio-intro-copy{max-width:760px}
+.studio-kicker,.panel-step{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--cy-cyan)}
+.studio-intro h1{margin:7px 0 8px;font-size:clamp(27px,3vw,38px);line-height:1.12;letter-spacing:-.035em;color:#f3f8ff}
+.studio-intro p{max-width:700px;margin:0;color:var(--cy-muted);font-size:13px;line-height:1.7}
+.studio-intro-status{display:flex;align-items:center;gap:9px;white-space:nowrap;padding:9px 12px;border:1px solid var(--cy-line);border-radius:999px;background:rgba(85,230,255,.055);color:#c5efff;font-size:11px}
+.studio-status-dot{width:7px;height:7px;border-radius:50%;background:var(--cy-green);box-shadow:0 0 10px rgba(97,247,189,.45)}
+.studio-steps{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px;border:1px solid var(--cy-line);border-radius:12px;background:rgba(9,14,29,.72)}
+.studio-steps a{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;color:#c7d9ee;text-decoration:none;font-size:12px;font-weight:650;transition:background .18s,color .18s}
+.studio-steps a span{color:var(--cy-cyan);font-size:10px;font-weight:850;letter-spacing:.08em}
+.studio-steps a:hover{background:rgba(85,230,255,.09);color:#fff}
+#studio>.panel{scroll-margin-top:28px}
+.panel-step{margin-bottom:7px}
+@media(max-width:760px){
+ .studio-intro{align-items:flex-start;flex-direction:column;gap:12px}
+ .studio-intro-status{white-space:normal}
+ .studio-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .studio-steps a{min-width:0;padding:10px 8px}
+}
 </style>
 
   <link rel="stylesheet" href="/admin-cyberpunk.css">
@@ -130,11 +150,26 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 <header class="top"><div class="brand">VANNDIK <span style="color:#45caff">ANIMATION STUDIO</span><small>TEXT TO VIDEO · STORYBOARD · VIDEO WORKSPACE</small></div><a class="btn" href="/admin/">← Kembali ke CMS</a></header>
 <div id="authState" class="status">Memeriksa sesi admin…</div>
 <div id="studio" class="hidden">
+<div class="studio-intro">
+  <div class="studio-intro-copy">
+    <span class="studio-kicker">VANNDIK CREATIVE WORKSPACE</span>
+    <h1>Animasi Studio</h1>
+    <p>Susun ide, naskah, storyboard, dan metadata video dalam satu alur kerja. Periksa setiap tahap sebelum melanjutkan.</p>
+  </div>
+  <div class="studio-intro-status"><span class="studio-status-dot"></span> Admin workspace · Persetujuan manual</div>
+</div>
+<nav class="studio-steps" aria-label="Tahapan Animasi Studio">
+  <a href="#story-setup"><span>01</span> Ide & cerita</a>
+  <a href="#story-script"><span>02</span> Naskah</a>
+  <a href="#storyboard"><span>03</span> Storyboard</a>
+  <a href="#youtube-growth"><span>04</span> Metadata</a>
+  <a href="#project-approval"><span>05</span> Persetujuan</a>
+</nav>
 
 
 
-<section class="panel wide">
-<h2>02 · Buat cerita dan storyboard dengan AI Agent</h2>
+<section class="panel wide" id="story-setup">
+<div class="panel-step">TAHAP 01</div><h2>Buat cerita dan storyboard dengan AI Agent</h2>
 <p class="muted">Story Agent menyusun naskah dan adegan. Setelah itu Growth Agent otomatis membuat metadata, alternatif judul, dan ide video lanjutan. Keduanya berjalan melalui VANNDIK Local AI Node (Ollama); komputer dan node harus aktif. Tidak ada API AI berbayar yang dipanggil.</p>
 <div class="row">
 <label class="field">Ide / tema cerita<input id="storyIdea" maxlength="500" value="Gajah yang menolong semut di hutan" placeholder="Contoh: Buaya dan kancil"></label>
@@ -149,15 +184,15 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 <div class="actions"><button class="btn primary" id="generateStory">✦ Buat cerita + storyboard</button><button class="btn" id="saveProject">Simpan proyek di browser</button><button class="btn" id="exportProject">Ekspor JSON proyek</button></div>
 <div class="status" id="agentStatus">Siap. Pastikan VANNDIK Local AI Node aktif di komputer sebelum meminta agen membuat naskah.</div>
 </section>
-<section class="panel wide">
-<h2>03 · Naskah cerita</h2>
+<section class="panel wide" id="story-script">
+<div class="panel-step">TAHAP 02</div><h2>Naskah cerita</h2>
 <label class="field">Judul cerita<input id="storyTitle" placeholder="Judul cerita animasi"></label>
 <label class="field">Sinopsis<textarea id="synopsis" placeholder="Sinopsis singkat cerita…"></textarea></label>
 <label class="field">Naskah / narasi / dialog<textarea id="script" placeholder="Naskah lengkap akan tampil di sini…" style="min-height:190px"></textarea></label>
 <div class="row"><span class="status-line" id="sceneCount">0 adegan</span><span class="status-line" id="durationCheck">Target 90 detik</span></div>
 </section>
-<section class="panel wide">
-<h2>04 · Storyboard dan aset visual</h2>
+<section class="panel wide" id="storyboard">
+<div class="panel-step">TAHAP 03</div><h2>Storyboard dan aset visual</h2>
 <p class="muted">Setiap adegan dapat memakai gambar yang kamu unggah. Prompt visual dibuat oleh agen untuk menjaga karakter dan gaya tetap konsisten. Untuk versi pertama, gerakan dibuat melalui pan, zoom, parallax ringan, dan transisi; bukan animasi gerak tubuh penuh.</p>
 <div id="scenes"><p class="muted">Storyboard belum dibuat.</p></div>
 <div class="storyboard-review">
@@ -167,8 +202,8 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 </div>
 <div class="actions"><button class="btn" id="addScene">＋ Tambah adegan manual</button><button class="btn" id="saveScenes">Simpan perubahan storyboard</button><button class="btn primary" id="refreshBoard">↻ Perbarui pratinjau</button></div>
 </section>
-<section class="panel">
-<h2>05 · YouTube Growth Agent</h2>
+<section class="panel wide" id="youtube-growth">
+<div class="panel-step">TAHAP 04</div><h2>YouTube Growth Agent</h2>
 <p class="muted">Membuat judul alternatif, deskripsi, keyword, tag, hashtag, hook, CTA, brief thumbnail, dan ide video berikutnya berdasarkan cerita. Rekomendasi SEO bukan jaminan views atau ranking.</p>
 <div class="actions"><button class="btn primary" id="generateSeo">✦ Buat metadata & SEO YouTube</button></div>
 <div id="seoStatus" class="status">Metadata belum dibuat.</div>
@@ -181,8 +216,8 @@ details.scene summary{cursor:pointer;color:#d8edff;font-weight:650}
 <div class="actions"><button class="btn" id="copySeo">Salin metadata</button></div>
 </section>
 
-<section class="panel wide">
-<h2>06 · Proyek dan persetujuan</h2>
+<section class="panel wide" id="project-approval">
+<div class="panel-step">TAHAP 05</div><h2>Proyek dan persetujuan</h2>
 <p class="muted">Tidak ada upload otomatis ke YouTube. Tinjau cerita, aset, hak penggunaan, audio, metadata, dan video hasil render sebelum mengunduh serta mengunggahnya sendiri.</p>
 <div class="row"><span class="tag">Admin-only</span><span class="tag">Local AI preferred</span><span class="tag">No paid API fallback</span><span class="tag">Manual YouTube upload</span></div>
 <div class="actions"><button class="btn" id="resetProject">Reset editor</button></div>
