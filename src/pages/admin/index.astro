@@ -68,7 +68,7 @@ const pageTitle = 'VANNDIK CMS';
         <div class="nav-section">
           <div class="side-label nav-group-label">PENGELOLAAN</div>
           <a class="nav-item" href="/admin/music-studio/" style="text-decoration:none"><span>♫</span><span class="nav-copy">Music Video Studio<small>Lyric video & playlist</small></span></a>
-          <a class="nav-item" href="/admin/animation-studio/" style="text-decoration:none"><span>▶</span><span class="nav-copy">Animation Studio<small>Storyboard & 2D Motion Comic</small></span></a>
+          <a class="nav-item" href="/admin/animation-studio/" style="text-decoration:none"><span>▶</span><span class="nav-copy">Animation Studio<small>AI Video & Storyboard</small></span></a>
           <button class="nav-item" data-view="media"><span>▧</span><span class="nav-copy">Media Library<small>Google Drive</small></span></button>
           <a class="nav-item" href="/admin/discoverability/" style="text-decoration:none"><span>◎</span><span class="nav-copy">Discoverability<small>Sitemap, crawling & SEO</small></span></a>
           <a class="nav-item" href="/admin/policy-review/" style="text-decoration:none"><span>✓</span><span class="nav-copy">Policy & Rights Review<small>Hak gambar & kepatuhan konten</small></span></a>
@@ -80,7 +80,7 @@ const pageTitle = 'VANNDIK CMS';
       </nav>
       <button class="sidebar-create" id="sidebarCreate">＋ Buat postingan</button>
       <div class="sidebar-bottom">
-        <div class="system-status"><i></i><span><b>System online</b><small>Cloudflare · D1 Database</small></span></div>
+        <div class="system-status"><i></i><span><b>CMS workspace</b><small>Cloudflare Pages · Admin</small></span></div>
         <a class="visit-site" href="/" target="_blank" rel="noreferrer">Lihat website <span>↗</span></a>
         <button class="profile-mini" id="profileButton"><span class="avatar">VW</span><span><b id="adminName">Administrator</b><small id="adminEmail">admin</small></span><span class="profile-more">···</span></button>
       </div>
@@ -747,6 +747,7 @@ const pageTitle = 'VANNDIK CMS';
     }
 
 </style>
+<link rel="stylesheet" href="/admin-cyberpunk.css">
 
   <script>
     import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
