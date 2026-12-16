@@ -47,7 +47,7 @@ Untuk memisahkan workflow, simpan:
 - workflow_custom_api.json untuk workflow khusus
 - workflow_api.json sebagai fallback jika file spesifik belum tersedia
 
-Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. File tidak dibuat publik dan tidak ada publikasi YouTube.
+Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. File tidak dibuat publik dan tidak ada publikasi YouTube.
 
 ## Tes end-to-end
 
