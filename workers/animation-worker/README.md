@@ -63,7 +63,7 @@ Untuk memisahkan workflow, simpan:
 - workflow_custom_api.json untuk workflow khusus
 - workflow_api.json sebagai fallback jika file spesifik belum tersedia
 
-Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunggah video ke folder Google Drive VANNDIK Media menggunakan resumable upload, dan menandai job selesai. Jika proses gagal, worker meminta retry terkontrol: maksimal dua kali pengulangan setelah percobaan awal. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. Worker yang sudah kehilangan kepemilikan menerima HTTP 409 pada heartbeat dan tidak dapat mengubah status job. File tidak dibuat publik dan tidak ada publikasi YouTube.
+Jalankan python worker.py. Worker mengambil job dari antrean, mengirim workflow ke ComfyUI, mengirim heartbeat selama proses panjang, menunggu hasil, mengunduh output ComfyUI secara streaming ke file sementara (bukan memuat seluruh video ke RAM), lalu mengunggahnya ke folder Google Drive VANNDIK Media memakai sesi resumable per chunk 8 MiB. Jika koneksi terputus, worker menanyakan byte terakhir yang sudah dikonfirmasi Google Drive sebelum melanjutkan, sehingga chunk yang sudah tersimpan tidak dikirim ulang selama proses worker masih hidup. File sementara dibersihkan setelah upload berhasil atau gagal, dan batas ukuran default adalah 2 GiB (`MAX_VIDEO_BYTES`, dapat diubah melalui environment). Setelah upload terverifikasi, worker menandai job selesai. Jika proses gagal, worker meminta retry terkontrol: maksimal dua kali pengulangan setelah percobaan awal. Job yang kehilangan heartbeat lebih dari lima menit dapat diambil ulang oleh worker berikutnya. Worker yang sudah kehilangan kepemilikan menerima HTTP 409 pada heartbeat dan tidak dapat mengubah status job. File tidak dibuat publik dan tidak ada publikasi YouTube.
 
 ## ChatGPT MCP (opsional)
 
@@ -85,6 +85,13 @@ Keamanan:
 Endpoint ini memakai Streamable HTTP stateless dan memerlukan binding `CMS_DB` yang sama dengan Pages Functions.
 
 **Ketersediaan ChatGPT:** custom MCP connections pada ChatGPT mengikuti ketersediaan paket dan kebijakan akun OpenAI. Akun Free mungkin tidak menampilkan opsi untuk menambahkan custom MCP server. Backend VANNDIK dapat disiapkan lebih dulu, tetapi koneksi ChatGPT baru dapat diuji setelah opsi tersebut tersedia pada akun.
+
+### Perilaku upload video
+
+- Ukuran chunk default 8 MiB (kelipatan 256 KiB sesuai persyaratan Google Drive).
+- Video diunduh dari ComfyUI secara streaming ke disk dengan batas default 2 GiB; tidak ditampung seluruhnya di RAM.
+- Setelah timeout/koneksi putus, worker mengirim status query ke URL sesi Drive (`Content-Range: bytes */TOTAL`) dan melanjutkan dari `Range` yang dikonfirmasi server.
+- Sesi upload berada di memori proses worker. Jika proses worker atau mesin GPU benar-benar berhenti, retry job berikutnya membuat sesi upload baru; pemulihan sesi lintas restart worker belum diklaim.
 
 ## Tes end-to-end
 
