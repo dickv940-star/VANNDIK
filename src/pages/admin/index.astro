@@ -106,6 +106,8 @@ import '../../styles/admin-cms.css';
 
   <script>
     import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
+    import DOMPurify from 'dompurify';
+    const sanitizeRichHtml = value => DOMPurify.sanitize(String(value || ''), { ALLOWED_TAGS: ['p','h1','h2','h3','h4','h5','h6','ul','ol','li','blockquote','span','strong','b','em','i','u','s','a','hr','br','img','table','thead','tbody','tfoot','tr','th','td','pre','code','sub','sup'], ALLOWED_ATTR: ['href','target','rel','src','alt','width','height','colspan','rowspan','scope','style','align','valign'] });
 
     // GitHub Pages hanya menyajikan file statis dan tidak menjalankan Pages Functions/D1.
     // Arahkan halaman admin ke host Cloudflare yang memiliki API CMS dan sesi same-origin.
@@ -795,7 +797,7 @@ import '../../styles/admin-cms.css';
         const values=new FormData(form),preview=document.createElement('div');preview.className='modal-backdrop';
         preview.innerHTML='<section class="modal" style="max-width:860px;max-height:88vh;overflow:auto"><div class="modal-head"><div><small class="composer-kicker">VANNDIK NEWS · PREVIEW</small><h3>Pratinjau berita</h3></div><button class="close-btn" type="button" aria-label="Tutup pratinjau">×</button></div><article style="padding:24px;display:grid;gap:16px"><div class="eyebrow" data-preview-category></div><h1 data-preview-title style="font:800 clamp(24px,4vw,38px)/1.2 Manrope;margin:0"></h1><p data-preview-excerpt style="color:var(--muted);font-size:14px;line-height:1.7;margin:0"></p><img data-preview-image alt="" style="width:100%;max-height:360px;object-fit:cover;border-radius:8px" hidden><div data-preview-body style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;color:#dce5f4"></div><small data-preview-tags style="color:var(--muted)"></small></article></section>';
         const set=(selector,value)=>{preview.querySelector(selector).textContent=String(value||'').trim()};
-        set('[data-preview-category]',values.get('category')||'VANNDIK NEWS');set('[data-preview-title]',values.get('title'));set('[data-preview-excerpt]',values.get('excerpt'));preview.querySelector('[data-preview-body]').innerHTML=bodyEditor.innerHTML;
+        set('[data-preview-category]',values.get('category')||'VANNDIK NEWS');set('[data-preview-title]',values.get('title'));set('[data-preview-excerpt]',values.get('excerpt'));preview.querySelector('[data-preview-body]').innerHTML=sanitizeRichHtml(bodyEditor.innerHTML);
                 set('[data-preview-tags]',String(values.get('tags')||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>'#'+x.replace(/\s+/g,'')).join('  '));
         const previewImage=preview.querySelector('[data-preview-image]'),imageValue=String(values.get('image_url')||'').trim();if(imageValue.startsWith('https://')||imageValue.startsWith('http://')){previewImage.src=imageValue;previewImage.alt=String(values.get('title')||'Cover berita');previewImage.hidden=false;}
         
@@ -820,7 +822,7 @@ import '../../styles/admin-cms.css';
           $('input[name=title]',form).value=updated.title||$('input[name=title]',form).value;
           $('input[name=slug]',form).value=updated.slug||$('input[name=slug]',form).value;
           $('textarea[name=excerpt]',form).value=updated.excerpt||'';
-          $('#bodyEditor',form).innerHTML=updated.body||'';
+          $('#bodyEditor',form).innerHTML=sanitizeRichHtml(updated.body||'');
           $('input[name=category]',form).value=updated.category||'';
           $('select[name=status]',form).value='draft';
           Object.assign(item,updated);
@@ -906,7 +908,7 @@ import '../../styles/admin-cms.css';
         else coverPreview.innerHTML='<span>Pratinjau gambar cover akan tampil di sini</span>';
       });
       form.addEventListener('submit',async event=>{
-        event.preventDefault();const data=Object.fromEntries(new FormData(form));delete data.cover_file;data.body=bodyEditor.innerHTML;data.type=type;data.featured=$('input[name=featured]',form).checked;data.sort_order=Number(data.sort_order||0);if(type==='news'||type==='article')data.tags=String(data.tags||'').split(',').map(tag=>tag.trim()).filter(Boolean).slice(0,20);
+        event.preventDefault();const data=Object.fromEntries(new FormData(form));delete data.cover_file;data.body=sanitizeRichHtml(bodyEditor.innerHTML);data.type=type;data.featured=$('input[name=featured]',form).checked;data.sort_order=Number(data.sort_order||0);if(type==='news'||type==='article')data.tags=String(data.tags||'').split(',').map(tag=>tag.trim()).filter(Boolean).slice(0,20);
         const submitButton=$('button[type=submit]',form);submitButton.disabled=true;submitButton.textContent='Menyimpan draft…';
         try{
           const saved=await api(editing?'content/'+item.id:'content',{method:editing?'PUT':'POST',body:JSON.stringify(data)});
