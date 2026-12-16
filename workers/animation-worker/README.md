@@ -17,8 +17,9 @@ Tidak memerlukan bucket R2 tambahan. File video tetap privat di Google Drive dan
 
 1. Pastikan integrasi Google Drive di Admin VANNDIK berstatus Connected.
 2. Pastikan secret GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, dan GOOGLE_DRIVE_TOKEN_KEY pada Cloudflare masih aktif. Koneksi Drive tersimpan terenkripsi pada D1.
-3. Tambahkan secret ANIMATION_WORKER_TOKEN dengan nilai acak minimal 32 byte pada konfigurasi environment proyek Cloudflare Pages VANNDIK.
-4. Pertahankan binding D1 CMS_DB yang sudah dipakai CMS. Tabel cms_animation_jobs dan index dibuat otomatis saat API pertama kali dipanggil.
+3. Login ke Admin VANNDIK → Animasi Studio → klik Buat token worker. Token dibuat acak oleh API, hash-nya disimpan di D1, dan token asli hanya ditampilkan sekali. Membuat token baru otomatis mencabut token lama.
+4. Salin token tersebut ke environment ANIMATION_WORKER_TOKEN pada mesin GPU.
+5. Pertahankan binding D1 CMS_DB yang sudah dipakai CMS. Tabel antrean dan tabel token worker dibuat otomatis saat API pertama kali dipanggil.
 
 Jangan simpan token worker di GitHub atau JavaScript browser. Worker mengambil access token Google Drive sementara dari API VANNDIK setelah autentikasi worker; token tersebut tidak dikirim ke browser.
 
