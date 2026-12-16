@@ -36,6 +36,23 @@ def complete(job_id,**data):
     r=S.post(API_BASE+"/api/cms/animation-studio/worker/complete",json={"job_id":job_id,**data},timeout=45)
     r.raise_for_status()
 
+def upload_to_drive(video_bytes,content_type,filename):
+    auth=S.post(API_BASE+"/api/cms/animation-studio/worker/drive-token",json={},timeout=60)
+    auth.raise_for_status()
+    drive=auth.json()
+    headers={"Authorization":"Bearer "+drive["access_token"],"Content-Type":"application/json","X-Upload-Content-Type":content_type,"X-Upload-Content-Length":str(len(video_bytes))}
+    metadata={"name":filename,"parents":[drive["folder_id"]],"mimeType":content_type}
+    start=requests.post("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size",
+                       headers=headers,json=metadata,timeout=60)
+    start.raise_for_status()
+    location=start.headers.get("Location")
+    if not location: raise RuntimeError("Google Drive tidak memberikan URL upload resumable.")
+    uploaded=requests.put(location,data=video_bytes,headers={"Content-Type":content_type,"Content-Length":str(len(video_bytes))},timeout=600)
+    uploaded.raise_for_status()
+    result=uploaded.json()
+    if not result.get("id"): raise RuntimeError("Google Drive tidak mengembalikan file ID.")
+    return result["id"]
+
 def process(job):
     jid=job["id"]
     workflow_path=WORKFLOW.with_name("workflow_"+str(job.get("workflow","wan"))+"_api.json")
@@ -53,9 +70,9 @@ def process(job):
     r=requests.get(COMFY+"/view",params={"filename":file["filename"],"subfolder":file.get("subfolder",""),"type":file.get("type","output")},timeout=180);r.raise_for_status()
     ctype=r.headers.get("content-type") or mimetypes.guess_type(file["filename"])[0] or "video/mp4"
     if not ctype.startswith("video/"): raise RuntimeError("Output bukan video: "+ctype)
-    up=S.put(API_BASE+"/api/cms/animation-studio/worker/assets/"+jid,data=r.content,headers={"Content-Type":ctype},timeout=300);up.raise_for_status()
-    key=up.json()["key"]
-    complete(jid,status="completed",output_key=key,output_name="vanndik-"+jid[:8]+(".webm" if "webm" in ctype else ".mp4"),metadata={"comfy_prompt_id":pid,"content_type":ctype})
+    filename="vanndik-"+jid[:8]+(".webm" if "webm" in ctype else ".mp4")
+    drive_file_id=upload_to_drive(r.content,ctype,filename)
+    complete(jid,status="completed",output_key=drive_file_id,output_name=filename,metadata={"comfy_prompt_id":pid,"content_type":ctype,"storage":"Google Drive"})
     print("Selesai:",jid)
 
 def main():
