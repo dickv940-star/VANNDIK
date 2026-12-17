@@ -127,7 +127,7 @@ const apps = [
       if(collageCards.length<2)return;
       const preferred=collageCards.find(card=>{
         const link=card.querySelector('a[href]');
-        return /BUKA\\s+AUTOCOLLAGE/i.test(link?.textContent||'') && !card.querySelector('.live-app-cover');
+        return String(link?.textContent||'').trim().toUpperCase().startsWith('BUKA AUTOCOLLAGE') && !card.querySelector('.live-app-cover');
       })||collageCards.find(card=>!card.querySelector('.live-app-cover'))||collageCards[0];
       collageCards.forEach(card=>{if(card!==preferred)card.remove();});
     }
