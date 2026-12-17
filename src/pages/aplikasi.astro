@@ -116,6 +116,21 @@ const apps = [
         const button=document.createElement('button');button.type='button';button.className='category-button';button.dataset.filter=category;button.setAttribute('aria-pressed','false');button.textContent=labels[category]||'Lainnya';filterRoot.append(button);
       }
     }
+    function removeLegacyAutoCollageCard(){
+      const cards=[...grid.querySelectorAll('.tool-card')];
+      const collageCards=cards.filter(card=>{
+        const title=card.querySelector('h3')?.textContent?.toLowerCase()||'';
+        const link=card.querySelector('a[href]');
+        const href=link?.getAttribute('href')||'';
+        return title.includes('autocollage')||href.includes('vd-app-autocollage-byappdigi-154358.pages.dev');
+      });
+      if(collageCards.length<2)return;
+      const preferred=collageCards.find(card=>{
+        const link=card.querySelector('a[href]');
+        return String(link?.textContent||'').trim().toUpperCase().startsWith('BUKA AUTOCOLLAGE') && !card.querySelector('.live-app-cover');
+      })||collageCards.find(card=>!card.querySelector('.live-app-cover'))||collageCards[0];
+      collageCards.forEach(card=>{if(card!==preferred)card.remove();});
+    }
     async function loadPublishedApps(){
       try{
         const response=await fetch('/api/public/content?type=app',{headers:{'accept':'application/json'},cache:'no-store'});
@@ -128,6 +143,9 @@ const apps = [
         });
         const count=document.getElementById('appAllCount');
         if(count)count.textContent=String(grid.querySelectorAll('.tool-card').length);
+        removeLegacyAutoCollageCard();
+        const refreshedCount=document.getElementById('appAllCount');
+        if(refreshedCount)refreshedCount.textContent=String(grid.querySelectorAll('.tool-card').length);
         applyAppFilter();
       }catch(error){
         console.error('VANNDIK published apps:',error);
