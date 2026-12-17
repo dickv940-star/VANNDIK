@@ -115,7 +115,7 @@ const apps = [
       const title=document.createElement('h3');title.textContent=item.title||'Aplikasi';
       const desc=document.createElement('p');desc.textContent=item.excerpt||item.body||'Aplikasi pilihan di VANNDIK.';
       const bottom=document.createElement('div');bottom.className='tool-card-bottom';
-      const link=document.createElement('a');link.className='app-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener noreferrer';
+      const link=document.createElement('a');link.className='app-launch';link.href=item.deployment_url||('/go/'+encodeURIComponent(item.slug));link.target='_blank';link.rel='noopener noreferrer';
       const appName=String(item.title||'APLIKASI').replace(/\s+by\s+appdigi$/i,'').trim().toUpperCase();
       link.textContent='BUKA '+appName;
       link.setAttribute('aria-label','Buka '+(item.title||'aplikasi'));
@@ -123,6 +123,23 @@ const apps = [
       if(![...filterRoot.querySelectorAll('[data-filter]')].some(x=>x.dataset.filter===category)){
         const labels={photo:'Photo Editing',ai:'AI Creative',design:'Design Tools',image:'Image Tools'};
         const button=document.createElement('button');button.type='button';button.className='category-button';button.dataset.filter=category;button.setAttribute('aria-pressed','false');button.textContent=labels[category]||'Lainnya';filterRoot.append(button);
+      }
+    }
+    async function loadPublishedApps(){
+      try{
+        const response=await fetch('/api/public/content?type=app',{headers:{'accept':'application/json'},cache:'no-store'});
+        if(!response.ok)throw new Error('Katalog aplikasi tidak tersedia');
+        const payload=await response.json();
+        const items=Array.isArray(payload.items)?payload.items:[];
+        items.forEach((item,index)=>{
+          if(!item||!item.slug||!item.deployment_url)return;
+          addAppCard(item,index);
+        });
+        const count=document.getElementById('appAllCount');
+        if(count)count.textContent=String(grid.querySelectorAll('.tool-card').length);
+        applyAppFilter();
+      }catch(error){
+        console.error('VANNDIK published apps:',error);
       }
     }
     loadPublishedApps();
