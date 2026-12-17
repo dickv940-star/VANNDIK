@@ -282,6 +282,43 @@ async function generateDigitalProductResearch(env,research,type) {
   };
 }
 
+async function fetchDigitalGitHubFallback(owner,repo) {
+  const pageUrl='https://github.com/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo);
+  const page=await fetch(pageUrl,{headers:{'accept':'text/html','user-agent':'VANNDIK-CMS-DigitalCatalog'}});
+  if(page.status===404)throw new Error('Repository tidak ditemukan atau bersifat private.');
+  if(!page.ok)throw new Error('GitHub sedang membatasi akses web repository (HTTP '+page.status+').');
+  const html=await page.text();
+  const meta=(name)=>{
+    const tags=html.match(/<meta\b[^>]*>/gi)||[];
+    const tag=tags.find(value=>value.includes('name="'+name+'"')||value.includes("name='"+name+"'")||value.includes('property="'+name+'"')||value.includes("property='"+name+"'"));
+    return (tag?.match(/content=["']([^"']+)["']/i)||[])[1]||'';
+  };
+  const defaultBranch=(html.match(/"defaultBranch"\s*:\s*"([^"]+)"/)||[])[1]||meta('octolytics-dimension-repository_default_branch');
+  const repositoryId=meta('octolytics-dimension-repository_id');
+  const ownerId=meta('octolytics-dimension-user_id');
+  if(!defaultBranch||!repositoryId)throw new Error('Repository ditemukan, tetapi metadata branch/ID tidak dapat dibaca dari halaman GitHub. Coba lagi nanti.');
+  return {repository:owner+'/'+repo,html_url:pageUrl,repository_id:String(repositoryId),owner_id:String(ownerId||''),owner,repo_name:repo,default_branch:defaultBranch,private:false,pushed_at:null,archived:/["']isArchived["']\s*:\s*true/i.test(html)};
+}
+async function fetchDigitalGitHubTreeFallback(owner,repo,branch) {
+  const endpoint='https://data.jsdelivr.com/v1/packages/gh/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'@'+encodeURIComponent(branch)+'?structure=flat';
+  const response=await fetch(endpoint,{headers:{'accept':'application/json','user-agent':'VANNDIK-CMS-DigitalCatalog (+https://vanndik.pages.dev)'},signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw new Error(response.status===403?'Repository terlalu besar untuk pemetaan fallback gratis jsDelivr (batas layanan).':'Layanan metadata cadangan tidak dapat membaca struktur repository (HTTP '+response.status+').');
+  const data=await response.json();
+  const paths=[];
+  const walk=(items,prefix='')=>{
+    for(const item of Array.isArray(items)?items:[]){
+      if(!item||typeof item!=='object')continue;
+      const name=String(item.name||'').replace(/^\/+|\/+$/g,'');
+      const path=name.includes('/')?name:(prefix?prefix+'/'+name:name);
+      if(Array.isArray(item.files)){walk(item.files,path);continue;}
+      if(item.type==='directory')continue;
+      if(path)paths.push(path);
+    }
+  };
+  walk(data.files||[]);
+  if(!paths.length)throw new Error('Metadata cadangan tidak mengembalikan daftar file repository.');
+  return paths;
+}
 async function verifyDigitalGitHubRepository(repositoryUrl,type) {
   let parsed;try{parsed=new URL(repositoryUrl);}catch{throw new Error('URL repository GitHub tidak valid.');}
   const parts=parsed.pathname.split('/').filter(Boolean);
@@ -289,66 +326,64 @@ async function verifyDigitalGitHubRepository(repositoryUrl,type) {
   const owner=parts[0],repo=parts[1].replace(/\.git$/i,'');
   const headers={'accept':'application/vnd.github+json','user-agent':'VANNDIK-CMS-DigitalCatalog','x-github-api-version':'2022-11-28'};
   const response=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo),{headers});
-  if(response.status===404)throw new Error('Repository tidak ditemukan atau bersifat private. Tahap ini hanya dapat memverifikasi repository publik tanpa token berbayar.');
-  if(response.status===403)throw new Error('GitHub membatasi permintaan verifikasi sementara. Coba lagi beberapa menit kemudian.');
-  if(!response.ok)throw new Error('GitHub gagal memverifikasi repository (HTTP '+response.status+').');
-  const info=await response.json();
+  let info,verificationSource='github_api';
+  if(response.status===403||response.status===429){
+    info=await fetchDigitalGitHubFallback(owner,repo);
+    verificationSource='github_web_fallback';
+  }else{
+    if(response.status===404)throw new Error('Repository tidak ditemukan atau bersifat private. Tahap ini hanya dapat memverifikasi repository publik.');
+    if(!response.ok)throw new Error('GitHub gagal memverifikasi repository (HTTP '+response.status+').');
+    info=await response.json();
+  }
   if(info.archived)throw new Error('Repository ini diarsipkan dan tidak dapat dipublikasikan sebagai produk aktif.');
-  const result={repository:info.full_name,html_url:info.html_url,repository_id:String(info.id),owner_id:String(info.owner?.id||''),owner:info.owner?.login||owner,repo_name:info.name||repo,default_branch:info.default_branch,private:!!info.private,pushed_at:info.pushed_at,levels:[],level_structure_valid:true,warnings:[]};
+  const result={repository:info.full_name||info.repository,html_url:info.html_url,repository_id:String(info.id||info.repository_id),owner_id:String(info.owner?.id||info.owner_id||''),owner:info.owner?.login||info.owner||owner,repo_name:info.name||info.repo_name||repo,default_branch:info.default_branch,private:!!info.private,pushed_at:info.pushed_at||null,levels:[],level_structure_valid:true,warnings:[],verification_source:verificationSource};
+  if(!result.repository_id||!result.default_branch)throw new Error('GitHub tidak memberikan metadata repository yang cukup untuk verifikasi. Coba lagi nanti.');
   if(type==='game'){
-    const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1',{headers});
-    if(treeResponse.status===403)throw new Error('GitHub membatasi pemeriksaan struktur repository. Coba lagi nanti.');
-    if(!treeResponse.ok)throw new Error('Struktur folder repository tidak dapat diperiksa (HTTP '+treeResponse.status+').');
-    const tree=await treeResponse.json();
-    const paths=(tree.tree||[]).filter(x=>x.type==='blob').map(x=>x.path);
+    let paths=[],treeTruncated=false;
+    if(verificationSource==='github_api'){
+      const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(info.default_branch)+'?recursive=1',{headers});
+      if(treeResponse.status===403||treeResponse.status===429){
+        paths=await fetchDigitalGitHubTreeFallback(owner,repo,info.default_branch);
+        result.verification_source='jsdelivr_tree_fallback';
+      }else{
+        if(!treeResponse.ok)throw new Error('Struktur folder repository tidak dapat diperiksa (HTTP '+treeResponse.status+').');
+        const tree=await treeResponse.json();paths=(tree.tree||[]).filter(x=>x.type==='blob').map(x=>x.path);treeTruncated=!!tree.truncated;
+      }
+    }else{
+      paths=await fetchDigitalGitHubTreeFallback(owner,repo,info.default_branch);
+      result.verification_source='jsdelivr_tree_fallback';
+    }
     const levelFiles=paths.filter(path=>path.startsWith('levels/'));
     const rootFiles=levelFiles.filter(path=>!/^levels\/level-\d{2,}\/[^/]+/.test(path));
     const folders=[...new Set(levelFiles.map(path=>{const m=path.match(/^(levels\/level-\d{2,})\//);return m?m[1]:''}).filter(Boolean))].sort();
     const missingCore=folders.filter(folder=>!paths.some(path=>path.startsWith(folder+'/')&&/(^|\/)(index\.html|index\.(js|ts)|main\.(js|ts)|config\.json|manifest\.json)$/i.test(path)));
     result.levels=folders.map(folder=>folder.split('/')[1]);
-    result.level_structure_valid=folders.length>0&&rootFiles.length===0&&missingCore.length===0&&!tree.truncated;
+    result.level_structure_valid=folders.length>0&&rootFiles.length===0&&missingCore.length===0&&!treeTruncated;
     if(!folders.length)result.warnings.push('Folder levels/level-01/ belum ditemukan.');
     if(rootFiles.length)result.warnings.push('Ada file langsung di dalam levels/. Pindahkan setiap level ke folder masing-masing.');
     if(missingCore.length)result.warnings.push('Level berikut belum memiliki index.html, index.js, main.js, config.json, atau manifest.json: '+missingCore.map(x=>x.split('/')[1]).join(', '));
-    if(tree.truncated)result.warnings.push('GitHub memotong daftar file; struktur belum dapat diverifikasi penuh.');
+    if(treeTruncated)result.warnings.push('GitHub memotong daftar file; struktur belum dapat diverifikasi penuh.');
     if(!result.level_structure_valid)throw new Error('Struktur level belum sesuai aturan VANNDIK. '+result.warnings.join(' '));
   }
   return result;
 }
-
-async function createCloudflarePagesProject(env,{repository,type,slug,buildCommand,outputDirectory}) {
-  const token=String(env.CLOUDFLARE_API_TOKEN||''),account=String(env.CLOUDFLARE_ACCOUNT_ID||'');
-  if(!token||!account)throw new Error('Koneksi otomatis Cloudflare belum diaktifkan. Tambahkan secret CLOUDFLARE_API_TOKEN dan variable CLOUDFLARE_ACCOUNT_ID pada Cloudflare Pages project VANNDIK terlebih dahulu.');
-  const repo=await verifyDigitalGitHubRepository(repository,type);
-  const cleanSlug=String(slug||repo.repo_name||'digital-product').toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'').slice(0,32)||'digital-product';
-  const projectName=('vd-'+type+'-'+cleanSlug+'-'+repo.repository_id.slice(-6)).slice(0,58);
-  const config={
-    owner:repo.owner,owner_id:repo.owner_id,repo_name:repo.repo_name,repo_id:repo.repository_id,
-    production_branch:repo.default_branch,deployments_enabled:true,production_deployments_enabled:true,
-    preview_deployment_setting:'all',preview_branch_includes:['*'],preview_branch_excludes:[],
-    path_includes:['*'],path_excludes:[],pr_comments_enabled:true
-  };
-  const build={build_command:String(buildCommand||'').slice(0,300),destination_dir:String(outputDirectory||'dist').slice(0,200),root_dir:'/'};
-  const endpoint='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/pages/projects';
-  const listResponse=await fetch(endpoint,{headers:{'authorization':'Bearer '+token,'accept':'application/json'}});
-  if(!listResponse.ok)throw new Error('Tidak dapat membaca daftar Pages project Cloudflare. Periksa izin token Pages Write.');
-  const listPayload=await listResponse.json().catch(()=>({}));
-  const existing=(listPayload.result||[]).find(x=>String(x.source?.config?.repo_id||'')===repo.repository_id);
-  if(existing){
-    const deploymentUrl=existing.subdomain?'https://'+existing.subdomain:'https://'+existing.name+'.pages.dev';
-    return {project_name:existing.name,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,repository_url:repo.html_url,build_config:existing.build_config||build,source_connected:true,already_connected:true};
+async function verifyDigitalGitHubRepositoryCached(env,repositoryUrl,type) {
+  await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_digital_repo_verification_cache (repository_url TEXT NOT NULL, product_type TEXT NOT NULL, result_json TEXT NOT NULL, checked_at TEXT NOT NULL, PRIMARY KEY(repository_url,product_type))").run();
+  const cached=await env.CMS_DB.prepare('SELECT result_json,checked_at FROM cms_digital_repo_verification_cache WHERE repository_url=? AND product_type=?').bind(repositoryUrl,type).first();
+  const age=cached?.checked_at?Date.now()-Date.parse(cached.checked_at):Infinity;
+  if(cached&&Number.isFinite(age)&&age>=0&&age<5*60*1000){
+    try{return {...JSON.parse(cached.result_json),verification_source:'cache',cache_age_seconds:Math.floor(age/1000)};}catch{}
   }
-  const response=await fetch(endpoint,{method:'POST',headers:{'authorization':'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({name:projectName,production_branch:repo.default_branch,build_config:build,source:{type:'github',config}})});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok||payload.success===false){
-    const message=(payload.errors||[]).map(x=>x.message).filter(Boolean).join('; ')||'Cloudflare Pages gagal membuat project (HTTP '+response.status+').';
-    if(response.status===409)throw new Error('Nama project Cloudflare sudah digunakan. Coba ubah nama/slug produk. '+message);
-    if(response.status===403)throw new Error('Token Cloudflare belum memiliki izin Pages Write atau repository belum diizinkan oleh GitHub App Cloudflare. '+message);
-    throw new Error(message);
+  try{
+    const result=await verifyDigitalGitHubRepository(repositoryUrl,type);
+    await env.CMS_DB.prepare("INSERT INTO cms_digital_repo_verification_cache(repository_url,product_type,result_json,checked_at) VALUES(?,?,?,?) ON CONFLICT(repository_url,product_type) DO UPDATE SET result_json=excluded.result_json,checked_at=excluded.checked_at").bind(repositoryUrl,type,JSON.stringify(result),new Date().toISOString()).run();
+    return result;
+  }catch(error){
+    if(cached&&Number.isFinite(age)&&age>=0&&age<24*60*60*1000){
+      try{const previous=JSON.parse(cached.result_json);return {...previous,verification_source:'stale_cache',cache_age_seconds:Math.floor(age/1000),warnings:[...(previous.warnings||[]),'GitHub sedang membatasi permintaan; menggunakan hasil verifikasi tersimpan yang masih berumur kurang dari 24 jam.']};}catch{}
+    }
+    throw error;
   }
-  const project=payload.result||{};
-  const deploymentUrl=project.subdomain?'https://'+project.subdomain:'https://'+projectName+'.pages.dev';
-  return {project_name:project.name||projectName,deployment_url:deploymentUrl,production_branch:repo.default_branch,repository:repo.repository,repository_url:repo.html_url,build_config:build,source_connected:true};
 }
 
 async function saveDigitalMeta(env, contentId, meta) {
@@ -2631,7 +2666,7 @@ export async function onRequest({ request, env }) {
         const canonical='https://github.com/'+parts[0]+'/'+parts[1].replace(/\.git$/i,'');
         const duplicate=await env.CMS_DB.prepare("SELECT c.title FROM cms_digital_catalog_meta dm JOIN cms_content c ON c.id=dm.content_id WHERE dm.repository_url=? AND c.id<>? AND c.type IN ('game','app') LIMIT 1").bind(canonical,String(data.content_id||'')).first();
         if(duplicate)return json({error:'Repository sudah digunakan oleh produk "'+duplicate.title+'". Aturan VANNDIK: satu game/aplikasi untuk satu repository.'},409);
-        const result=await verifyDigitalGitHubRepository(canonical,type);
+        const result=await verifyDigitalGitHubRepositoryCached(env,canonical,type);
         await audit(env,admin,'digital.repository_verified',type,canonical,{repository:result.repository,defaultBranch:result.default_branch,levels:result.levels});
         return json({ok:true,repository:result});
       }catch(error){return json({error:error.message||'Repository gagal diverifikasi.'},400);}
