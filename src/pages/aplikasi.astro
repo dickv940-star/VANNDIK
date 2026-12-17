@@ -12,7 +12,7 @@ const categories = [
 const apps = [
   { category: 'photo', icon: '◈', title: 'Background Remover', desc: 'Hilangkan latar belakang dengan hasil potongan yang bersih untuk kebutuhan katalog, profil, dan konten.', tag: 'PHOTO EDITING', featured: true },
   { category: 'photo', icon: '▧', title: 'Photo Editor', desc: 'Atur warna, pencahayaan, komposisi, dan detail foto dalam satu ruang edit yang praktis.', tag: 'PHOTO EDITING' },
-  { category: 'photo', icon: '▣', title: 'Visa Photo Studio', desc: 'Siapkan foto visa dan paspor dengan ukuran serta panduan foto sesuai negara tujuan.', tag: 'PHOTO EDITING' },
+  { category: 'photo', icon: '▣', title: 'PFVISA — Visa Photo Studio', desc: 'Buat foto visa dan paspor dengan crop presisi, panduan ukuran biometrik, tata letak cetak, dan ekspor siap cetak.', tag: 'PFVISA · PHOTO EDITING', href: 'https://pfvisa-appdg.pages.dev', ctaLabel: 'BUKA PFVISA' },
   { category: 'ai', icon: '✧', title: 'AI Image Generator', desc: 'Ubah ide dan deskripsi menjadi visual orisinal untuk kebutuhan kreatif dan pemasaran.', tag: 'AI CREATIVE', featured: true },
   { category: 'ai', icon: '✦', title: 'AI Photo Enhancement', desc: 'Bantu tingkatkan kejernihan dan kualitas visual foto dengan dukungan kecerdasan buatan.', tag: 'AI CREATIVE' },
   { category: 'ai', icon: '◌', title: 'AI Style Transfer', desc: 'Eksplorasi gaya visual berbeda dan temukan tampilan baru untuk karya Anda.', tag: 'AI CREATIVE' },
@@ -66,11 +66,11 @@ const apps = [
         <div class="tool-tag">{app.tag}</div>
         <h3>{app.title}</h3>
         <p>{app.desc}</p>
-        <div class="tool-card-bottom"><span class="coming-soon"><i></i> SEGERA HADIR</span><span class="tool-arrow">↗</span></div>
+        <div class="tool-card-bottom">{app.href ? <a class="app-launch" href={app.href} target="_blank" rel="noopener noreferrer">{app.ctaLabel || 'BUKA APLIKASI'} <span aria-hidden="true">↗</span></a> : <><span class="coming-soon"><i></i> SEGERA HADIR</span><span class="tool-arrow">↗</span></>}</div>
       </article>)}
     </div>
     <div class="apps-empty" id="appsEmpty" hidden>Belum ada fitur pada kategori ini.</div>
-    <div class="apps-footnote"><span>ⓘ</span><p>Fitur yang ditampilkan merupakan roadmap pengembangan VANNDIK. Fitur akan diaktifkan setelah siap digunakan dan melewati pengujian.</p></div>
+    <div class="apps-footnote"><span>ⓘ</span><p>Aplikasi berstatus tersedia dapat langsung dibuka. Fitur lain akan diaktifkan setelah siap digunakan dan melewati pengujian.</p></div>
   </section>
 
   <section class="apps-cta">
@@ -123,6 +123,9 @@ const apps = [
   </script>
 
   <style is:global>
+    .app-launch{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 13px;border:1px solid rgba(83,166,255,.38);border-radius:999px;background:rgba(34,112,205,.13);color:#b8dcff;font-size:.7rem;font-weight:800;letter-spacing:.07em;text-decoration:none;white-space:nowrap;transition:background .2s ease,border-color .2s ease,transform .2s ease}
+    .app-launch:hover{background:rgba(34,112,205,.25);border-color:rgba(105,187,255,.72);transform:translateY(-1px)}
+    .app-launch:focus-visible{outline:2px solid #8bc8ff;outline-offset:3px}
     .apps-hero{position:relative;isolation:isolate;overflow:hidden;min-height:620px;padding:145px max(24px,calc((100% - 1120px)/2)) 80px;background:radial-gradient(ellipse at 75% 48%,rgba(25,91,190,.2),transparent 38%),linear-gradient(120deg,#080b12,#0b1321 65%,#080b12);display:flex;align-items:center}
     .apps-hero-grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(rgba(123,157,207,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(123,157,207,.05) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(to bottom,black,transparent 95%)}
     .apps-hero-copy{position:relative;z-index:3;width:51%;max-width:570px}
