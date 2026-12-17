@@ -116,7 +116,7 @@ const apps = [
       const desc=document.createElement('p');desc.textContent=item.excerpt||item.body||'Aplikasi pilihan di VANNDIK.';
       const bottom=document.createElement('div');bottom.className='tool-card-bottom';
       const link=document.createElement('a');link.className='app-launch';link.href='/go/'+encodeURIComponent(item.slug);link.target='_blank';link.rel='noopener noreferrer';
-      const appName=String(item.title||'APLIKASI').replace(/\\s+by\\s+appdigi$/i,'').trim().toUpperCase();
+      const appName=String(item.title||'APLIKASI').replace(/\s+by\s+appdigi$/i,'').trim().toUpperCase();
       link.textContent='BUKA '+appName;
       link.setAttribute('aria-label','Buka '+(item.title||'aplikasi'));
       bottom.append(link);card.append(top,tag,title,desc,bottom);grid.append(card);
