@@ -290,7 +290,7 @@ async function fetchDigitalGitHubFallback(owner,repo) {
   const html=await page.text();
   const meta=(name)=>{
     const tags=html.match(/<meta\b[^>]*>/gi)||[];
-    const tag=tags.find(value=>new RegExp('(?:name|property)=["\\']'+name+'["\\']','i').test(value));
+    const tag=tags.find(value=>value.includes('name="'+name+'"')||value.includes("name='"+name+"'")||value.includes('property="'+name+'"')||value.includes("property='"+name+"'"));
     return (tag?.match(/content=["']([^"']+)["']/i)||[])[1]||'';
   };
   const defaultBranch=(html.match(/"defaultBranch"\s*:\s*"([^"]+)"/)||[])[1]||meta('octolytics-dimension-repository_default_branch');
