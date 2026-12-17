@@ -16,7 +16,6 @@ const apps = [
   { category: 'ai', icon: '✧', title: 'AI Image Generator', desc: 'Ubah ide dan deskripsi menjadi visual orisinal untuk kebutuhan kreatif dan pemasaran.', tag: 'AI CREATIVE', featured: true },
   { category: 'ai', icon: '✦', title: 'AI Photo Enhancement', desc: 'Bantu tingkatkan kejernihan dan kualitas visual foto dengan dukungan kecerdasan buatan.', tag: 'AI CREATIVE' },
   { category: 'ai', icon: '◌', title: 'AI Style Transfer', desc: 'Eksplorasi gaya visual berbeda dan temukan tampilan baru untuk karya Anda.', tag: 'AI CREATIVE' },
-  { category: 'design', icon: '▦', title: 'Collage Maker', desc: 'Gabungkan beberapa foto menjadi komposisi kolase yang rapi dan menarik.', tag: 'DESIGN TOOLS' },
   { category: 'design', icon: '▤', title: 'Poster & Social Design', desc: 'Rancang materi visual untuk promosi, media sosial, dan kebutuhan publikasi.', tag: 'DESIGN TOOLS' },
   { category: 'image', icon: '◫', title: 'Image Compressor', desc: 'Perkecil ukuran file gambar agar lebih ringan tanpa mengabaikan kualitas visual.', tag: 'IMAGE TOOLS' },
   { category: 'image', icon: '⇄', title: 'Image Converter & Resize', desc: 'Ubah format dan dimensi gambar untuk berbagai kebutuhan digital.', tag: 'IMAGE TOOLS' },
@@ -57,7 +56,7 @@ const apps = [
     </div>
 
     <div class="category-strip" id="appCategories" role="group" aria-label="Filter kategori aplikasi">
-      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '10' : ''}</span></button>)}
+      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '9' : ''}</span></button>)}
     </div>
 
     <div class="apps-grid" id="appsGrid">
