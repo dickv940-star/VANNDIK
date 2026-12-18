@@ -7,6 +7,7 @@ const categories = [
   { id: 'ai', label: 'AI Creative' },
   { id: 'design', label: 'Design Tools' },
   { id: 'image', label: 'Image Tools' },
+  { id: 'documents', label: 'Document & File Tools' },
 ];
 
 const apps = [
@@ -92,6 +93,7 @@ const apps = [
       if(/foto|photo|image|collage/.test(label))return 'photo';
       if(/ai|artificial/.test(label))return 'ai';
       if(/design|desain|poster/.test(label))return 'design';
+      if(/dokumen|document|file|pdf|office|word|excel|powerpoint|konversi/.test(label))return 'documents';
       return 'image';
     }
     function addAppCard(item,index){
@@ -104,7 +106,7 @@ const apps = [
       const number=document.createElement('span');number.className='tool-number';number.textContent=String(grid.querySelectorAll('.tool-card').length+1).padStart(2,'0');
       top.append(icon,number);
       const tag=document.createElement('div');tag.className='tool-tag';
-      tag.textContent=category==='photo'?'PHOTO EDITING':category==='ai'?'AI CREATIVE':category==='design'?'DESIGN TOOLS':'IMAGE TOOLS';
+      tag.textContent=category==='photo'?'PHOTO EDITING':category==='ai'?'AI CREATIVE':category==='design'?'DESIGN TOOLS':category==='documents'?'DOCUMENT & FILE TOOLS':'IMAGE TOOLS';
       const title=document.createElement('h3');title.textContent=item.title||'Aplikasi';
       const desc=document.createElement('p');desc.textContent=item.excerpt||item.body||'Aplikasi pilihan di VANNDIK.';
       const bottom=document.createElement('div');bottom.className='tool-card-bottom';
@@ -114,7 +116,7 @@ const apps = [
       link.setAttribute('aria-label','Buka '+(item.title||'aplikasi'));
       bottom.append(link);card.append(top,tag,title,desc,bottom);grid.append(card);
       if(![...filterRoot.querySelectorAll('[data-filter]')].some(x=>x.dataset.filter===category)){
-        const labels={photo:'Photo Editing',ai:'AI Creative',design:'Design Tools',image:'Image Tools'};
+        const labels={photo:'Photo Editing',ai:'AI Creative',design:'Design Tools',image:'Image Tools',documents:'Document & File Tools'};
         const button=document.createElement('button');button.type='button';button.className='category-button';button.dataset.filter=category;button.setAttribute('aria-pressed','false');button.textContent=labels[category]||'Lainnya';filterRoot.append(button);
       }
     }
