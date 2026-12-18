@@ -12,6 +12,7 @@ const categories = [
 const apps = [
   { category: 'photo', icon: '▣', title: 'PFVISA — Visa Photo Studio', desc: 'Buat foto visa dan paspor dengan crop presisi, panduan ukuran biometrik, tata letak cetak, dan ekspor siap cetak.', tag: 'PFVISA · PHOTO EDITING', href: 'https://pfvisa-appdg.pages.dev', ctaLabel: 'BUKA PFVISA' },
   { category: 'photo', icon: '◈', title: 'Rebag — Background Studio', desc: 'Hapus dan ganti background foto dengan pilihan warna, transparansi, atau gambar sendiri. Koreksi tepi dengan kuas dan ekspor pada resolusi sumber.', tag: 'RE BAG · BACKGROUND EDITOR', href: 'https://dickv940-star.github.io/Rebag-x-appdg/', ctaLabel: 'BUKA REBAG' },
+  { category: 'photo', icon: '▣', title: 'PhotoResize Studio — Photo Resizer', desc: 'Atur ukuran foto dalam px, cm, dan mm; tentukan DPI hingga 300; crop fleksibel; serta ekspor JPG, PNG, dan PDF dengan metadata resolusi.', tag: 'PHOTO EDITING · RESIZE & DPI', href: '/apps/photo-resize/', ctaLabel: 'BUKA PHOTORESIZE' },
 ];
 ---
 <SecondaryLayout title="Aplikasi & AI Creative Studio" description="Jelajahi alat edit foto, AI Creative, desain, dan pengolahan gambar dari VANNDIK." active="/aplikasi/">
@@ -49,7 +50,7 @@ const apps = [
     </div>
 
     <div class="category-strip" id="appCategories" role="group" aria-label="Filter kategori aplikasi">
-      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '2' : ''}</span></button>)}
+      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '3' : ''}</span></button>)}
     </div>
 
     <div class="apps-grid" id="appsGrid">
