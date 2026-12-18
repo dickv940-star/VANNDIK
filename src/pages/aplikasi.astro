@@ -11,6 +11,7 @@ const categories = [
 
 const apps = [
   { category: 'photo', icon: '▣', title: 'PFVISA — Visa Photo Studio', desc: 'Buat foto visa dan paspor dengan crop presisi, panduan ukuran biometrik, tata letak cetak, dan ekspor siap cetak.', tag: 'PFVISA · PHOTO EDITING', href: 'https://pfvisa-appdg.pages.dev', ctaLabel: 'BUKA PFVISA' },
+  { category: 'photo', icon: '◈', title: 'Rebag — Background Studio', desc: 'Hapus dan ganti background foto dengan pilihan warna, transparansi, atau gambar sendiri. Koreksi tepi dengan kuas dan ekspor pada resolusi sumber.', tag: 'RE BAG · BACKGROUND EDITOR', href: 'https://dickv940-star.github.io/Rebag-x-appdg/', ctaLabel: 'BUKA REBAG' },
 ];
 ---
 <SecondaryLayout title="Aplikasi & AI Creative Studio" description="Jelajahi alat edit foto, AI Creative, desain, dan pengolahan gambar dari VANNDIK." active="/aplikasi/">
@@ -48,7 +49,7 @@ const apps = [
     </div>
 
     <div class="category-strip" id="appCategories" role="group" aria-label="Filter kategori aplikasi">
-      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '1' : ''}</span></button>)}
+      {categories.map((category, index) => <button class:list={['category-button', { 'is-active': index === 0 }]} type="button" data-filter={category.id} aria-pressed={index === 0 ? 'true' : 'false'}>{category.label}<span id={index === 0 ? 'appAllCount' : undefined}>{index === 0 ? '2' : ''}</span></button>)}
     </div>
 
     <div class="apps-grid" id="appsGrid">
@@ -139,7 +140,13 @@ const apps = [
         const items=Array.isArray(payload.items)?payload.items:[];
         items.forEach((item,index)=>{
           if(!item||!item.slug||!item.deployment_url)return;
-          addAppCard(item,index);
+          const normalizedTitle=String(item.title||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+          const duplicate=[...grid.querySelectorAll('.tool-card')].some(card=>{
+            const title=String(card.querySelector('h3')?.textContent||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+            const href=card.querySelector('a[href]')?.getAttribute('href')||'';
+            return (normalizedTitle&&title.includes(normalizedTitle))||href===item.deployment_url;
+          });
+          if(!duplicate)addAppCard(item,index);
         });
         const count=document.getElementById('appAllCount');
         if(count)count.textContent=String(grid.querySelectorAll('.tool-card').length);
