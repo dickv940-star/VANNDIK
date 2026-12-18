@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Atur ukuran foto dalam px, cm, mm, DPI, dan target KB/MB. Crop fleksibel dan ekspor PNG, JPG, JPEG, PDF langsung di browser.">
+  <title>PhotoResize Studio — by AppDG</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">PR</span><span>PhotoResize <small>STUDIO</small></span></a>
+    <span class="privacy"><i></i> Diproses di perangkat Anda</span>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div class="eyebrow">PHOTO TOOLKIT · APPDG</div>
+      <h1>Ukuran foto, <span>sesuai kebutuhan.</span></h1>
+      <p>Crop dengan bebas, atur dimensi, DPI, dan ukuran file. Unduh hasil tanpa mengubah file asli Anda.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="editor-column">
+        <div class="panel preview-panel">
+          <div class="panel-heading">
+            <div><span class="step">01</span><div><h2>Foto & area crop</h2><p>Tarik garis atau sudut untuk mengatur area potong.</p></div></div>
+            <div class="heading-actions"><button class="btn btn-quiet" id="replaceBtn" type="button" hidden>Ganti foto</button><button class="btn btn-quiet" id="resetCrop" type="button" disabled>Reset crop</button></div>
+          </div>
+          <div class="upload-zone" id="dropZone">
+            <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <div class="upload-icon">↑</div>
+            <strong>Tarik foto ke sini atau <button class="text-button" id="browseBtn" type="button">pilih file</button></strong>
+            <span>JPG, JPEG, PNG, WEBP · Foto asli tidak diubah</span>
+          </div>
+          <div class="canvas-wrap" id="canvasWrap" hidden>
+            <canvas id="cropCanvas" aria-label="Area crop foto"></canvas>
+            <div class="canvas-tip">Geser bagian dalam untuk memindahkan crop · Tarik sisi atau sudut untuk mengubahnya</div>
+          </div>
+          <div class="file-meta" id="fileMeta" hidden></div>
+        </div>
+        <div class="panel output-panel">
+          <div class="panel-heading"><div><span class="step">03</span><div><h2>Hasil & unduhan</h2><p>Periksa ukuran sebelum menyimpan.</p></div></div></div>
+          <div class="result-empty" id="resultEmpty"><span>✦</span><strong>Hasil foto akan tampil di sini</strong><small>Unggah foto dan atur ketentuan output terlebih dahulu.</small></div>
+          <div class="result-view" id="resultView" hidden>
+            <img id="resultImage" alt="Pratinjau hasil foto">
+            <div class="result-stats" id="resultStats"></div>
+          </div>
+          <div class="download-row">
+            <button class="btn btn-primary" id="generateBtn" type="button" disabled>✦ Buat foto</button>
+            <button class="btn btn-secondary" id="downloadBtn" type="button" disabled>↓ Download</button>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <aside class="settings-column">
+        <div class="panel settings-panel">
+          <div class="panel-heading"><div><span class="step">02</span><div><h2>Ketentuan foto</h2><p>Tentukan spesifikasi file yang dibutuhkan.</p></div></div></div>
+          <div class="field-group">
+            <label for="unit">Satuan dimensi</label>
+            <div class="segmented" id="unitGroup">
+              <button type="button" data-unit="px" class="active">PX</button><button type="button" data-unit="cm">CM</button><button type="button" data-unit="mm">MM</button>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field-group"><label for="widthInput">Lebar</label><div class="input-unit"><input id="widthInput" type="number" min="1" step="any" value="600"><span id="unitLabel">px</span></div></div>
+            <div class="field-group"><label for="heightInput">Tinggi</label><div class="input-unit"><input id="heightInput" type="number" min="1" step="any" value="800"><span id="unitLabel2">px</span></div></div>
+          </div>
+          <div class="field-group">
+            <label for="dpiInput">Resolusi cetak (DPI)</label>
+            <div class="input-unit"><input id="dpiInput" type="number" min="1" max="2400" value="300"><span>DPI</span></div>
+            <small class="hint">Untuk satuan cm/mm, DPI menentukan konversi ke pixel.</small>
+          </div>
+          <div class="separator"></div>
+          <div class="field-group">
+            <label for="targetSize">Target ukuran file <em>opsional</em></label>
+            <div class="field-grid target-grid">
+              <div class="input-unit"><input id="targetSize" type="number" min="1" step="any" placeholder="Contoh: 200"><span id="sizeUnitLabel">KB</span></div>
+              <select id="sizeUnit" aria-label="Satuan target ukuran"><option value="KB">KB</option><option value="MB">MB</option></select>
+            </div>
+            <small class="hint">Untuk JPG, aplikasi menjaga kualitas gambar dan menyesuaikan ukuran file ke target jika memungkinkan. PNG/PDF tidak memakai penyesuaian target KB/MB.</small>
+          </div>
+          <div class="field-group">
+            <label for="formatSelect">Format file</label>
+            <select id="formatSelect"><option value="image/jpeg">JPG</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="application/pdf">PDF</option></select>
+          </div>
+          <div class="field-group" id="qualityGroup">
+            <div class="label-line"><label for="qualityInput">Kualitas JPG</label><output id="qualityValue">100%</output></div>
+            <input id="qualityInput" type="range" min="40" max="100" value="100">
+          </div>
+          <div class="info-note"><b>ⓘ</b><span>Ukuran output yang lebih besar dari sumber tidak selalu menambah detail. File asli tidak diubah saat diunggah. Jika ukuran dan crop tetap sama, JPG/PNG asli dipertahankan; jika dimensi atau crop diubah, gambar dirender ulang. JPG memakai kualitas default 100%, sedangkan PNG/PDF memakai jalur lossless.</span></div>
+        </div>
+      </aside>
+    </section>
+    <footer><span>PhotoResize Studio <b>·</b> by AppDG</span><span>Privasi terjaga · Tidak ada upload ke server</span></footer>
+  </main>
+</body>
+</html>
