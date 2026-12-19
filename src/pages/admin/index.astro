@@ -996,7 +996,7 @@ import '../../styles/admin-cms.css';
       async function verifyAiRoomPin(){
         const pin=$('#aiRoomPinInput').value;
         const errorEl=$('#aiRoomPinError'),button=$('#aiRoomVerify');
-        if(!/^\\d{6}$/.test(pin)){errorEl.textContent='PIN harus terdiri dari tepat 6 angka.';return;}
+        if(!/^\d{6}$/.test(pin)){errorEl.textContent='PIN harus terdiri dari tepat 6 angka.';return;}
         button.disabled=true;button.textContent='Memverifikasi…';errorEl.textContent='';
         try{
           await api(aiRoomPinConfigured?'ai-room/access/unlock':'ai-room/access/setup',{method:'POST',body:JSON.stringify({pin})});
