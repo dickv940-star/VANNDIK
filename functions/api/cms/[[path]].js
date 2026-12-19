@@ -2242,7 +2242,7 @@ export async function onRequest({ request, env }) {
         const token=random(32),tokenHash=await sha(token),expires=new Date(Date.now()+30*60*1000).toISOString();
         await env.CMS_DB.prepare('INSERT INTO cms_ai_room_access_sessions(token_hash,admin_id,expires_at) VALUES(?,?,?)').bind(tokenHash,admin.id,expires).run();
         await audit(env,admin,'ai.room.pin.created','ai-room');
-        return json({ok:true,expires_at:expires},{}, {'set-cookie':accessCookie+'='+encodeURIComponent(token)+'; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=1800'});
+        return json({ok:true,expires_at:expires},200, {'set-cookie':accessCookie+'='+encodeURIComponent(token)+'; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=1800'});
       }
       if(path==='ai-room/access/unlock'&&method==='POST'){
         const data=await body(request),pin=String(data.pin||'');
