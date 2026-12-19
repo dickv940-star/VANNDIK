@@ -2370,8 +2370,15 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/jobs' && method === 'GET') {
       await ensureAiRoomTables(env);
-      const rows=await env.CMS_DB.prepare("SELECT id,agent_id,message,status,stage,progress,attempts,next_retry_at,last_error,result_summary,depends_on,created_at,updated_at,started_at,finished_at,heartbeat_at FROM cms_ai_room_jobs WHERE admin_id=? AND chat_mode='work' ORDER BY created_at DESC LIMIT 50").bind(admin.id).all();
-      return json({jobs:rows.results||[]});
+      const chatMode=url.searchParams.get('mode')==='casual'?'casual':'work';
+      if(url.searchParams.has('mode')){
+        const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
+        let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
+        const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
+        if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
+      }
+      const rows=await env.CMS_DB.prepare('SELECT id,agent_id,message,status,stage,progress,attempts,next_retry_at,last_error,result_summary,depends_on,created_at,updated_at,started_at,finished_at,heartbeat_at FROM cms_ai_room_jobs WHERE admin_id=? AND chat_mode=? ORDER BY created_at DESC LIMIT 50').bind(admin.id,chatMode).all();
+      return json({jobs:rows.results||[],mode:chatMode});
     }
     if (path === 'ai-room/memory' && method === 'PUT') {
       await ensureAiRoomTables(env);
@@ -2437,12 +2444,11 @@ export async function onRequest({ request, env }) {
         await env.CMS_DB.batch([
           env.CMS_DB.prepare("INSERT INTO cms_local_node_jobs(id,cms_job_id,admin_id,payload_json,status) VALUES(?,?,?,?,'queued')").bind(localJobId,jobId,admin.id,payload),
           env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,chat_mode) VALUES(?,?,?,?,?,?,?)').bind(userMessageId,admin.id,'user',agentId,message,'',chatMode),
-          env.CMS_DB.prepare('INSERT INTO cms_ai_room_messages(id,admin_id,role,agent_id,content,provider,task_tier,chat_mode) VALUES(?,?,?,?,?,?,?,?)').bind(uid(),admin.id,'system',agentId,waitingText,'ollama_local',taskTier,chatMode),
-          env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='waiting',stage='Menunggu VANNDIK Local AI Node',progress=10,started_at=NULL,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId)
+          env.CMS_DB.prepare("UPDATE cms_ai_room_jobs SET status='waiting',stage='Menghubungkan ke VANNDIK Local AI Node',progress=10,started_at=NULL,heartbeat_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(jobId)
         ]);
         await env.CMS_DB.prepare("INSERT INTO cms_ai_room_activity(id,admin_id,job_id,agent_id,event_type,stage,status,detail) VALUES(?,?,?,?,?,?,?,?)").bind(uid(),admin.id,jobId,agentId,'queued','Menunggu VANNDIK Local AI Node','waiting','Job lokal '+localJobId+' dibuat; model hosted tidak digunakan.').run();
         await audit(env,admin,'ai.room.local_node_queued','ai-room',jobId,{local_job_id:localJobId,chat_mode:chatMode});
-        return json({ok:true,queued:true,provider:'ollama_local',jobId,localJobId,message:'Pesan disimpan. Jawaban akan muncul setelah VANNDIK Local AI Node mengambil antrean.'},202);
+        return json({ok:true,accepted:true,provider:'ollama_local',jobId,localJobId,message:'Pesan diterima. VANNDIK AI sedang menyiapkan jawaban.'},202);
       }
       try{
         const affiliateImportUrl=chatMode==='work'?extractAiRoomAffiliateImportUrl(message):'';
