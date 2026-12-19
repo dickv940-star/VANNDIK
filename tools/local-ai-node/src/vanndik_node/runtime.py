@@ -16,17 +16,28 @@ AGENT_NAMES = {
     "editor": "Lucas", "media": "Maya", "catalog": "Rafi", "web": "Nadia",
 }
 
+# Conservative defaults for the owner's 8 GB Windows machine.
+OLLAMA_NUM_CTX = 4096
+OLLAMA_NUM_PREDICT = 384
+OLLAMA_NUM_THREAD = 4
+OLLAMA_KEEP_ALIVE = "10m"
+MAX_HISTORY_MESSAGES = 10
+
 
 def _system_prompt(job: dict[str, Any]) -> str:
     agent_id = str(job.get("agent_id") or "team")
     central = job.get("central_memory") or []
-    local = retrieve_local_memory(memory_database_path(), str(job.get("message") or ""))
+    local = retrieve_local_memory(
+        memory_database_path(), str(job.get("message") or ""), limit=3
+    )
     memory_lines = [
-        "[MEMORI PUSAT / " + str(item.get("key", "umum")) + "] " + str(item.get("value", ""))[:3000]
-        for item in central
+        "[MEMORI PUSAT / " + str(item.get("key", "umum")) + "] "
+        + str(item.get("value", ""))[:1200]
+        for item in central[:5]
     ]
     memory_lines.extend(
-        "[MEMORI LOKAL / " + str(item.get("category", "umum")) + "] " + str(item.get("content", ""))[:1500]
+        "[MEMORI LOKAL / " + str(item.get("category", "umum")) + "] "
+        + str(item.get("content", ""))[:800]
         for item in local
     )
     memory_text = "\n".join(memory_lines) if memory_lines else "Belum ada memori relevan."
@@ -34,6 +45,8 @@ def _system_prompt(job: dict[str, Any]) -> str:
         "Anda adalah VANNDIK AI, asisten pribadi dan rekan diskusi pemilik VANNDIK di Admin CMS. "
         "Anda dapat membahas pemrograman, desain, bisnis, analisis, strategi, dan topik umum. "
         "Gunakan bahasa Indonesia kecuali diminta bahasa lain. Berikan jawaban jelas, terstruktur, dan praktis. "
+        "Utamakan jawaban ringkas tanpa menghilangkan langkah penting; berikan detail atau kode lebih panjang "
+        "jika memang diminta pengguna. "
         "Jangan mengarang fakta, sumber, hasil pencarian langsung, atau status sistem. Anda tidak memiliki akses internet, "
         "browser, atau akses langsung untuk mengubah CMS. Jika diminta informasi real-time, minta sumber atau jelaskan keterbatasan. "
         "Jangan pernah mengklaim telah menerbitkan, menghapus, mengubah konfigurasi, menjalankan perintah, atau menyelesaikan tindakan di luar chat. "
@@ -45,21 +58,36 @@ def _system_prompt(job: dict[str, Any]) -> str:
     )
 
 
-def ask_ollama(job: dict[str, Any]) -> str:
-    model = os.environ.get("VANNDIK_OLLAMA_MODEL", "gemma3:1b")
+def build_chat_payload(job: dict[str, Any], model: str | None = None) -> dict[str, Any]:
+    """Build a bounded Ollama request suitable for low-memory local nodes."""
+    selected_model = model or os.environ.get("VANNDIK_OLLAMA_MODEL", "gemma3:1b")
     messages = [{"role": "system", "content": _system_prompt(job)}]
-    for item in (job.get("conversation") or [])[-14:]:
+    conversation = (job.get("conversation") or [])[-MAX_HISTORY_MESSAGES:]
+    for item in conversation:
         role = str(item.get("role") or "")
         content = str(item.get("content") or "").strip()
         if role in ("user", "assistant") and content:
-            messages.append({"role": role, "content": content[:3000 if role == 'user' else 1200]})
+            limit = 1800 if role == "user" else 900
+            messages.append({"role": role, "content": content[:limit]})
     prompt = str(job.get("message") or "").strip()
     if not any(item["role"] == "user" and item["content"] == prompt for item in messages):
         messages.append({"role": "user", "content": prompt})
-    payload = json.dumps({
-        "model": model, "messages": messages, "stream": False,
-        "options": {"temperature": 0.3, "num_ctx": 6144, "num_predict": 900, "num_thread": 4},
-    }).encode("utf-8")
+    return {
+        "model": selected_model,
+        "messages": messages,
+        "stream": False,
+        "keep_alive": OLLAMA_KEEP_ALIVE,
+        "options": {
+            "temperature": 0.3,
+            "num_ctx": OLLAMA_NUM_CTX,
+            "num_predict": OLLAMA_NUM_PREDICT,
+            "num_thread": OLLAMA_NUM_THREAD,
+        },
+    }
+
+
+def ask_ollama(job: dict[str, Any]) -> str:
+    payload = json.dumps(build_chat_payload(job), ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=payload,
                                  headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST")
     try:
