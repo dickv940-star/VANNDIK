@@ -2234,7 +2234,7 @@ export async function onRequest({ request, env }) {
       }
       if(path==='ai-room/access/setup'&&method==='POST'){
         const data=await body(request),pin=String(data.pin||'');
-        if(!/^\\d{6}$/.test(pin))return json({error:'PIN harus tepat 6 angka.'},400);
+        if(!/^\d{6}$/.test(pin))return json({error:'PIN harus tepat 6 angka.'},400);
         const exists=await env.CMS_DB.prepare('SELECT admin_id FROM cms_ai_room_pin WHERE admin_id=?').bind(admin.id).first();
         if(exists)return json({error:'PIN RoomChat sudah dibuat. Gunakan tombol ON untuk membuka akses.'},409);
         const salt=to64(crypto.getRandomValues(new Uint8Array(16))),hash=await pbkdf(pin,salt);
@@ -2246,7 +2246,7 @@ export async function onRequest({ request, env }) {
       }
       if(path==='ai-room/access/unlock'&&method==='POST'){
         const data=await body(request),pin=String(data.pin||'');
-        if(!/^\\d{6}$/.test(pin))return json({error:'PIN harus tepat 6 angka.'},400);
+        if(!/^\d{6}$/.test(pin))return json({error:'PIN harus tepat 6 angka.'},400);
         const record=await env.CMS_DB.prepare('SELECT salt,pin_hash,failed_attempts,locked_until FROM cms_ai_room_pin WHERE admin_id=?').bind(admin.id).first();
         if(!record)return json({error:'PIN belum dibuat. Buat PIN keamanan terlebih dahulu.'},409);
         if(record.locked_until&&Date.parse(record.locked_until)>Date.now())return json({error:'Terlalu banyak percobaan. Coba lagi setelah 15 menit.'},429);
