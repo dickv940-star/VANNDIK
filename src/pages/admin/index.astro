@@ -967,6 +967,57 @@ import '../../styles/admin-cms.css';
       const publishingChat=view.querySelector('.ai-room');if(publishingChat)publishingChat.style.gridTemplateColumns='minmax(0,1fr)';
       const publishingSubtitle=$('#aiRoomSubtitle');if(publishingSubtitle)publishingSubtitle.textContent='Diskusi, analisis, dan bantuan kerja melalui Ollama lokal · tindakan CMS tetap melalui persetujuan Direktur';
       const agentList=$('#aiAgentList'),messagesEl=$('#aiRoomMessages'),input=$('#aiRoomInput'),composer=$('#aiRoomForm'),send=$('#aiRoomSend');
+      let aiRoomUnlocked=false,aiRoomPinConfigured=false;
+      const chatSection=view.querySelector('.ai-room-chat');
+      const gateMarkup='<section id="aiRoomAccessGate" style="margin:16px 0;padding:22px;border:1px solid #31527a;border-radius:14px;background:linear-gradient(145deg,#101f34,#0a111d);text-align:center"><div style="font-size:28px;margin-bottom:8px">🔐</div><div style="font-weight:800;letter-spacing:1px;color:#dceaff">VANNDIK AI ROOMCHAT</div><p id="aiRoomGateMessage" style="color:#9eb0c8;font-size:12px;line-height:1.6;margin:8px auto 16px;max-width:420px">RoomChat terkunci. Tekan ON untuk memasukkan PIN keamanan 6 digit.</p><button type="button" id="aiRoomOn" class="action-btn" style="min-width:150px;background:#167a50;border-color:#269c6a">ON · AKTIFKAN AI</button><div id="aiRoomPinPanel" style="display:none;max-width:320px;margin:16px auto 0;text-align:left"><label for="aiRoomPinInput" style="display:block;color:#c7d6e9;font-size:11px;margin-bottom:7px" id="aiRoomPinLabel">PIN keamanan 6 digit</label><input id="aiRoomPinInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" style="box-sizing:border-box;width:100%;padding:13px;text-align:center;letter-spacing:10px;font-size:22px;color:#f4f8ff;background:#070e18;border:1px solid #3b5575;border-radius:8px"><button type="button" id="aiRoomVerify" class="action-btn" style="width:100%;margin-top:10px">Verifikasi PIN</button><p id="aiRoomPinError" role="alert" style="min-height:16px;color:#ff9d9d;font-size:11px;margin:8px 0 0"></p></div><div id="aiRoomWelcome" style="display:none;margin-top:16px;padding:14px;border-radius:10px;background:#102b25;border:1px solid #286d54;color:#a9f2ce;text-align:left"><b>✦ WELCOME TO VANNDIK AI</b><p style="margin:7px 0 0;font-size:12px;line-height:1.6">Selamat datang kembali! Saya siap membantu. Silakan berikan perintah Anda.</p><button type="button" id="aiRoomOff" class="action-btn secondary" style="margin-top:12px">OFF · KUNCI ROOMCHAT</button></div></section>';
+      chatSection.insertAdjacentHTML('afterbegin',gateMarkup);
+      const gateEl=$('#aiRoomAccessGate');
+      const gatedNodes=[...chatSection.children].filter(el=>el!==gateEl);
+      gatedNodes.forEach(el=>el.style.display='none');
+      async function showAiRoomGate(){
+        aiRoomUnlocked=false;
+        gatedNodes.forEach(el=>el.style.display='none');
+        $('#aiRoomWelcome').style.display='none';
+        $('#aiRoomPinPanel').style.display='none';
+        $('#aiRoomOn').style.display='';
+        $('#aiRoomPinInput').value='';
+        $('#aiRoomPinError').textContent='';
+        $('#aiRoomGateMessage').textContent='RoomChat terkunci. Tekan ON untuk memasukkan PIN keamanan 6 digit.';
+        try{await api('ai-room/access/lock',{method:'POST',body:'{}'});const state=await api('ai-room/access/status');aiRoomPinConfigured=!!state.configured;}
+        catch(error){$('#aiRoomGateMessage').textContent='Status keamanan tidak dapat diperiksa: '+error.message;}
+      }
+      $('#aiRoomOn').addEventListener('click',()=>{
+        $('#aiRoomPinPanel').style.display='block';
+        $('#aiRoomOn').style.display='none';
+        $('#aiRoomPinLabel').textContent=aiRoomPinConfigured?'Masukkan PIN keamanan 6 digit':'Buat PIN keamanan pertama · 6 angka';
+        $('#aiRoomVerify').textContent=aiRoomPinConfigured?'Verifikasi & Aktifkan AI':'Simpan PIN & Aktifkan AI';
+        $('#aiRoomPinInput').focus();
+      });
+      async function verifyAiRoomPin(){
+        const pin=$('#aiRoomPinInput').value;
+        const errorEl=$('#aiRoomPinError'),button=$('#aiRoomVerify');
+        if(!/^\\d{6}$/.test(pin)){errorEl.textContent='PIN harus terdiri dari tepat 6 angka.';return;}
+        button.disabled=true;button.textContent='Memverifikasi…';errorEl.textContent='';
+        try{
+          await api(aiRoomPinConfigured?'ai-room/access/unlock':'ai-room/access/setup',{method:'POST',body:JSON.stringify({pin})});
+          aiRoomUnlocked=true;
+          gatedNodes.forEach(el=>el.style.display='');
+          $('#aiRoomPinPanel').style.display='none';
+          $('#aiRoomWelcome').style.display='block';
+          $('#aiRoomGateMessage').textContent='Akses berhasil diverifikasi. RoomChat siap digunakan.';
+          $('#aiRoomOn').style.display='none';
+          input.disabled=false;send.disabled=false;
+          await loadRoom();
+          messagesEl.scrollTop=messagesEl.scrollHeight;
+          input.focus();
+        }catch(error){errorEl.textContent=error.message||'Verifikasi gagal.';}
+        finally{button.disabled=false;button.textContent=aiRoomPinConfigured?'Verifikasi & Aktifkan AI':'Simpan PIN & Aktifkan AI';}
+      }
+      $('#aiRoomVerify').addEventListener('click',verifyAiRoomPin);
+      $('#aiRoomPinInput').addEventListener('keydown',event=>{if(event.key==='Enter')void verifyAiRoomPin();});
+      $('#aiRoomOff').addEventListener('click',async()=>{try{await api('ai-room/access/lock',{method:'POST',body:'{}'});}catch{}await showAiRoomGate();});
+      void showAiRoomGate();
+
       // Bind immediately after rendering the chat controls. The composer is a DIV,
       // not a FORM, so clicking Send can never trigger native form navigation.
       send.addEventListener('click',event=>{event.preventDefault();if(!busy)void sendMessage();});
@@ -1156,6 +1207,7 @@ import '../../styles/admin-cms.css';
         $('#aiLiveUpdated').textContent='Data D1 diperbarui '+new Date(data.server_time||Date.now()).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' WIB · '+fmt(total)+' job / 30 hari · tingkat selesai '+rate+'%';
       }
       async function loadRoom(){
+        if(!aiRoomUnlocked)return;
         let data;
         try{
           data=await api('ai-room/messages?mode='+chatMode);
@@ -1192,7 +1244,7 @@ import '../../styles/admin-cms.css';
       }
       $$('[data-chat-mode]').forEach(btn=>btn.addEventListener('click',()=>{if(!busy)setChatMode(btn.dataset.chatMode);}));
       setChatMode('work');
-      async function sendMessage(){const message=input.value.trim();if(busy)return;if(!message){notify('Tulis pesan terlebih dahulu sebelum mengirim.',true);input.focus();return;}busy=true;send.disabled=true;send.textContent='Sedang membalas…';input.disabled=true;const optimistic=messagesEl.innerHTML;messagesEl.innerHTML=optimistic+(optimistic.includes('ai-room-empty')?'':'')+'<article class="ai-room-msg user"><div class="msg-meta">Direktur VANNDIK</div><p>'+esc(message)+'</p></article><article class="ai-room-msg assistant"><div class="msg-meta">VANNDIK · Sedang membaca pesan</div><p>Sebentar, AI sedang menyiapkan bantuan...</p></article>';messagesEl.scrollTop=messagesEl.scrollHeight;try{const result=await api('ai-room/messages',{method:'POST',body:JSON.stringify({message,agentId:activeAgent,mode:chatMode})});input.value='';await loadRoom();if(result?.queued)notify('Pesan masuk antrean VANNDIK AI lokal. Jawaban muncul saat komputer dan node aktif.');}catch(e){await loadRoom();messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg assistant" style="border:1px solid #a94b55;background:#351d27"><div class="msg-meta">GAGAL MENGIRIM · DETAIL TEKNIS</div><p>'+esc(e?.message||'Terjadi kesalahan yang belum diketahui.')+'</p></article>');messagesEl.scrollTop=messagesEl.scrollHeight;notify('Pesan belum terkirim. Detail error ditampilkan di ruang percakapan.',true);}finally{busy=false;send.disabled=false;send.textContent='Kirim pesan ↗';input.disabled=false;input.focus();}}
+      async function sendMessage(){if(!aiRoomUnlocked){notify('Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.',true);return;}const message=input.value.trim();if(busy)return;if(!message){notify('Tulis pesan terlebih dahulu sebelum mengirim.',true);input.focus();return;}busy=true;send.disabled=true;send.textContent='Sedang membalas…';input.disabled=true;const optimistic=messagesEl.innerHTML;messagesEl.innerHTML=optimistic+(optimistic.includes('ai-room-empty')?'':'')+'<article class="ai-room-msg user"><div class="msg-meta">Direktur VANNDIK</div><p>'+esc(message)+'</p></article><article class="ai-room-msg assistant"><div class="msg-meta">VANNDIK · Sedang membaca pesan</div><p>Sebentar, AI sedang menyiapkan bantuan...</p></article>';messagesEl.scrollTop=messagesEl.scrollHeight;try{const result=await api('ai-room/messages',{method:'POST',body:JSON.stringify({message,agentId:activeAgent,mode:chatMode})});input.value='';await loadRoom();if(result?.queued)notify('Pesan masuk antrean VANNDIK AI lokal. Jawaban muncul saat komputer dan node aktif.');}catch(e){await loadRoom();messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg assistant" style="border:1px solid #a94b55;background:#351d27"><div class="msg-meta">GAGAL MENGIRIM · DETAIL TEKNIS</div><p>'+esc(e?.message||'Terjadi kesalahan yang belum diketahui.')+'</p></article>');messagesEl.scrollTop=messagesEl.scrollHeight;notify('Pesan belum terkirim. Detail error ditampilkan di ruang percakapan.',true);}finally{busy=false;send.disabled=false;send.textContent='Kirim pesan ↗';input.disabled=false;input.focus();}}
       $('#aiRoomClear').addEventListener('click',async()=>{if(!confirm('Hapus riwayat AI Publishing Assistant?'))return;try{await api('ai-room/messages',{method:'DELETE',body:'{}'});drawMessages([]);notify('Riwayat percakapan dihapus.');}catch(e){notify(e.message,true);}});
       let lastLocalNodeStatusRefresh=0;
       async function refreshMessagesOnly(){
