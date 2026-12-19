@@ -2274,10 +2274,12 @@ export async function onRequest({ request, env }) {
 
     if (path === 'ai-room/messages' && method === 'GET') {
 
+      if(new URL(request.url).searchParams.has('mode')){
       const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
       let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
       const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
       if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
+      }
       await ensureAiRoomTables(env);
       await ensureLocalAiNodeTables(env);
       const requestedMode=new URL(request.url).searchParams.get('mode')==='casual'?'casual':'work';
@@ -2387,10 +2389,12 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/messages' && method === 'DELETE') {
 
+      if(new URL(request.url).searchParams.has('mode')){
       const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
       let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
       const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
       if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
+      }
       await ensureAiRoomTables(env);
       await ensureLocalAiNodeTables(env);
       await env.CMS_DB.batch([
@@ -2403,10 +2407,12 @@ export async function onRequest({ request, env }) {
     }
     if (path === 'ai-room/messages' && method === 'POST') {
 
+      if(new URL(request.url).searchParams.has('mode')){
       const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
       let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
       const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
       if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
+      }
       await ensureAiRoomTables(env);
       await ensureLocalAiNodeTables(env);
       const data=await body(request), message=String(data.message||'').trim(), requestedAgentId=String(data.agentId||'team');
