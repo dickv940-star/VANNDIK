@@ -2266,7 +2266,7 @@ export async function onRequest({ request, env }) {
         return json({ok:true,expires_at:expires},200,{'set-cookie':accessCookie+'='+encodeURIComponent(token)+'; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=1800'});
       }
       if(path==='ai-room/access/lock'&&method==='POST'){
-        if(accessToken)await env.CMS_DB.prepare('DELETE FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=?').bind(await sha(accessToken),admin.id).run();
+        await env.CMS_DB.prepare('DELETE FROM cms_ai_room_access_sessions WHERE admin_id=?').bind(admin.id).run();
         return json({ok:true},200,{'set-cookie':accessCookie+'=; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=0'});
       }
       return json({error:'Rute akses RoomChat tidak ditemukan.'},404);
