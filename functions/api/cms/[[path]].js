@@ -2221,7 +2221,63 @@ export async function onRequest({ request, env }) {
     if (!admin) return json({error:'Silakan login terlebih dahulu.'},401);
 
 
+
+    if (path.startsWith('ai-room/access/')) {
+      await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_room_pin (admin_id TEXT PRIMARY KEY, salt TEXT NOT NULL, pin_hash TEXT NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.CMS_DB.prepare("CREATE TABLE IF NOT EXISTS cms_ai_room_access_sessions (token_hash TEXT PRIMARY KEY, admin_id TEXT NOT NULL, expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      const accessCookie='vanndik_ai_room_session';
+      const rawAccess=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(accessCookie+'='))?.slice(accessCookie.length+1)||'';
+      let accessToken='';try{accessToken=decodeURIComponent(rawAccess);}catch{}
+      if(path==='ai-room/access/status'&&method==='GET'){
+        const configured=!!(await env.CMS_DB.prepare('SELECT admin_id FROM cms_ai_room_pin WHERE admin_id=?').bind(admin.id).first());
+        return json({configured,unlocked:false});
+      }
+      if(path==='ai-room/access/setup'&&method==='POST'){
+        const data=await body(request),pin=String(data.pin||'');
+        if(!/^\\d{6}$/.test(pin))return json({error:'PIN harus tepat 6 angka.'},400);
+        const exists=await env.CMS_DB.prepare('SELECT admin_id FROM cms_ai_room_pin WHERE admin_id=?').bind(admin.id).first();
+        if(exists)return json({error:'PIN RoomChat sudah dibuat. Gunakan tombol ON untuk membuka akses.'},409);
+        const salt=to64(crypto.getRandomValues(new Uint8Array(16))),hash=await pbkdf(pin,salt);
+        await env.CMS_DB.prepare('INSERT INTO cms_ai_room_pin(admin_id,salt,pin_hash) VALUES(?,?,?)').bind(admin.id,salt,hash).run();
+        const token=random(32),tokenHash=await sha(token),expires=new Date(Date.now()+30*60*1000).toISOString();
+        await env.CMS_DB.prepare('INSERT INTO cms_ai_room_access_sessions(token_hash,admin_id,expires_at) VALUES(?,?,?)').bind(tokenHash,admin.id,expires).run();
+        await audit(env,admin,'ai.room.pin.created','ai-room');
+        return json({ok:true,expires_at:expires},{}, {'set-cookie':accessCookie+'='+encodeURIComponent(token)+'; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=1800'});
+      }
+      if(path==='ai-room/access/unlock'&&method==='POST'){
+        const data=await body(request),pin=String(data.pin||'');
+        if(!/^\\d{6}$/.test(pin))return json({error:'PIN harus tepat 6 angka.'},400);
+        const record=await env.CMS_DB.prepare('SELECT salt,pin_hash,failed_attempts,locked_until FROM cms_ai_room_pin WHERE admin_id=?').bind(admin.id).first();
+        if(!record)return json({error:'PIN belum dibuat. Buat PIN keamanan terlebih dahulu.'},409);
+        if(record.locked_until&&Date.parse(record.locked_until)>Date.now())return json({error:'Terlalu banyak percobaan. Coba lagi setelah 15 menit.'},429);
+        const valid=equal(await pbkdf(pin,record.salt),record.pin_hash);
+        if(!valid){
+          const attempts=Number(record.failed_attempts||0)+1,locked=attempts>=5?new Date(Date.now()+15*60*1000).toISOString():null;
+          await env.CMS_DB.prepare('UPDATE cms_ai_room_pin SET failed_attempts=?,locked_until=?,updated_at=CURRENT_TIMESTAMP WHERE admin_id=?').bind(locked?0:attempts,locked,admin.id).run();
+          await audit(env,admin,'ai.room.pin.failed','ai-room');
+          return json({error:locked?'PIN salah 5 kali. Akses dikunci selama 15 menit.':'PIN tidak benar. Periksa kembali 6 angka yang dimasukkan.'},401);
+        }
+        const token=random(32),tokenHash=await sha(token),expires=new Date(Date.now()+30*60*1000).toISOString();
+        await env.CMS_DB.batch([
+          env.CMS_DB.prepare('UPDATE cms_ai_room_pin SET failed_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE admin_id=?').bind(admin.id),
+          env.CMS_DB.prepare('INSERT INTO cms_ai_room_access_sessions(token_hash,admin_id,expires_at) VALUES(?,?,?)').bind(tokenHash,admin.id,expires)
+        ]);
+        await audit(env,admin,'ai.room.unlocked','ai-room');
+        return json({ok:true,expires_at:expires},200,{'set-cookie':accessCookie+'='+encodeURIComponent(token)+'; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=1800'});
+      }
+      if(path==='ai-room/access/lock'&&method==='POST'){
+        if(accessToken)await env.CMS_DB.prepare('DELETE FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=?').bind(await sha(accessToken),admin.id).run();
+        return json({ok:true},200,{'set-cookie':accessCookie+'=; HttpOnly; Secure; SameSite=Strict; Path=/api/cms/ai-room; Max-Age=0'});
+      }
+      return json({error:'Rute akses RoomChat tidak ditemukan.'},404);
+    }
+
     if (path === 'ai-room/messages' && method === 'GET') {
+
+      const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
+      let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
+      const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
+      if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
       await ensureAiRoomTables(env);
       await ensureLocalAiNodeTables(env);
       const requestedMode=new URL(request.url).searchParams.get('mode')==='casual'?'casual':'work';
@@ -2330,6 +2386,11 @@ export async function onRequest({ request, env }) {
       return json({ok:true,memory:await getCentralAiMemory(env)});
     }
     if (path === 'ai-room/messages' && method === 'DELETE') {
+
+      const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
+      let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
+      const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
+      if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
       await ensureAiRoomTables(env);
       await ensureLocalAiNodeTables(env);
       await env.CMS_DB.batch([
@@ -2341,6 +2402,11 @@ export async function onRequest({ request, env }) {
       return json({ok:true});
     }
     if (path === 'ai-room/messages' && method === 'POST') {
+
+      const accessRaw=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('vanndik_ai_room_session='))?.slice('vanndik_ai_room_session='.length)||'';
+      let accessValue='';try{accessValue=decodeURIComponent(accessRaw);}catch{}
+      const accessSession=accessValue?await env.CMS_DB.prepare('SELECT token_hash FROM cms_ai_room_access_sessions WHERE token_hash=? AND admin_id=? AND expires_at>?').bind(await sha(accessValue),admin.id,new Date().toISOString()).first():null;
+      if(!accessSession)return json({error:'RoomChat terkunci. Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.'},403);
       await ensureAiRoomTables(env);
       await ensureLocalAiNodeTables(env);
       const data=await body(request), message=String(data.message||'').trim(), requestedAgentId=String(data.agentId||'team');
