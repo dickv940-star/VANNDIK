@@ -1223,7 +1223,7 @@ import '../../styles/admin-cms.css';
           catch(e){monitorNote=' · Monitor/analitik sementara gagal dimuat: '+e.message;}
         }
         let pending='—';
-        try{const queue=await api('ai-room/jobs');pending=(queue.jobs||[]).filter(job=>job.status==='queued').length;}
+        try{const queue=await api('ai-room/jobs?mode='+chatMode);pending=(queue.jobs||[]).filter(job=>job.status==='queued').length;}
         catch(e){monitorNote+=' · Antrean tidak tersedia.';}
         $('#aiProviderStatus').textContent=(data.providers?.local_node?'Ollama lokal terhubung.':'Ollama lokal belum terhubung; pesan akan menunggu antrean.')+' Memori pusat: '+(data.memory||[]).length+' bagian · antrean tertunda: '+pending+'.'+monitorNote;
       }
@@ -1244,7 +1244,54 @@ import '../../styles/admin-cms.css';
       }
       $$('[data-chat-mode]').forEach(btn=>btn.addEventListener('click',()=>{if(!busy)setChatMode(btn.dataset.chatMode);}));
       setChatMode('work');
-      async function sendMessage(){if(!aiRoomUnlocked){notify('Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.',true);return;}const message=input.value.trim();if(busy)return;if(!message){notify('Tulis pesan terlebih dahulu sebelum mengirim.',true);input.focus();return;}busy=true;send.disabled=true;send.textContent='Sedang membalas…';input.disabled=true;const optimistic=messagesEl.innerHTML;messagesEl.innerHTML=optimistic+(optimistic.includes('ai-room-empty')?'':'')+'<article class="ai-room-msg user"><div class="msg-meta">Direktur VANNDIK</div><p>'+esc(message)+'</p></article><article class="ai-room-msg assistant"><div class="msg-meta">VANNDIK · Sedang membaca pesan</div><p>Sebentar, AI sedang menyiapkan bantuan...</p></article>';messagesEl.scrollTop=messagesEl.scrollHeight;try{const result=await api('ai-room/messages',{method:'POST',body:JSON.stringify({message,agentId:activeAgent,mode:chatMode})});input.value='';await loadRoom();if(result?.queued)notify('Pesan masuk antrean VANNDIK AI lokal. Jawaban muncul saat komputer dan node aktif.');}catch(e){await loadRoom();messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg assistant" style="border:1px solid #a94b55;background:#351d27"><div class="msg-meta">GAGAL MENGIRIM · DETAIL TEKNIS</div><p>'+esc(e?.message||'Terjadi kesalahan yang belum diketahui.')+'</p></article>');messagesEl.scrollTop=messagesEl.scrollHeight;notify('Pesan belum terkirim. Detail error ditampilkan di ruang percakapan.',true);}finally{busy=false;send.disabled=false;send.textContent='Kirim pesan ↗';input.disabled=false;input.focus();}}
+      async function waitForLocalReply(jobId){
+        const started=Date.now();
+        let lastStage='';
+        while(Date.now()-started<240000){
+          await new Promise(resolve=>setTimeout(resolve,1200));
+          const data=await api('ai-room/jobs?mode='+chatMode);
+          const job=(data.jobs||[]).find(item=>String(item.id)===String(jobId));
+          if(!job)continue;
+          if(job.stage&&job.stage!==lastStage){
+            lastStage=job.stage;
+            const indicator=messagesEl.querySelector('[data-ai-thinking]');
+            if(indicator)indicator.innerHTML='<div class="msg-meta">VANNDIK AI · '+esc(job.stage)+'</div><p>Sedang menyusun jawaban…</p>';
+          }
+          if(job.status==='completed'||job.status==='failed'||job.status==='paused'){
+            await loadRoom();
+            if(job.status!=='completed')throw new Error(job.last_error||job.result_summary||'VANNDIK Local AI Node gagal menyelesaikan pesan.');
+            return job;
+          }
+        }
+        await loadRoom();
+        throw new Error('Respons lokal masih diproses lebih dari 4 menit. Periksa jendela PowerShell; pesan tidak perlu dikirim ulang.');
+      }
+      async function sendMessage(){
+        if(!aiRoomUnlocked){notify('Tekan ON dan verifikasi PIN 6 digit terlebih dahulu.',true);return;}
+        const message=input.value.trim();
+        if(busy)return;
+        if(!message){notify('Tulis pesan terlebih dahulu sebelum mengirim.',true);input.focus();return;}
+        busy=true;send.disabled=true;send.textContent='VANNDIK AI sedang berpikir…';input.disabled=true;
+        messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg user"><div class="msg-meta">'+(chatMode==='work'?'Direktur VANNDIK':'Kamu')+'</div><p>'+esc(message)+'</p></article><article class="ai-room-msg assistant" data-ai-thinking><div class="msg-meta">VANNDIK AI · Menghubungkan ke Ollama lokal</div><p>Sedang membaca konteks percakapan dan menyiapkan jawaban…</p></article>');
+        messagesEl.scrollTop=messagesEl.scrollHeight;
+        try{
+          const node=await api('local-node/status');
+          if(!(node.devices||[]).some(item=>item.online)){
+            throw new Error('Komputer Ollama sedang offline. Jalankan vanndik-node serve terlebih dahulu; pesan belum dikirim.');
+          }
+          const result=await api('ai-room/messages',{method:'POST',body:JSON.stringify({message,agentId:activeAgent,mode:chatMode})});
+          input.value='';
+          if(result?.jobId)await waitForLocalReply(result.jobId);
+          else await loadRoom();
+        }catch(error){
+          await loadRoom();
+          messagesEl.insertAdjacentHTML('beforeend','<article class="ai-room-msg system" style="border:1px solid #a94b55;background:#351d27"><div class="msg-meta">VANNDIK AI · KONEKSI / PEMROSESAN</div><p>'+esc(error?.message||'Terjadi kesalahan yang belum diketahui.')+'</p></article>');
+          messagesEl.scrollTop=messagesEl.scrollHeight;
+          notify('Pesan belum mendapat jawaban. '+(error?.message||''),true);
+        }finally{
+          busy=false;send.disabled=false;send.textContent='Kirim pesan ↗';input.disabled=false;input.focus();
+        }
+      }
       $('#aiRoomClear').addEventListener('click',async()=>{if(!confirm('Hapus riwayat AI Publishing Assistant?'))return;try{await api('ai-room/messages',{method:'DELETE',body:'{}'});drawMessages([]);notify('Riwayat percakapan dihapus.');}catch(e){notify(e.message,true);}});
       let lastLocalNodeStatusRefresh=0;
       async function refreshMessagesOnly(){
