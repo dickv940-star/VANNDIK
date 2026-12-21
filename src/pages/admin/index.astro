@@ -59,6 +59,7 @@ import '../../styles/admin-cms.css';
           <div class="side-label nav-group-label">KATALOG</div>
           <button class="nav-item" data-view="product"><span>◇</span><span class="nav-copy">Produk Affiliate<small>Produk & tautan komisi</small></span><em id="nav-product">0</em></button>
           <button class="nav-item" data-view="game"><span>▣</span><span class="nav-copy">Game<small>Direktori game</small></span><em id="nav-game">0</em></button>
+          <button class="nav-item" data-view="creatorstudio"><span>⌁</span><span class="nav-copy">Game Creator Studio<small>Buat & kelola sirkuit game</small></span></button>
           <button class="nav-item" data-view="app"><span>▦</span><span class="nav-copy">Aplikasi & Tools<small>Direktori aplikasi</small></span><em id="nav-app">0</em></button>
         </div>
         <div class="nav-section">
@@ -132,7 +133,7 @@ import '../../styles/admin-cms.css';
     });
     const authScreen = $('#authScreen'), appShell = $('#appShell'), authMessage = $('#authMessage');
     const view = $('#view'), modalRoot = $('#modalRoot'), toastEl = $('#toast');
-    const labels = {overview:'Ringkasan',article:'Artikel',news:'Berita',product:'Produk Affiliate',game:'Game',app:'Aplikasi & Tools',themes:'Tema & Tampilan',pages:'Halaman & Navigasi',media:'Media Library',backup:'Backup & Restore',security:'Keamanan Admin',airoom:'AI Publishing Assistant'};
+    const labels = {overview:'Ringkasan',creatorstudio:'Game Creator Studio',article:'Artikel',news:'Berita',product:'Produk Affiliate',game:'Game',app:'Aplikasi & Tools',themes:'Tema & Tampilan',pages:'Halaman & Navigasi',media:'Media Library',backup:'Backup & Restore',security:'Keamanan Admin',airoom:'AI Publishing Assistant'};
     let currentAdmin = null, currentType = 'article', settingsCache = {}, installPrompt = null, toastTimer;
 
     async function api(path, options = {}) {
@@ -218,6 +219,7 @@ import '../../styles/admin-cms.css';
       $('#topTitle').textContent = labels[name] || 'VANNDIK CMS';
       $('#sidebar').classList.remove('open');
       if (name === 'overview') renderOverview();
+      else if (name === 'creatorstudio') renderCreatorStudio();
       else if (['article','news','product','game','app'].includes(name)) { currentType=name; renderContent(name); }
       else if (name === 'themes') renderThemes();
       else if (name === 'pages') renderPages();
@@ -320,6 +322,25 @@ import '../../styles/admin-cms.css';
         Object.keys(data.stats).filter(k=>['article','news','product','game','app'].includes(k)).forEach(k=>{const el=$('#nav-'+k);if(el)el.textContent=data.stats[k]||0;});
       } catch {}
     }
+    function renderCreatorStudio() {
+      const studioUrl = 'https://dickv940-star.github.io/vanndik-territories/creator-studio.html';
+      view.innerHTML = `
+        <section class="dash-welcome">
+          <div><div class="eyebrow">VANNDIK / GAME WORKSHOP</div><h1>Game Creator Studio</h1><p>Ruang kerja untuk membuat sirkuit dan menyiapkan aset game. Buka kapan saja dari panel admin ini.</p></div>
+          <div class="dash-welcome-actions"><a class="action-btn" href="${studioUrl}" target="_blank" rel="noopener noreferrer">Buka di tab baru ↗</a></div>
+        </section>
+        <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0">
+          <article class="dash-stat"><div class="dash-stat-top"><span>Creator workspace</span><b>⌁</b></div><strong style="font-size:18px">Circuit Studio</strong><small>Gambar lintasan, atur lingkungan, cuaca, waktu, dan jumlah lap.</small></article>
+          <article class="dash-stat"><div class="dash-stat-top"><span>Penyimpanan</span><b>▤</b></div><strong style="font-size:18px">Draft & lokal</strong><small>Simpan pekerjaan di browser yang digunakan. Ekspor cadangan sebelum berpindah perangkat.</small></article>
+          <article class="dash-stat"><div class="dash-stat-top"><span>Publikasi</span><b>⇧</b></div><strong style="font-size:18px">Katalog game</strong><small>Sirkuit baru perlu dipublikasikan ke katalog bersama agar tersedia untuk semua pemain.</small></article>
+        </section>
+        <div style="border:1px solid var(--line,#293d52);border-radius:14px;overflow:hidden;background:#080d15;min-height:760px">
+          <iframe title="VANNDIK Creator Studio" src="${studioUrl}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen" style="display:block;width:100%;height:82vh;min-height:760px;border:0;background:#080d15"></iframe>
+        </div>
+        <p class="muted" style="margin:12px 2px">Catatan: studio berjalan dari domain game VANNDIK agar penyimpanan lokal dan fitur ekspor tetap menggunakan ruang data game yang sama. Jangan hapus data situs browser sebelum membuat cadangan.</p>
+      `;
+    }
+
     async function renderOverview() {
       const overviewView = view;
       view.innerHTML = `
